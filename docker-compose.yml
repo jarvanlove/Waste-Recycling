@@ -8,8 +8,13 @@ services:
       POSTGRES_DB: waste_recycling
     ports:
       - "5432:5432"
+    volumes:
+      - waste_pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U waste"]
       interval: 5s
       timeout: 3s
       retries: 10
+
+volumes:
+  waste_pgdata:
