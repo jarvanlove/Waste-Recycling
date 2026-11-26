@@ -1,0 +1,15 @@
+:root {
+  --paper: #fafaf7;
+  --board: #f4f4f1;
+  --ink: #1a1a18;
+  --pine: #2f5d3a;
+  --radius-control: 3px;
+  --radius-panel: 6px;
+  --radius-pill: 999px;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
