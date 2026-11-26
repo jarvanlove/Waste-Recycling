@@ -9,14 +9,18 @@ import app.models  # noqa: F401 注册元数据，create_all 前必须导入
 
 
 @pytest.fixture(scope="module")
-def tables():
-    Base.metadata.create_all(engine)
-    yield
-    Base.metadata.drop_all(engine)
+def connection():
+    """单事务内建表→测试→回滚：PG 的 DDL 可回滚，测试不污染应用库。"""
+    conn = engine.connect()
+    transaction = conn.begin()
+    Base.metadata.create_all(conn)
+    yield conn
+    transaction.rollback()
+    conn.close()
 
 
-def test_tables_created(tables):
-    names = set(inspect(engine).get_table_names())
+def test_tables_created(connection):
+    names = set(inspect(connection).get_table_names())
     expected = {
         "users",
         "categories",
@@ -32,10 +36,10 @@ def test_tables_created(tables):
     assert expected <= names
 
 
-def test_decimal_precision(tables):
+def test_decimal_precision(connection):
     from app.models.entities import Category, PriceItem, PriceList
 
-    db = Session(engine)
+    db = Session(bind=connection)
     try:
         category = Category(name="纸板", pricing_type="weight")
         price_list = PriceList(effective_date="2026-11-26")
@@ -52,19 +56,17 @@ def test_decimal_precision(tables):
         db.refresh(item)
         assert item.unit_price == Decimal("1.20")
     finally:
-        db.rollback()
         db.close()
 
 
-def test_order_user_nullable(tables):
+def test_order_user_nullable(connection):
     from app.models.entities import Order
 
-    db = Session(engine)
+    db = Session(bind=connection)
     try:
         order = Order(type="dropoff", status="done", user_id=None)
         db.add(order)
         db.flush()
         assert order.id is not None
     finally:
-        db.rollback()
         db.close()
