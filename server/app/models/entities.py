@@ -1,0 +1,111 @@
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import ForeignKey, Numeric, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database import Base
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    openid: Mapped[str] = mapped_column(unique=True)
+    nickname: Mapped[str | None]
+    phone: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Category(Base):
+    __tablename__ = "categories"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id"))
+    pricing_type: Mapped[str]  # "weight" | "unit"
+    sort: Mapped[int] = mapped_column(default=0)
+
+    parent: Mapped["Category | None"] = relationship(remote_side=[id])
+
+
+class PriceList(Base):
+    __tablename__ = "price_lists"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    effective_date: Mapped[str] = mapped_column(unique=True)
+
+
+class PriceItem(Base):
+    __tablename__ = "price_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    price_list_id: Mapped[int] = mapped_column(ForeignKey("price_lists.id"))
+    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"))
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    unit: Mapped[str]  # "kg" | "台"
+
+
+class Order(Base):
+    __tablename__ = "orders"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_no: Mapped[str | None] = mapped_column(unique=True)  # 骨架阶段可空，业务任务补生成规则
+    type: Mapped[str]  # "pickup" | "dropoff"
+    status: Mapped[str]
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    address: Mapped[str | None]
+    time_slot: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class OrderItem(Base):
+    __tablename__ = "order_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"))
+    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"))
+    pricing_type: Mapped[str]  # "weight" | "unit"
+    weight: Mapped[float | None] = mapped_column(Numeric(10, 2))
+    quantity: Mapped[int | None]
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+
+
+class Settlement(Base):
+    __tablename__ = "settlements"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id"))
+    method: Mapped[str]  # "wechat_transfer" | "cash"
+    amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class InventoryFlow(Base):
+    __tablename__ = "inventory_flows"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"))
+    direction: Mapped[str]  # "in" | "out"
+    weight: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    note: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class AgentSession(Base):
+    __tablename__ = "agent_sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class AgentMessage(Base):
+    __tablename__ = "agent_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("agent_sessions.id"))
+    role: Mapped[str]  # "user" | "assistant" | "tool"
+    content: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
