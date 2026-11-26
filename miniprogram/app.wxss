@@ -1,0 +1,8 @@
+// 全局样式与主色 token（留白信任方向）
+page {
+  background: #fafaf7;
+  color: #1a1a18;
+  font-family: -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+}
+
+/* 主色 token：松绿 #2F5D3A；板面 #F4F4F1；圆角 R1 3px / R2 6px / R3 999px */

@@ -1,0 +1,25 @@
+{
+  "pages": [
+    "pages/home/home",
+    "pages/orders/orders",
+    "pages/mine/mine",
+    "pages/sell/sell",
+    "pages/ask/ask",
+    "pages/order-detail/order-detail"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#FAFAF7",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#FAFAF7"
+  },
+  "tabBar": {
+    "color": "#8A8A85",
+    "selectedColor": "#2F5D3A",
+    "backgroundColor": "#FAFAF7",
+    "list": [
+      { "pagePath": "pages/home/home", "text": "首页" },
+      { "pagePath": "pages/orders/orders", "text": "订单" },
+      { "pagePath": "pages/mine/mine", "text": "我的" }
+    ]
+  }
+}
