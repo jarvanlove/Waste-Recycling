@@ -19,6 +19,17 @@ for (const page of appJson.pages ?? []) {
   }
 }
 
+// WXSS 不支持 // 注释（仅 /* */），会导致开发者工具编译失败
+const wxssFiles = [
+  join(root, "app.wxss"),
+  ...appJson.pages.map((p) => join(root, `${p}.wxss`)),
+];
+for (const file of wxssFiles) {
+  if (existsSync(file) && readFileSync(file, "utf8").includes("//")) {
+    fail(`${file} 含 WXSS 不支持的 // 注释`);
+  }
+}
+
 const tabBar = appJson.tabBar?.list ?? [];
 if (tabBar.length < 2 || tabBar.length > 5) {
   fail(`tabBar 应为 2-5 项，实际 ${tabBar.length}`);

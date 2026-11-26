@@ -1,4 +1,4 @@
-// 全局样式与主色 token（留白信任方向）
+/* 全局样式与主色 token（留白信任方向） */
 page {
   background: #fafaf7;
   color: #1a1a18;
