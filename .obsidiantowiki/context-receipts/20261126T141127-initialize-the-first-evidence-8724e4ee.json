@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "query": "Initialize the first evidence-backed project snapshot.",
+  "task_id": "20261126T141127-initialize-the-first-evidence-8724e4ee",
+  "contract": {
+    "task_id": "20261126T141127-initialize-the-first-evidence-8724e4ee",
+    "required_kinds": [
+      "current_control",
+      "active_decision",
+      "open_risk"
+    ],
+    "max_age_days": {
+      "active_decision": 180,
+      "open_risk": 30
+    },
+    "max_cards": 6,
+    "token_budget": 6000,
+    "missing_policy": "block_for_p1_p0"
+  },
+  "l0": {
+    "git_head": "unavailable"
+  },
+  "l1_files": [
+    {
+      "path": "PRODUCT_SPEC.md",
+      "hash": "b9c451204faeb33568501ce426d7c0d03a6d2e5d177d092a60e4efd716e50e5e",
+      "authority": "L1"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "hash": "9adb77f61bc608bee2419966dc879c9fc03d14cc754ff162d2d571e294b66acb",
+      "authority": "L1"
+    },
+    {
+      "path": "TASKS.md",
+      "hash": "506754a3081cdae1f0b8078b6c662f209c0e914aee2d4a7085393e985e06881c",
+      "authority": "L1"
+    }
+  ],
+  "project_memory": {
+    "path": "20_projects/active/waste-recycling/project.memory.md",
+    "hash": "ba41988da7f4f6f34902a1fe0fec2a1589d5644fd46404f8915692f86ef4c96f",
+    "trust_state": "trusted"
+  },
+  "cards": [],
+  "missing": [
+    "active_decision",
+    "open_risk"
+  ],
+  "conflicts": [],
+  "status": "missing",
+  "context": "# OTW Context Pack\n- query: Initialize the first evidence-backed project snapshot.\n- status: missing\n- token_budget: 6000\n- L1 controls: PRODUCT_SPEC.md@b9c451204fae, ARCHITECTURE.md@9adb77f61bc6, TASKS.md@506754a3081c\n- project_memory: 20_projects/active/waste-recycling/project.memory.md@ba41988da7f4 [trusted]\n- PRODUCT_SPEC.md: - Project slug: `waste-recycling`\n- ARCHITECTURE.md: - TODO: document project runtime and framework shape.\n- TASKS.md: | CTRL-001 | Adopt ObsidianToWiki project control files | P3 | Control files exist and entrypoints reference them without overwriting project-specific rules | Done |\n- project_memory excerpt: -\n",
+  "budget": {
+    "limit": 6000,
+    "used": 162,
+    "max_cards": 6
+  },
+  "excluded": [],
+  "dropped": [],
+  "degradation": "missing",
+  "generated_at": "2026-11-26T06:11:27.602751+00:00",
+  "content_hash": "01109b27cb18de5b970db10dc8342aaf671034a9936e3aafe1a268101c4b2e7e"
+}

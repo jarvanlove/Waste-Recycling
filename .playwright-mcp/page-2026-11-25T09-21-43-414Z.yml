@@ -1,0 +1,128 @@
+- generic [ref=e3]:
+  - generic [ref=e4]:
+    - generic [ref=e5]: 废品回收系统高保真原型 · 管理端
+    - generic [ref=e6]: 青山回收 · 站长端
+    - generic [ref=e7]: 方向一 · 留白信任 —— 订单看板、称重结算、价目、流水、设置，站长一天的全部操作收在这一个窗口里。界面数据为 11月25日 示例数据。
+  - generic [ref=e9]:
+    - generic [ref=e10]:
+      - generic [ref=e11]: 青山回收 · 站长端
+      - generic [ref=e20]:
+        - generic [ref=e21]:
+          - generic [ref=e22] [cursor=pointer]: ←
+          - generic [ref=e23] [cursor=pointer]: →
+          - generic [ref=e24] [cursor=pointer]: ↻
+        - generic [ref=e25]:
+          - generic [ref=e26]: 🔒
+          - generic [ref=e27]: https://qingshan.local/admin
+      - generic [ref=e29]:
+        - generic [ref=e30]:
+          - generic [ref=e31]:
+            - generic [ref=e32]: 青山回收
+            - generic [ref=e33]: 站长端
+          - generic [ref=e34]:
+            - generic [ref=e35] [cursor=pointer]: 订单看板
+            - generic [ref=e36] [cursor=pointer]: 称重结算台
+            - generic [ref=e37] [cursor=pointer]: 价目表
+            - generic [ref=e38] [cursor=pointer]: 流水账
+            - generic [ref=e39] [cursor=pointer]: 设置
+          - generic [ref=e40]: 11月25日界面数据为示例占位
+        - generic [ref=e136]:
+          - generic [ref=e137]:
+            - generic [ref=e138]: 称重结算台
+            - generic [ref=e139]: 今日价 · 11月25日（示例价目），报价以实际称重日为准
+          - generic [ref=e140]:
+            - generic [ref=e141]:
+              - generic [ref=e142]: 品类
+              - generic [ref=e143]:
+                - generic [ref=e144]: 纸类
+                - generic [ref=e145] [cursor=pointer]:
+                  - generic [ref=e146]: 黄板纸（纸皮）
+                  - generic [ref=e147]: ¥1.20/kg
+                - generic [ref=e148] [cursor=pointer]:
+                  - generic [ref=e149]: 报纸
+                  - generic [ref=e150]: ¥1.60/kg
+                - generic [ref=e151] [cursor=pointer]:
+                  - generic [ref=e152]: 书本纸
+                  - generic [ref=e153]: ¥1.40/kg
+              - generic [ref=e154]:
+                - generic [ref=e155]: 塑料
+                - generic [ref=e156] [cursor=pointer]:
+                  - generic [ref=e157]: PET 饮料瓶
+                  - generic [ref=e158]: ¥2/kg
+                - generic [ref=e159] [cursor=pointer]:
+                  - generic [ref=e160]: 杂塑
+                  - generic [ref=e161]: ¥0.80/kg
+              - generic [ref=e162]:
+                - generic [ref=e163]: 金属
+                - generic [ref=e164] [cursor=pointer]:
+                  - generic [ref=e165]: 废铁
+                  - generic [ref=e166]: ¥1.80/kg
+                - generic [ref=e167] [cursor=pointer]:
+                  - generic [ref=e168]: 紫铜
+                  - generic [ref=e169]: ¥58/kg
+                - generic [ref=e170] [cursor=pointer]:
+                  - generic [ref=e171]: 易拉罐（铝）
+                  - generic [ref=e172]: ¥9/kg
+              - generic [ref=e173]:
+                - generic [ref=e174]: 家电
+                - generic [ref=e175] [cursor=pointer]:
+                  - generic [ref=e176]: 旧空调
+                  - generic [ref=e177]: ¥150/台
+                - generic [ref=e178] [cursor=pointer]:
+                  - generic [ref=e179]: 冰箱
+                  - generic [ref=e180]: ¥80/台
+                - generic [ref=e181] [cursor=pointer]:
+                  - generic [ref=e182]: 洗衣机
+                  - generic [ref=e183]: ¥50/台
+                - generic [ref=e184] [cursor=pointer]:
+                  - generic [ref=e185]: 电视机
+                  - generic [ref=e186]: ¥30/台
+              - generic [ref=e187]:
+                - generic [ref=e188]: 织物
+                - generic [ref=e189] [cursor=pointer]:
+                  - generic [ref=e190]: 旧衣物
+                  - generic [ref=e191]: ¥0.40/kg
+            - generic [ref=e192]:
+              - generic [ref=e193]: 旧空调（按件计）
+              - generic [ref=e194]:
+                - spinbutton "0" [ref=e195]
+                - generic [ref=e196]: 台
+              - generic [ref=e197]:
+                - generic [ref=e198]: 今日单价 ¥
+                - spinbutton [ref=e199]: "150"
+                - generic [ref=e200]: / 台（可手改）
+              - generic [ref=e201]: 本行金额
+              - generic [ref=e202]: ¥ 0.00
+              - button "加入明细" [active] [ref=e203]
+            - generic [ref=e204]:
+              - generic [ref=e205]: 本单明细
+              - generic [ref=e206]:
+                - generic [ref=e234]:
+                  - generic [ref=e235]: 黄板纸（纸皮）
+                  - generic [ref=e236]: 15.5kg × ¥1.20
+                  - generic [ref=e237]: ¥18.60
+                  - generic "删除此行" [ref=e238] [cursor=pointer]: ×
+                - generic [ref=e239]:
+                  - generic [ref=e240]: 旧空调
+                  - generic [ref=e241]: 1台 × ¥150
+                  - generic [ref=e242]: ¥150.00
+                  - generic "删除此行" [ref=e243] [cursor=pointer]: ×
+                - generic [ref=e208]:
+                  - generic [ref=e209]: 合计
+                  - generic [ref=e210]: ¥ 168.60
+                - generic [ref=e211]: 客户
+                - generic [ref=e212]:
+                  - generic [ref=e213] [cursor=pointer]: 散客
+                  - generic [ref=e217] [cursor=pointer]: 会员手机号
+                - generic [ref=e220]: 结算方式
+                - generic [ref=e221]:
+                  - generic [ref=e222] [cursor=pointer]: 微信转账
+                  - generic [ref=e226] [cursor=pointer]: 现金
+                - button "确认收款" [ref=e229] [cursor=pointer]
+              - generic [ref=e230]:
+                - generic [ref=e231]: 今日摘要：已收 3 单
+                - generic [ref=e232]:
+                  - text: 已付
+                  - generic [ref=e233]: ¥ 261.00
+    - generic [ref=e133]: 01管理端全模块（可点：左侧导航切换 · 看板接单/完成/改时间 · 价目调价与发布 · 结算台选品类→称重→收款 · 设置添加品类/改密码）
+  - generic [ref=e134]: "与「方向一 · 留白信任」同一套语言：纸白 #FAFAF7 / 墨黑 #1A1A18 / 松绿 #2F5D3A（只给价格、主按钮、选中态）；金额数字用衬线。昨日价为假设占位，涨跌按 4 涨 2 跌 7 平示例。"

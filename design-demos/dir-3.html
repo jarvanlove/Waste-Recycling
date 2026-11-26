@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>方向三 · 色谱分类 — 青山回收</title>
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;600;700;900&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: 'Noto Sans SC', -apple-system, 'PingFang SC', sans-serif;
+      background: #E9E3D3;
+      color: #26221C;
+    }
+    .serif { font-family: 'Noto Serif SC', serif; }
+    input { font-family: inherit; outline: none; }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .fade-slide { animation: fadeSlideUp .34s cubic-bezier(.22,.9,.3,1) both; }
+    @keyframes amountPop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.04); }
+      100% { transform: scale(1); }
+    }
+    .amount-pop { animation: amountPop .28s ease-out; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<!-- ============ 外壳组件：WechatFrame + BrowserWindow（照 skill 说明贴入） ============ -->
+<script type="text/babel">
+const wechatFrameStyles = {
+  wrapper: {
+    display: 'inline-block',
+    padding: 10,
+    background: '#0b0b0c',
+    borderRadius: 54,
+    boxShadow: '0 0 0 1.5px #2a2a2e, 0 24px 60px rgba(0,0,0,0.28)',
+  },
+  screen: { position: 'relative', borderRadius: 44, overflow: 'hidden' },
+  statusBar: {
+    position: 'absolute', top: 0, left: 0, right: 0, height: 44,
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+    padding: '0 26px 0 30px', fontSize: 15, fontWeight: 600,
+    fontFamily: '-apple-system, "SF Pro Text", "PingFang SC", sans-serif',
+    zIndex: 40, pointerEvents: 'none',
+  },
+  nav: {
+    position: 'absolute', top: 44, left: 0, right: 0, height: 40,
+    display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 30,
+    fontFamily: '-apple-system, "PingFang SC", sans-serif',
+  },
+  navTitle: { fontSize: 17, fontWeight: 500, maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  back: { position: 'absolute', left: 6, top: 0, width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  capsule: {
+    position: 'absolute', top: 48, right: 7, width: 87, height: 32, boxSizing: 'border-box',
+    borderRadius: 16, display: 'flex', alignItems: 'center', zIndex: 50, pointerEvents: 'none',
+  },
+  capsuleHalf: { flex: 1, height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  capsuleSep: { width: 0.5, height: 18 },
+  tabBar: {
+    position: 'absolute', left: 0, right: 0, bottom: 0, height: 49 + 34,
+    paddingBottom: 34, boxSizing: 'border-box', display: 'flex', zIndex: 30,
+    fontFamily: '-apple-system, "PingFang SC", sans-serif',
+  },
+  tabItem: { flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, fontSize: 10, cursor: 'pointer' },
+  homeIndicator: { position: 'absolute', bottom: 8, left: '50%', transform: 'translateX(-50%)', width: 134, height: 5, borderRadius: 999, zIndex: 60, pointerEvents: 'none' },
+};
+
+function WechatCapsule({ dark }) {
+  const fg = dark ? '#000' : '#fff';
+  const bg = dark ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.15)';
+  const bd = dark ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.25)';
+  return (
+    <div data-mp-capsule="" data-lint-skip="" style={{ ...wechatFrameStyles.capsule, background: bg, border: `0.5px solid ${bd}` }}>
+      <div style={wechatFrameStyles.capsuleHalf}>
+        <svg width="20" height="6" viewBox="0 0 20 6"><circle cx="3" cy="3" r="2" fill={fg} /><circle cx="10" cy="3" r="2.6" fill={fg} /><circle cx="17" cy="3" r="2" fill={fg} /></svg>
+      </div>
+      <div style={{ ...wechatFrameStyles.capsuleSep, background: bd }} />
+      <div style={wechatFrameStyles.capsuleHalf}>
+        <svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="none" stroke={fg} strokeWidth="1.6" /><circle cx="9" cy="9" r="2.6" fill={fg} /></svg>
+      </div>
+    </div>
+  );
+}
+
+function WechatTabBar({ list, active, onChange, color = '#7A7E83', selectedColor = '#111111', backgroundColor = '#ffffff' }) {
+  return (
+    <div data-mp-tabbar="native" data-lint-skip="" style={{ ...wechatFrameStyles.tabBar, background: backgroundColor, borderTop: '0.5px solid rgba(0,0,0,0.12)' }}>
+      {list.map(it => {
+        const on = it.text === active;
+        return (
+          <div key={it.text} style={{ ...wechatFrameStyles.tabItem, color: on ? selectedColor : color }} onClick={() => onChange && onChange(it.text)}>
+            {it.icon ? (typeof it.icon === 'function' ? it.icon(on) : it.icon) : <div style={{ width: 24, height: 24, borderRadius: 6, background: 'currentColor', opacity: on ? 1 : 0.35 }} />}
+            <span>{it.text}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function wechatIsDark(css) {
+  const m = (css || '').match(/\d+(\.\d+)?/g);
+  if (!m) return false;
+  const [r, g, b] = m.map(Number);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 140;
+}
+
+function WechatFrame({
+  children,
+  page = 'pages/index/index',
+  title = '',
+  home = false,
+  nav = 'default',
+  navColor = '#ffffff',
+  navText = 'black',
+  back = false,
+  onBack,
+  tab,
+  tabBar,
+  onTabChange,
+  footer,
+  background = '#ffffff',
+  width = 375,
+  height = 812,
+  time = '9:41',
+}) {
+  const statusColor = navText === 'white' ? '#fff' : '#000';
+  const hasNativeTab = tabBar && tabBar.list && tabBar.list.length;
+  const top = 84;
+  const bottom = hasNativeTab ? 83 : 0;
+  const footRef = React.useRef(null);
+  const [footH, setFootH] = React.useState(0);
+  const [footBg, setFootBg] = React.useState(null);
+  React.useLayoutEffect(() => {
+    const el = footRef.current;
+    setFootH(el ? el.offsetHeight : 0);
+    const c = el && el.firstElementChild ? getComputedStyle(el.firstElementChild).backgroundColor : null;
+    setFootBg(c && c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent' ? c : null);
+  });
+  return (
+    <div style={wechatFrameStyles.wrapper}>
+      <div
+        style={{ ...wechatFrameStyles.screen, width, height, background }}
+        data-mp-page={page}
+        data-mp-title={title}
+        data-mp-home={home ? '1' : ''}
+        data-mp-nav={nav}
+        data-mp-nav-color={navColor}
+        data-mp-nav-text={navText}
+        data-mp-tab={tab || ''}
+        data-mp-tabbar-config={hasNativeTab ? JSON.stringify({ list: tabBar.list.map(t => t.text), color: tabBar.color || '#7A7E83', selectedColor: tabBar.selectedColor || '#111111', backgroundColor: tabBar.backgroundColor || '#ffffff' }) : ''}
+      >
+        <div data-mp-chrome="" data-lint-skip="" style={{ ...wechatFrameStyles.statusBar, color: statusColor }}>
+          <span>{time}</span>
+          <svg width="66" height="12" viewBox="0 0 66 12" fill={statusColor}>
+            <rect x="0" y="8" width="3" height="4" rx="1" /><rect x="5" y="6" width="3" height="6" rx="1" /><rect x="10" y="3" width="3" height="9" rx="1" /><rect x="15" y="0" width="3" height="12" rx="1" />
+            <path d="M30 11.2a1.2 1.2 0 100-2.4 1.2 1.2 0 000 2.4zM25.6 6.4a6.4 6.4 0 018.8 0l-1.1 1.1a4.8 4.8 0 00-6.6 0zM23 3.8a10 10 0 0114 0l-1.1 1.1a8.4 8.4 0 00-11.8 0z" />
+            <rect x="41" y="0.75" width="22" height="10.5" rx="3" fill="none" stroke={statusColor} strokeOpacity="0.45" strokeWidth="1" /><rect x="43" y="2.75" width="16" height="6.5" rx="1.5" /><rect x="64" y="4" width="1.5" height="4" rx="0.75" fillOpacity="0.45" />
+          </svg>
+        </div>
+
+        {nav === 'default' && (
+          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: top, background: navColor, zIndex: 25 }} />
+        )}
+        {nav === 'default' && (
+          <div style={{ ...wechatFrameStyles.nav, color: statusColor }}>
+            {back && (
+              <div style={wechatFrameStyles.back} onClick={onBack}>
+                <svg width="12" height="20" viewBox="0 0 12 20"><path d="M10 2L2 10l8 8" fill="none" stroke={statusColor} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              </div>
+            )}
+            <div style={wechatFrameStyles.navTitle}>{title}</div>
+          </div>
+        )}
+
+        <WechatCapsule dark={navText !== 'white'} />
+
+        <div data-mp-scroll="" style={{ position: 'absolute', top: nav === 'default' ? top : 0, left: 0, right: 0, bottom: bottom + footH, overflow: 'auto' }}>
+          {children}
+        </div>
+
+        {footer && (
+          <div ref={footRef} data-mp-footer="" style={{ position: 'absolute', left: 0, right: 0, bottom, zIndex: 40, paddingBottom: hasNativeTab ? 0 : 34, background: footBg || background }}>
+            {footer}
+          </div>
+        )}
+
+        {hasNativeTab && <WechatTabBar {...tabBar} active={tab} onChange={onTabChange} />}
+        <div style={{ ...wechatFrameStyles.homeIndicator, background: (!hasNativeTab && (footBg ? wechatIsDark(footBg) : navText === 'white')) ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.85)' }} />
+      </div>
+    </div>
+  );
+}
+
+const browserWindowStyles = {
+  window: {
+    display: 'inline-block',
+    background: '#fff',
+    borderRadius: 10,
+    overflow: 'hidden',
+    boxShadow: '0 30px 80px rgba(0,0,0,0.25), 0 0 0 0.5px rgba(0,0,0,0.15)',
+  },
+  chrome: { background: '#dee1e6', paddingTop: 10, paddingLeft: 10, paddingRight: 10, userSelect: 'none' },
+  tabRow: { display: 'flex', alignItems: 'flex-end', gap: 6, position: 'relative' },
+  trafficLights: { display: 'flex', gap: 8, alignItems: 'center', paddingBottom: 10, marginRight: 8 },
+  light: { width: 12, height: 12, borderRadius: '50%', border: '0.5px solid rgba(0,0,0,0.15)' },
+  close: { background: '#ff5f57' },
+  minimize: { background: '#febc2e' },
+  maximize: { background: '#28c840' },
+  tab: {
+    background: '#fff', padding: '8px 30px 8px 14px', borderTopLeftRadius: 10, borderTopRightRadius: 10,
+    fontSize: 12, color: '#222', fontFamily: '-apple-system, sans-serif', maxWidth: 220,
+    display: 'flex', alignItems: 'center', gap: 8, position: 'relative', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+  },
+  favicon: { width: 14, height: 14, borderRadius: 2, background: '#999', flexShrink: 0 },
+  navBar: { background: '#fff', padding: '8px 14px', display: 'flex', alignItems: 'center', gap: 10, borderBottom: '1px solid #e5e7eb' },
+  navButtons: { display: 'flex', gap: 4, color: '#5f6368', fontSize: 16 },
+  navButton: { width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%', cursor: 'pointer' },
+  urlBar: {
+    flex: 1, background: '#f1f3f4', borderRadius: 999, padding: '7px 14px', fontSize: 13, color: '#333',
+    display: 'flex', alignItems: 'center', gap: 8, fontFamily: '-apple-system, sans-serif',
+  },
+  lockIcon: { color: '#5f6368', fontSize: 12 },
+  content: { position: 'relative', overflow: 'auto', background: '#fff' },
+};
+
+function BrowserWindow({ title = 'New Tab', url = 'https://example.com', width = 1200, height = 800, showTrafficLights = true, children }) {
+  return (
+    <div style={browserWindowStyles.window}>
+      <div style={browserWindowStyles.chrome}>
+        <div style={browserWindowStyles.tabRow}>
+          {showTrafficLights && (
+            <div style={browserWindowStyles.trafficLights}>
+              <div style={{ ...browserWindowStyles.light, ...browserWindowStyles.close }} />
+              <div style={{ ...browserWindowStyles.light, ...browserWindowStyles.minimize }} />
+              <div style={{ ...browserWindowStyles.light, ...browserWindowStyles.maximize }} />
+            </div>
+          )}
+          <div style={browserWindowStyles.tab}>
+            <div style={browserWindowStyles.favicon} />
+            <span>{title}</span>
+          </div>
+        </div>
+      </div>
+      <div style={browserWindowStyles.navBar}>
+        <div style={browserWindowStyles.navButtons}>
+          <div style={browserWindowStyles.navButton}>←</div>
+          <div style={browserWindowStyles.navButton}>→</div>
+          <div style={browserWindowStyles.navButton}>↻</div>
+        </div>
+        <div style={browserWindowStyles.urlBar}>
+          <span style={browserWindowStyles.lockIcon}>🔒</span>
+          <span>{url}</span>
+        </div>
+      </div>
+      <div style={{ ...browserWindowStyles.content, width, height }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+Object.assign(window, { WechatFrame, WechatCapsule, WechatTabBar, BrowserWindow });
+</script>
+
+<!-- ============ 数据 + 小程序首页 + 称重结算台 + 展示板 ============ -->
+<script type="text/babel">
+const { useState, useMemo } = React;
+
+/* ---------- 题材色：废品按材质分色，色名用传统色名 ---------- */
+const INK = '#26221C';
+const PAPER = '#F5F1E6';
+const INK60 = 'rgba(38,34,28,0.70)';
+const INK_FAINT = 'rgba(38,34,28,0.55)';
+const HAIRLINE = 'rgba(38,34,28,0.16)';
+
+const CATEGORIES = [
+  { id: 'paper', name: '纸类', colorName: '缃叶', color: '#D8A93B', light: true, items: [
+    { name: '黄板纸（纸皮）', price: 1.2, unit: 'kg', change: 0.02 },
+    { name: '报纸', price: 1.6, unit: 'kg', change: 0 },
+    { name: '书本纸', price: 1.4, unit: 'kg', change: -0.05 },
+  ]},
+  { id: 'plastic', name: '塑料', colorName: '靛青', color: '#2E5A88', light: false, items: [
+    { name: 'PET 饮料瓶', price: 2.0, unit: 'kg', change: 0.10 },
+    { name: '杂塑', price: 0.8, unit: 'kg', change: 0 },
+  ]},
+  { id: 'metal', name: '金属', colorName: '黛', color: '#4A4A52', light: false, items: [
+    { name: '废铁', price: 1.8, unit: 'kg', change: -0.05 },
+    { name: '紫铜', price: 58.0, unit: 'kg', change: 1.20 },
+    { name: '易拉罐（铝）', price: 9.0, unit: 'kg', change: 0 },
+  ]},
+  { id: 'appliance', name: '家电', colorName: '紫檀', color: '#6B4A5E', light: false, items: [
+    { name: '旧空调', price: 150, unit: '台', change: 0 },
+    { name: '冰箱', price: 80, unit: '台', change: 0 },
+    { name: '洗衣机', price: 50, unit: '台', change: 0 },
+    { name: '电视机', price: 30, unit: '台', change: 0 },
+  ]},
+  { id: 'textile', name: '织物', colorName: '桃夭', color: '#D98E9A', light: true, items: [
+    { name: '旧衣物', price: 0.4, unit: 'kg', change: -0.02 },
+  ]},
+];
+
+const fmt = (n) => n.toFixed(2);
+const barText = (c) => c.light ? INK : PAPER;
+
+/* ================= 微信小程序 · 首页 ================= */
+const phoneStyles = {
+  page: { minHeight: '100%', display: 'flex', flexDirection: 'column', background: PAPER, fontFamily: "'Noto Sans SC', sans-serif" },
+  head: { padding: '90px 22px 0' },
+  brandRow: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' },
+  brand: { fontFamily: "'Noto Serif SC', serif", fontSize: 26, fontWeight: 900, color: INK, letterSpacing: 2 },
+  date: { fontSize: 13, color: INK60 },
+  oral: { marginTop: 6, fontSize: 14, lineHeight: 1.6, color: INK60 },
+  listHead: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', margin: '16px 22px 0', paddingBottom: 8, borderBottom: `1.5px solid ${INK}` },
+  listTitle: { fontFamily: "'Noto Serif SC', serif", fontSize: 18, fontWeight: 700, color: INK },
+  sampleTag: { fontSize: 12, color: INK60, border: `1px solid ${HAIRLINE}`, borderRadius: 999, padding: '2px 9px' },
+  priceNote: { padding: '7px 22px 0', fontSize: 12, color: INK60 },
+  rows: { padding: '0 22px', flex: 1 },
+  row: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: '11px 0', borderBottom: `0.75px solid ${HAIRLINE}` },
+  rowName: { fontSize: 15, fontWeight: 500, color: INK },
+  rowRight: { display: 'flex', alignItems: 'baseline', gap: 8 },
+  price: { fontFamily: "'Noto Serif SC', serif", fontSize: 24, fontWeight: 700, color: INK, fontVariantNumeric: 'tabular-nums' },
+  unit: { fontSize: 12, color: INK60 },
+  change: { fontSize: 12, width: 52, textAlign: 'right', fontVariantNumeric: 'tabular-nums' },
+  actions: { display: 'flex', gap: 10, padding: '14px 22px 0' },
+  btn: {
+    flex: 1, height: 48, borderRadius: 8, background: INK, color: PAPER, border: 'none', cursor: 'pointer',
+    fontSize: 16, fontWeight: 700, fontFamily: "'Noto Sans SC', sans-serif", letterSpacing: 2,
+  },
+  ask: { padding: '11px 22px 12px', fontSize: 13, color: INK60, cursor: 'pointer', minHeight: 36 },
+  barsWrap: { display: 'flex', gap: 5, alignItems: 'flex-end', height: 142, padding: '0 12px' },
+};
+
+function PriceChange({ v }) {
+  if (!v) return <span style={{ ...phoneStyles.change, color: INK60 }}>—</span>;
+  const up = v > 0;
+  return (
+    <span style={{ ...phoneStyles.change, color: up ? '#A8402A' : '#3E6B4F' }}>
+      {up ? '▲' : '▼'} {up ? '+' : ''}{v.toFixed(2)}
+    </span>
+  );
+}
+
+function PhoneHome() {
+  const [sel, setSel] = useState('paper');
+  const [tab, setTab] = useState('首页');
+  const [toast, setToast] = useState('');
+  const cat = CATEGORIES.find(c => c.id === sel);
+
+  const doSell = (way) => {
+    setToast(`已记下：${way}（原型演示，不产生真实订单）`);
+    setTimeout(() => setToast(''), 2200);
+  };
+
+  return (
+    <div style={phoneStyles.page}>
+      <div style={phoneStyles.head}>
+        <div style={phoneStyles.brandRow}>
+          <div className="serif" style={phoneStyles.brand}>青山回收</div>
+          <div style={phoneStyles.date}>11月25日 周三</div>
+        </div>
+        <div style={phoneStyles.oral}>纸板今天 1 块 2，比昨天涨了两分。</div>
+      </div>
+
+      <div style={phoneStyles.listHead}>
+        <div className="serif" style={phoneStyles.listTitle}>今日价目 · 11月25日</div>
+        <div style={phoneStyles.sampleTag}>示例价目</div>
+      </div>
+      <div style={phoneStyles.priceNote}>价格每日更新，以实际称重当天为准</div>
+
+      <div style={phoneStyles.rows} key={cat.id}>
+        {cat.items.map((it, i) => (
+          <div className="fade-slide" key={it.name} style={{ ...phoneStyles.row, animationDelay: `${i * 0.045}s` }}>
+            <div style={phoneStyles.rowName}>{it.name}</div>
+            <div style={phoneStyles.rowRight}>
+              <span className="serif" style={phoneStyles.price}>¥{fmt(it.price)}</span>
+              <span style={phoneStyles.unit}>/{it.unit}</span>
+              <PriceChange v={it.change} />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div style={phoneStyles.actions}>
+        <button className="serif" style={phoneStyles.btn} onClick={() => doSell('上门收')}>上门收</button>
+        <button className="serif" style={phoneStyles.btn} onClick={() => doSell('送到站')}>送到站</button>
+      </div>
+      <div style={{ ...phoneStyles.ask, color: toast ? '#3E6B4F' : INK60 }}
+        onClick={() => !toast && setToast('「问一问」AI 报价问答（原型入口）')}>
+        {toast || <span>拿不准是什么料？<span style={{ color: INK, fontWeight: 700, borderBottom: `1px solid ${INK}` }}>问一问 →</span></span>}
+      </div>
+
+      {/* 色条即导航：点一根，升高变宽，上面的价目跟着换 */}
+      <div style={phoneStyles.barsWrap}>
+        {CATEGORIES.map(c => {
+          const on = c.id === sel;
+          return (
+            <div key={c.id} onClick={() => setSel(c.id)} style={{
+              flex: on ? 1.8 : 1, height: on ? 142 : 100, background: c.color,
+              borderRadius: '6px 6px 0 0', cursor: 'pointer', minWidth: 0,
+              padding: '12px 10px', display: 'flex', flexDirection: 'column', gap: 3,
+              transition: 'flex .38s cubic-bezier(.22,.9,.3,1), height .38s cubic-bezier(.22,.9,.3,1)',
+            }}>
+              <div className="serif" style={{ fontSize: on ? 18 : 15, fontWeight: 700, color: barText(c), transition: 'font-size .3s' }}>{c.name}</div>
+              <div style={{ fontSize: 12, color: barText(c), opacity: 0.82 }}>{c.colorName}</div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const tabIcons = {
+  '首页': (on) => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={on ? 2 : 1.5}><path d="M4 11l8-7 8 7v9a1 1 0 01-1 1h-5v-6h-4v6H5a1 1 0 01-1-1z" strokeLinejoin="round"/></svg>,
+  '订单': (on) => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={on ? 2 : 1.5}><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" strokeLinejoin="round"/><path d="M9 8h6M9 12h6" strokeLinecap="round"/></svg>,
+  '我的': (on) => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={on ? 2 : 1.5}><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-5.5 8-5.5s6.5 1.5 8 5.5" strokeLinecap="round"/></svg>,
+};
+
+/* ================= Web 管理端 · 称重结算台 ================= */
+const consoleStyles = {
+  app: { width: 1280, height: 800, background: PAPER, display: 'flex', flexDirection: 'column', fontFamily: "'Noto Sans SC', sans-serif", color: INK },
+  topbar: { height: 58, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 24px', borderBottom: `1.5px solid ${INK}`, flexShrink: 0 },
+  topLeft: { display: 'flex', alignItems: 'baseline', gap: 12 },
+  topBrand: { fontFamily: "'Noto Serif SC', serif", fontSize: 21, fontWeight: 900, letterSpacing: 2 },
+  topSub: { fontSize: 14, color: INK60 },
+  topRight: { display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: INK60 },
+  main: { flex: 1, display: 'flex', minHeight: 0 },
+
+  cats: { width: 296, borderRight: `1px solid ${HAIRLINE}`, padding: '18px 14px', display: 'flex', flexDirection: 'column', gap: 8, overflow: 'auto', flexShrink: 0 },
+  catsLabel: { fontSize: 12, color: INK60, letterSpacing: 2, marginBottom: 2 },
+  catBar: { borderRadius: 8, overflow: 'hidden', cursor: 'pointer', transition: 'all .35s cubic-bezier(.22,.9,.3,1)' },
+  catBarHead: { height: 58, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px' },
+  catBarName: { fontFamily: "'Noto Serif SC', serif", fontSize: 18, fontWeight: 700 },
+  catBarMeta: { fontSize: 12, opacity: 0.82 },
+  subList: { overflow: 'hidden' },
+  subRow: {
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px', height: 46,
+    cursor: 'pointer', fontSize: 14, borderTop: '1px solid rgba(245,241,230,0.28)',
+  },
+  subPrice: { fontFamily: "'Noto Serif SC', serif", fontWeight: 700, fontVariantNumeric: 'tabular-nums' },
+
+  weigh: { flex: 1, padding: '26px 34px', display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'auto' },
+  selRow: { display: 'flex', alignItems: 'center', gap: 12 },
+  selChip: { width: 16, height: 16, borderRadius: 4 },
+  selName: { fontFamily: "'Noto Serif SC', serif", fontSize: 30, fontWeight: 900 },
+  selTag: { fontSize: 12, color: INK60, border: `1px solid ${HAIRLINE}`, borderRadius: 999, padding: '3px 10px' },
+  fieldLabel: { fontSize: 13, color: INK60, letterSpacing: 1, marginBottom: 6 },
+  priceRow: { display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 24 },
+  priceInput: {
+    fontFamily: "'Noto Serif SC', serif", fontSize: 46, fontWeight: 700, color: INK, background: 'transparent',
+    border: 'none', borderBottom: `1.5px dashed ${HAIRLINE}`, width: 190, padding: '0 2px 2px', fontVariantNumeric: 'tabular-nums',
+  },
+  weightRow: { display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 22 },
+  weightInput: {
+    fontFamily: "'Noto Serif SC', serif", fontSize: 46, fontWeight: 700, color: INK, background: 'transparent',
+    border: 'none', borderBottom: `1.5px solid ${INK}`, width: 190, padding: '0 2px 2px', fontVariantNumeric: 'tabular-nums',
+  },
+  quickRow: { display: 'flex', gap: 8, marginTop: 12 },
+  quickBtn: {
+    height: 44, minWidth: 62, padding: '0 14px', borderRadius: 8, border: `1px solid ${HAIRLINE}`,
+    background: 'rgba(38,34,28,0.04)', color: INK, fontSize: 15, fontWeight: 500, cursor: 'pointer',
+  },
+  amountLabel: { fontSize: 13, color: INK60, letterSpacing: 1, marginTop: 26 },
+  amount: { fontFamily: "'Noto Serif SC', serif", fontSize: 74, fontWeight: 900, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' },
+  addBtn: {
+    marginTop: 'auto', height: 54, borderRadius: 8, border: 'none', background: INK, color: PAPER,
+    fontSize: 16, fontWeight: 700, letterSpacing: 3, cursor: 'pointer', fontFamily: "'Noto Sans SC', sans-serif",
+  },
+
+  bill: { width: 348, borderLeft: `1px solid ${HAIRLINE}`, background: '#FBF8EF', display: 'flex', flexDirection: 'column', flexShrink: 0 },
+  billHead: { padding: '16px 18px 12px', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', borderBottom: `1px solid ${HAIRLINE}` },
+  billTitle: { fontFamily: "'Noto Serif SC', serif", fontSize: 17, fontWeight: 700 },
+  billRows: { flex: 1, overflow: 'auto', padding: '4px 18px' },
+  billRow: { display: 'flex', alignItems: 'center', gap: 10, padding: '11px 0', borderBottom: `0.75px solid ${HAIRLINE}` },
+  billChip: { width: 10, height: 10, borderRadius: 3, flexShrink: 0 },
+  billName: { fontSize: 14, fontWeight: 500 },
+  billMeta: { fontSize: 12, color: INK60, fontVariantNumeric: 'tabular-nums' },
+  billAmt: { fontFamily: "'Noto Serif SC', serif", fontSize: 17, fontWeight: 700, fontVariantNumeric: 'tabular-nums' },
+  delBtn: { width: 32, height: 32, border: 'none', background: 'transparent', color: INK60, fontSize: 16, cursor: 'pointer', borderRadius: 6, flexShrink: 0 },
+  empty: { padding: '26px 0', fontSize: 13, color: INK60, lineHeight: 1.7 },
+  billFoot: { borderTop: `1px solid ${HAIRLINE}`, padding: '14px 18px 16px' },
+  segRow: { display: 'flex', gap: 8, marginBottom: 10 },
+  seg: {
+    flex: 1, height: 44, borderRadius: 8, border: `1px solid ${HAIRLINE}`, background: 'transparent',
+    fontSize: 14, color: INK, cursor: 'pointer', fontFamily: "'Noto Sans SC', sans-serif",
+  },
+  segOn: { background: INK, color: PAPER, border: `1px solid ${INK}`, fontWeight: 700 },
+  phoneInput: {
+    width: '100%', height: 44, borderRadius: 8, border: `1px solid ${HAIRLINE}`, background: '#fff',
+    padding: '0 12px', fontSize: 14, marginBottom: 10, color: INK,
+  },
+  totalRow: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', margin: '6px 0 12px' },
+  totalNum: { fontFamily: "'Noto Serif SC', serif", fontSize: 38, fontWeight: 900, fontVariantNumeric: 'tabular-nums' },
+  payBtn: {
+    width: '100%', height: 54, borderRadius: 8, border: 'none', background: INK, color: PAPER,
+    fontSize: 16, fontWeight: 700, letterSpacing: 3, cursor: 'pointer', fontFamily: "'Noto Sans SC', sans-serif",
+  },
+  summary: { marginTop: 12, paddingTop: 10, borderTop: `1px dashed ${HAIRLINE}`, fontSize: 13, color: INK60, display: 'flex', justifyContent: 'space-between' },
+};
+
+function ConsoleDesk() {
+  const [catId, setCatId] = useState('paper');
+  const [itemName, setItemName] = useState('黄板纸（纸皮）');
+  const [unitPrice, setUnitPrice] = useState('1.20');
+  const [qty, setQty] = useState('12.5');
+  const [lines, setLines] = useState([]);
+  const [customer, setCustomer] = useState('散客');
+  const [memberPhone, setMemberPhone] = useState('');
+  const [payWay, setPayWay] = useState('微信转账');
+  const [paidFlash, setPaidFlash] = useState(false);
+  const [summary, setSummary] = useState({ count: 2, paid: 171.40 });
+  const [popKey, setPopKey] = useState(0);
+
+  const cat = CATEGORIES.find(c => c.id === catId);
+  const item = cat.items.find(i => i.name === itemName) || cat.items[0];
+  const price = parseFloat(unitPrice) || 0;
+  const q = parseFloat(qty) || 0;
+  const amount = Math.round(price * q * 100) / 100;
+  const total = Math.round(lines.reduce((s, l) => s + l.amount, 0) * 100) / 100;
+
+  const pickCat = (c) => { setCatId(c.id); };
+  const pickItem = (c, it) => {
+    setCatId(c.id); setItemName(it.name); setUnitPrice(fmt(it.price)); setQty(''); setPopKey(k => k + 1);
+  };
+  const bump = (d) => {
+    const next = Math.max(0, Math.round(((parseFloat(qty) || 0) + d) * 100) / 100);
+    setQty(next ? String(next) : '');
+    setPopKey(k => k + 1);
+  };
+  const addLine = () => {
+    if (q <= 0 || price <= 0) return;
+    setLines(ls => [...ls, { key: Date.now(), color: cat.color, name: item.name, qty: q, unit: item.unit, price, amount }]);
+    setQty(''); setPopKey(k => k + 1);
+  };
+  const confirmPay = () => {
+    if (!lines.length || paidFlash) return;
+    setSummary(s => ({ count: s.count + 1, paid: Math.round((s.paid + total) * 100) / 100 }));
+    setPaidFlash(true);
+    setTimeout(() => { setLines([]); setPaidFlash(false); }, 1500);
+  };
+
+  return (
+    <div style={consoleStyles.app}>
+      {/* 顶栏 */}
+      <div style={consoleStyles.topbar}>
+        <div style={consoleStyles.topLeft}>
+          <span className="serif" style={consoleStyles.topBrand}>青山回收</span>
+          <span style={consoleStyles.topSub}>称重结算台</span>
+        </div>
+        <div style={consoleStyles.topRight}>
+          <span>今日价 · 11月25日</span>
+          <span style={phoneStyles.sampleTag}>示例价目</span>
+        </div>
+      </div>
+
+      <div style={consoleStyles.main}>
+        {/* 左：色条选品类，选中升高展开细分 */}
+        <div style={consoleStyles.cats}>
+          <div style={consoleStyles.catsLabel}>品类（按材质分色）</div>
+          {CATEGORIES.map(c => {
+            const on = c.id === catId;
+            return (
+              <div key={c.id} style={{ ...consoleStyles.catBar, background: c.color, boxShadow: on ? '0 6px 18px rgba(38,34,28,0.22)' : 'none' }}>
+                <div style={consoleStyles.catBarHead} onClick={() => pickCat(c)}>
+                  <span className="serif" style={{ ...consoleStyles.catBarName, color: barText(c) }}>{c.name}</span>
+                  <span style={{ ...consoleStyles.catBarMeta, color: barText(c) }}>{c.colorName}，{c.items.length} 项</span>
+                </div>
+                <div style={{ ...consoleStyles.subList, maxHeight: on ? c.items.length * 46 : 0, transition: 'max-height .35s cubic-bezier(.22,.9,.3,1)' }}>
+                  {on && c.items.map(it => {
+                        const selIt = it.name === item.name;
+                        return (
+                          <div key={it.name} onClick={() => pickItem(c, it)} style={{
+                            ...consoleStyles.subRow,
+                            color: barText(c),
+                            background: selIt ? 'rgba(0,0,0,0.16)' : 'transparent',
+                            fontWeight: selIt ? 700 : 400,
+                          }}>
+                            <span>{it.name}</span>
+                            <span className="serif" style={consoleStyles.subPrice}>¥{fmt(it.price)}/{it.unit}</span>
+                          </div>
+                        );
+                      })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* 中：称重区 */}
+        <div style={consoleStyles.weigh}>
+          <div style={consoleStyles.selRow}>
+            <span style={{ ...consoleStyles.selChip, background: cat.color }} />
+            <span className="serif" style={consoleStyles.selName}>{item.name}</span>
+            <span style={consoleStyles.selTag}>{item.unit === '台' ? '按件，一口价' : '按重，元/公斤'}</span>
+          </div>
+
+          <div style={consoleStyles.priceRow}>
+            <div>
+              <div style={consoleStyles.fieldLabel}>今日单价（可手改）</div>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                <span className="serif" style={{ fontSize: 30, fontWeight: 700 }}>¥</span>
+                <input style={consoleStyles.priceInput} value={unitPrice}
+                  onChange={e => { setUnitPrice(e.target.value); setPopKey(k => k + 1); }} />
+                <span style={{ fontSize: 15, color: INK60 }}>/{item.unit}</span>
+              </div>
+            </div>
+          </div>
+
+          <div style={consoleStyles.weightRow}>
+            <div>
+              <div style={consoleStyles.fieldLabel}>{item.unit === '台' ? '数量' : '重量'}</div>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                <input style={consoleStyles.weightInput} value={qty} placeholder="0"
+                  onChange={e => { setQty(e.target.value); setPopKey(k => k + 1); }} />
+                <span style={{ fontSize: 15, color: INK60 }}>{item.unit === '台' ? '台' : 'kg'}</span>
+              </div>
+              <div style={consoleStyles.quickRow}>
+                {(item.unit === '台' ? [1, 2, 5] : [0.5, 1, 5, 10]).map(d => (
+                  <button key={d} style={consoleStyles.quickBtn} onClick={() => bump(d)}>+{d}</button>
+                ))}
+                <button style={consoleStyles.quickBtn} onClick={() => { setQty(''); setPopKey(k => k + 1); }}>清零</button>
+              </div>
+            </div>
+          </div>
+
+          <div style={consoleStyles.amountLabel}>本行金额</div>
+          <div key={popKey} className="amount-pop serif" style={{ ...consoleStyles.amount, color: q > 0 ? INK : INK_FAINT }}>
+            ¥ {fmt(amount)}
+          </div>
+          <div style={{ fontSize: 14, color: INK60, marginTop: 6, fontVariantNumeric: 'tabular-nums', minHeight: 20 }}>
+            {q > 0 ? `${q} ${item.unit} × ¥${fmt(price)}` : '输入重量后自动算钱'}
+          </div>
+
+          <button style={{ ...consoleStyles.addBtn, opacity: q > 0 ? 1 : 0.5, cursor: q > 0 ? 'pointer' : 'default' }}
+            onClick={addLine}>加入本单</button>
+        </div>
+
+        {/* 右：本单明细 + 结算 */}
+        <div style={consoleStyles.bill}>
+          <div style={consoleStyles.billHead}>
+            <span className="serif" style={consoleStyles.billTitle}>本单明细</span>
+            <span style={{ fontSize: 13, color: INK60 }}>{lines.length} 行</span>
+          </div>
+          <div style={consoleStyles.billRows}>
+            {lines.length === 0 && (
+              <div style={consoleStyles.empty}>还没有明细。<br />左边选品类、称重，点「加入本单」。</div>
+            )}
+            {lines.map(l => (
+              <div key={l.key} className="fade-slide" style={consoleStyles.billRow}>
+                <span style={{ ...consoleStyles.billChip, background: l.color }} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={consoleStyles.billName}>{l.name}</div>
+                  <div style={consoleStyles.billMeta}>{l.qty} {l.unit} × ¥{fmt(l.price)}</div>
+                </div>
+                <span className="serif" style={consoleStyles.billAmt}>¥{fmt(l.amount)}</span>
+                <button style={consoleStyles.delBtn} title="删除本行"
+                  onClick={() => setLines(ls => ls.filter(x => x.key !== l.key))}>×</button>
+              </div>
+            ))}
+          </div>
+
+          <div style={consoleStyles.billFoot}>
+            <div style={consoleStyles.segRow}>
+              {['散客', '会员'].map(c => (
+                <button key={c} style={{ ...consoleStyles.seg, ...(customer === c ? consoleStyles.segOn : {}) }}
+                  onClick={() => setCustomer(c)}>{c === '散客' ? '散客（默认）' : '会员手机号'}</button>
+              ))}
+            </div>
+            {customer === '会员' && (
+              <input style={consoleStyles.phoneInput} placeholder="输入会员手机号"
+                value={memberPhone} onChange={e => setMemberPhone(e.target.value)} />
+            )}
+            <div style={consoleStyles.segRow}>
+              {['微信转账', '现金'].map(w => (
+                <button key={w} style={{ ...consoleStyles.seg, ...(payWay === w ? consoleStyles.segOn : {}) }}
+                  onClick={() => setPayWay(w)}>{w}</button>
+              ))}
+            </div>
+            <div style={consoleStyles.totalRow}>
+              <span style={{ fontSize: 14, color: INK60 }}>合计（{payWay}）</span>
+              <span className="serif" style={consoleStyles.totalNum}>¥ {fmt(total)}</span>
+            </div>
+            <button style={lines.length && !paidFlash
+                ? consoleStyles.payBtn
+                : { ...consoleStyles.payBtn, background: 'rgba(38,34,28,0.08)', color: INK60, cursor: 'default' }}
+              onClick={confirmPay}>
+              {paidFlash ? '已入账 ✓ 已记入今日账' : '确认收款'}
+            </button>
+            <div style={consoleStyles.summary}>
+              <span>今日摘要</span>
+              <span>已收 {summary.count} 单 · 已付 ¥{fmt(summary.paid)}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ================= 展示板 ================= */
+const boardStyles = {
+  board: { position: 'relative', width: 1560, height: 1300, background: PAPER, overflow: 'hidden', margin: '0 auto' },
+  titleBlock: { position: 'absolute', left: 72, top: 60, zIndex: 6 },
+  kicker: { fontSize: 14, color: INK60, letterSpacing: 4, marginBottom: 14 },
+  title: { fontFamily: "'Noto Serif SC', serif", fontSize: 62, fontWeight: 900, color: INK, lineHeight: 1.15, letterSpacing: 2 },
+  positioning: { marginTop: 14, fontSize: 15, lineHeight: 1.8, color: INK60, maxWidth: 460 },
+  meta: { position: 'absolute', right: 72, top: 66, textAlign: 'right', fontSize: 14, color: INK60, lineHeight: 1.9, zIndex: 6 },
+  phoneCap: { position: 'absolute', left: 108, top: 338, fontSize: 13, color: INK60, letterSpacing: 2, zIndex: 6 },
+  deskCap: { position: 'absolute', right: 76, top: 200, fontSize: 13, color: INK60, letterSpacing: 2, zIndex: 6 },
+  phonePos: { position: 'absolute', left: 96, top: 368, zIndex: 5 },
+  deskPos: { position: 'absolute', right: 64, top: 228, zIndex: 4, width: 858, height: 590 },
+  note: { position: 'absolute', right: 76, top: 872, width: 560, zIndex: 3 },
+  noteTitle: { fontSize: 12, color: INK60, letterSpacing: 3, marginBottom: 10 },
+  noteLine: { fontSize: 14, lineHeight: 1.9, color: INK60 },
+  barsRow: { position: 'absolute', left: 0, right: 0, bottom: 0, display: 'flex', gap: 8, alignItems: 'flex-end', padding: '0 8px', zIndex: 1 },
+  boardBar: { flex: 1, borderRadius: '8px 8px 0 0', padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 4, transition: 'transform .3s ease' },
+};
+
+const BOARD_BAR_HEIGHTS = { paper: 148, plastic: 112, metal: 96, appliance: 128, textile: 104 };
+
+function Board() {
+  return (
+    <div style={boardStyles.board}>
+      <div style={boardStyles.titleBlock}>
+        <div style={boardStyles.kicker}>青山回收视觉方向提案　11月25日</div>
+        <div className="serif" style={boardStyles.title}>方向三 · 色谱分类</div>
+        <div style={{ display: 'flex', gap: 5, marginTop: 18 }}>
+          {CATEGORIES.map(c => (
+            <div key={c.id} style={{ width: 46, height: 7, borderRadius: 2, background: c.color }} />
+          ))}
+        </div>
+        <div style={boardStyles.positioning}>
+          一组有序色条组织全部信息：色名即导航，当前项升高变宽成为强调。废品按材质分色，本来就是行业语言——颜色就是品类。
+        </div>
+      </div>
+
+      <div style={boardStyles.meta}>
+        微信小程序 + Web 管理端<br />两端同一设计语言<br />示例价目，数据为演示
+      </div>
+
+      <div className="serif" style={boardStyles.phoneCap}>① 微信小程序首页</div>
+      <div style={boardStyles.phonePos}>
+        <WechatFrame page="pages/index/index" title="青山回收" home nav="custom" navText="black"
+          background={PAPER} time="9:41"
+          tab="首页"
+          tabBar={{ list: [{ text: '首页', icon: tabIcons['首页'] }, { text: '订单', icon: tabIcons['订单'] }, { text: '我的', icon: tabIcons['我的'] }], color: 'rgba(38,34,28,0.45)', selectedColor: INK, backgroundColor: '#FBF8EF' }}>
+          <PhoneHome />
+        </WechatFrame>
+      </div>
+
+      <div className="serif" style={boardStyles.deskCap}>② Web 管理端称重结算台</div>
+      <div style={boardStyles.deskPos}>
+        <div style={{ transform: 'scale(0.66)', transformOrigin: 'top left' }}>
+          <BrowserWindow title="青山回收称重结算台" url="qingshan.local/settle" width={1280} height={800}>
+            <ConsoleDesk />
+          </BrowserWindow>
+        </div>
+      </div>
+
+      <div style={boardStyles.note}>
+        <div style={boardStyles.noteTitle}>机制：借自「节气色谱」一条</div>
+        <div style={boardStyles.noteLine}>
+          借：有序色条组织信息，色名即导航，当前项升高成为强调。<br />
+          不借：节气、24 条、竖排。色从题材长——分类垃圾桶本来就是彩色的。<br />
+          整个界面没有图标，颜色就是品类。
+        </div>
+      </div>
+
+      {/* 板面底部：五根品类色条横贯，与界面里的色条呼应，是装饰也是图例 */}
+      <div style={boardStyles.barsRow}>
+        {CATEGORIES.map(c => (
+          <div key={c.id} className="serif" style={{ ...boardStyles.boardBar, background: c.color, height: BOARD_BAR_HEIGHTS[c.id] }}
+            onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-8px)'}
+            onMouseLeave={e => e.currentTarget.style.transform = 'translateY(0)'}>
+            <span style={{ fontSize: 20, fontWeight: 700, color: barText(c) }}>{c.name}</span>
+            <span style={{ fontSize: 12, color: barText(c), opacity: 0.82, fontFamily: "'Noto Sans SC', sans-serif" }}>
+              {c.colorName}　{c.color}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(
+  <div style={{ padding: '40px 0', background: '#E9E3D3' }}>
+    <Board />
+  </div>
+);
+</script>
+</body>
+</html>

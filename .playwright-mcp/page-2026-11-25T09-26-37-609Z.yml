@@ -1,0 +1,331 @@
+- generic [ref=f5e3]:
+  - generic [ref=f5e4]:
+    - generic [ref=f5e5]: 青山回收 · 方向一延展
+    - generic [ref=f5e6]: 小程序核心流程
+    - generic [ref=f5e7]: 下单 → 订单 → 详情一条主线，问一问与我的错落两侧 —— 同一套「留白信任」语言走完整个小程序。五台手机共享同一份订单状态：在下单页提交，新单即刻出现在订单列表；问一问的草稿卡片会预填下单页。
+  - generic [ref=f5e9]:
+    - img:
+      - generic:
+        - generic: 提交订单
+        - generic: 新单入列
+      - generic: 点订单卡片
+      - generic: 点草稿卡片，预填下单页
+    - generic [ref=f5e10]:
+      - generic [ref=f5e14]:
+        - generic: 9:41
+        - generic [ref=f5e16]:
+          - generic [ref=f5e17] [cursor=pointer]
+          - generic [ref=f5e20]: 卖废品
+        - generic [ref=f5e22]:
+          - generic [ref=f5e23]:
+            - generic [ref=f5e24]: 选品类
+            - generic [ref=f5e25]: 今日价 · 11月25日（示例价目）
+          - generic [ref=f5e26]:
+            - generic [ref=f5e27]: 纸类
+            - generic [ref=f5e29] [cursor=pointer]:
+              - generic [ref=f5e30]: 黄板纸（纸皮）
+              - generic [ref=f5e33]:
+                - generic [ref=f5e34]: ¥1.20
+                - generic [ref=f5e35]: /kg
+            - generic [ref=f5e37] [cursor=pointer]:
+              - generic [ref=f5e38]: 报纸
+              - generic [ref=f5e41]:
+                - generic [ref=f5e42]: ¥1.60
+                - generic [ref=f5e43]: /kg
+            - generic [ref=f5e45] [cursor=pointer]:
+              - generic [ref=f5e46]: 书本纸
+              - generic [ref=f5e49]:
+                - generic [ref=f5e50]: ¥1.40
+                - generic [ref=f5e51]: /kg
+          - generic [ref=f5e52]:
+            - generic [ref=f5e53]: 塑料
+            - generic [ref=f5e55] [cursor=pointer]:
+              - generic [ref=f5e56]: PET 饮料瓶
+              - generic [ref=f5e59]:
+                - generic [ref=f5e60]: ¥2
+                - generic [ref=f5e61]: /kg
+            - generic [ref=f5e63] [cursor=pointer]:
+              - generic [ref=f5e64]: 杂塑
+              - generic [ref=f5e67]:
+                - generic [ref=f5e68]: ¥0.80
+                - generic [ref=f5e69]: /kg
+          - generic [ref=f5e70]:
+            - generic [ref=f5e71]: 金属
+            - generic [ref=f5e73] [cursor=pointer]:
+              - generic [ref=f5e74]: 废铁
+              - generic [ref=f5e77]:
+                - generic [ref=f5e78]: ¥1.80
+                - generic [ref=f5e79]: /kg
+            - generic [ref=f5e81] [cursor=pointer]:
+              - generic [ref=f5e82]: 紫铜
+              - generic [ref=f5e85]:
+                - generic [ref=f5e86]: ¥58
+                - generic [ref=f5e87]: /kg
+            - generic [ref=f5e89] [cursor=pointer]:
+              - generic [ref=f5e90]: 易拉罐（铝）
+              - generic [ref=f5e93]:
+                - generic [ref=f5e94]: ¥9
+                - generic [ref=f5e95]: /kg
+          - generic [ref=f5e96]:
+            - generic [ref=f5e97]: 家电
+            - generic [ref=f5e99] [cursor=pointer]:
+              - generic [ref=f5e100]: 旧空调
+              - generic [ref=f5e103]:
+                - generic [ref=f5e104]: ¥150
+                - generic [ref=f5e105]: /台
+            - generic [ref=f5e107] [cursor=pointer]:
+              - generic [ref=f5e108]: 冰箱
+              - generic [ref=f5e111]:
+                - generic [ref=f5e112]: ¥80
+                - generic [ref=f5e113]: /台
+            - generic [ref=f5e115] [cursor=pointer]:
+              - generic [ref=f5e116]: 洗衣机
+              - generic [ref=f5e119]:
+                - generic [ref=f5e120]: ¥50
+                - generic [ref=f5e121]: /台
+            - generic [ref=f5e123] [cursor=pointer]:
+              - generic [ref=f5e124]: 电视机
+              - generic [ref=f5e127]:
+                - generic [ref=f5e128]: ¥30
+                - generic [ref=f5e129]: /台
+          - generic [ref=f5e130]:
+            - generic [ref=f5e131]: 织物
+            - generic [ref=f5e133] [cursor=pointer]:
+              - generic [ref=f5e134]: 旧衣物
+              - generic [ref=f5e137]:
+                - generic [ref=f5e138]: ¥0.40
+                - generic [ref=f5e139]: /kg
+          - generic [ref=f5e140]:
+            - generic [ref=f5e141]: 回收方式
+            - generic [ref=f5e142]: 两种方式，价格一样
+          - generic [ref=f5e143]:
+            - generic [ref=f5e144] [cursor=pointer]: 上门收
+            - generic [ref=f5e146] [cursor=pointer]: 送到站
+          - generic [ref=f5e147]:
+            - generic [ref=f5e148]:
+              - generic [ref=f5e149] [cursor=pointer]:
+                - generic [ref=f5e150]: 今天上午
+                - generic [ref=f5e151]: 9:00–12:00
+              - generic [ref=f5e152] [cursor=pointer]:
+                - generic [ref=f5e153]: 今天下午
+                - generic [ref=f5e154]: 14:00–17:00
+              - generic [ref=f5e155] [cursor=pointer]:
+                - generic [ref=f5e156]: 今天晚上
+                - generic [ref=f5e157]: 18:00–20:00
+            - generic [ref=f5e158]:
+              - generic [ref=f5e162] [cursor=pointer]:
+                - generic [ref=f5e163]:
+                  - generic [ref=f5e164]: 家
+                  - generic [ref=f5e165]: 青山区 建设一路 128 号 3 栋 502
+                - generic [ref=f5e166]: 陈女士 · 138****3721
+              - generic [ref=f5e169] [cursor=pointer]:
+                - generic [ref=f5e170]:
+                  - generic [ref=f5e171]: 父母家
+                  - generic [ref=f5e172]: 青山区 和平里 6 栋 301
+                - generic [ref=f5e173]: 陈父 · 139****8850
+          - generic [ref=f5e174]: 估重只是预估，最终按师傅现场称重、按称重当日价目结算。
+        - generic [ref=f5e176]:
+          - generic [ref=f5e177]:
+            - generic [ref=f5e178]:
+              - generic [ref=f5e179]: 预估金额
+              - generic [ref=f5e180]: ¥0.00
+              - generic [ref=f5e181]: 以实际称重日价为准
+            - button "提交订单" [active] [ref=f5e182] [cursor=pointer]
+          - generic [ref=f5e183]: 已提交，新单进入「订单」待接单（看左边第二台）
+      - generic [ref=f5e184]: 01下单页（选品类 · 估重 · 提交）
+    - generic [ref=f5e185]:
+      - generic [ref=f5e189]:
+        - generic: 9:41
+        - generic [ref=f5e191]: 订单
+        - generic [ref=f5e194]:
+          - generic [ref=f5e195]:
+            - generic [ref=f5e196]: 我的订单
+            - generic [ref=f5e197]: 报价以实际称重日为准
+          - generic [ref=f5e198]:
+            - generic [ref=f5e199]: 待接单 · 2
+            - generic [ref=f5e445] [cursor=pointer]:
+              - generic [ref=f5e446]:
+                - generic [ref=f5e447]: 待接单
+                - generic [ref=f5e448]: R1125-05 · 11月25日 刚刚
+              - generic [ref=f5e449]: 旧空调 ×1
+              - generic [ref=f5e450]:
+                - generic [ref=f5e451]: 上门收 · 今天晚上 18:00–20:00
+                - generic [ref=f5e452]:
+                  - generic [ref=f5e453]: 预估¥150.00
+                  - button "取消" [ref=f5e454]
+            - generic [ref=f5e200] [cursor=pointer]:
+              - generic [ref=f5e201]:
+                - generic [ref=f5e202]: 待接单
+                - generic [ref=f5e203]: R1125-04 · 11月25日 10:20
+              - generic [ref=f5e204]: 黄板纸（纸皮） 8kg、报纸 3kg
+              - generic [ref=f5e205]:
+                - generic [ref=f5e206]: 上门收 · 今天下午 14:00–17:00
+                - generic [ref=f5e207]:
+                  - generic [ref=f5e208]: 预估¥14.40
+                  - button "取消" [ref=f5e209]
+          - generic [ref=f5e210]:
+            - generic [ref=f5e211]: 已接单 · 1
+            - generic [ref=f5e212] [cursor=pointer]:
+              - generic [ref=f5e213]:
+                - generic [ref=f5e214]: 已接单
+                - generic [ref=f5e215]: R1125-03 · 11月25日 08:40
+              - generic [ref=f5e216]: 旧空调 ×1
+              - generic [ref=f5e217]:
+                - generic [ref=f5e218]: 上门收 · 今天上午 9:00–12:00
+                - generic [ref=f5e219]: 预估¥150.00
+          - generic [ref=f5e221]:
+            - generic [ref=f5e222]: 已完成 · 2
+            - generic [ref=f5e223] [cursor=pointer]:
+              - generic [ref=f5e224]:
+                - generic [ref=f5e225]: 已完成
+                - generic [ref=f5e226]: R1124-11 · 11月24日 15:47
+              - generic [ref=f5e227]: 废铁 12.5kg、易拉罐（铝） 2kg
+              - generic [ref=f5e228]:
+                - generic [ref=f5e229]:
+                  - text: 送到站 · 青山回收站
+                  - generic [ref=f5e230]: 已微信转账
+                - generic [ref=f5e231]: 实付¥40.50
+            - generic [ref=f5e233] [cursor=pointer]:
+              - generic [ref=f5e234]:
+                - generic [ref=f5e235]: 已完成
+                - generic [ref=f5e236]: R1122-06 · 11月22日 10:12
+              - generic [ref=f5e237]: PET 饮料瓶 5kg
+              - generic [ref=f5e238]:
+                - generic [ref=f5e239]:
+                  - text: 送到站 · 青山回收站
+                  - generic [ref=f5e240]: 已现金结算
+                - generic [ref=f5e241]: 实付¥10.00
+          - generic [ref=f5e243]: 订单按状态分组，待接单可随时取消。
+        - generic [ref=f5e244]:
+          - generic [ref=f5e245] [cursor=pointer]: 首页
+          - generic [ref=f5e249] [cursor=pointer]: 订单
+          - generic [ref=f5e254] [cursor=pointer]: 我的
+      - generic [ref=f5e259]: 02订单列表（状态分组 · 可取消）
+    - generic [ref=f5e260]:
+      - generic [ref=f5e264]:
+        - generic: 9:41
+        - generic [ref=f5e266]:
+          - generic [ref=f5e267] [cursor=pointer]
+          - generic [ref=f5e270]: 订单详情
+        - generic [ref=f5e272]:
+          - generic [ref=f5e273]:
+            - generic [ref=f5e274]: 待接单
+            - generic [ref=f5e275]:
+              - text: 单号 R1125-05上门收 · 今天晚上 18:00–20:00
+              - generic [ref=f5e276]: 青山区 和平里 6 栋 301
+          - generic [ref=f5e278]:
+            - generic [ref=f5e283]:
+              - generic [ref=f5e284]: 已下单
+              - generic [ref=f5e285]: 11月25日 刚刚
+            - generic [ref=f5e290]:
+              - generic [ref=f5e291]: 已接单
+              - generic [ref=f5e292]: 等待站长接单
+            - generic [ref=f5e296]:
+              - generic [ref=f5e297]: 已完成
+              - generic [ref=f5e298]: 称重结算后完成
+          - generic [ref=f5e299]:
+            - generic [ref=f5e300]: 明细
+            - generic [ref=f5e301]: 按今日价预估
+          - generic [ref=f5e302]:
+            - generic [ref=f5e303]: 旧空调
+            - generic [ref=f5e304]: 1 台 × ¥150/台
+            - generic [ref=f5e305]: ¥150.00
+          - generic [ref=f5e306]:
+            - generic [ref=f5e307]: 预估合计
+            - generic [ref=f5e308]: ¥150.00
+          - generic [ref=f5e309]: 结算信息
+          - generic [ref=f5e311]:
+            - generic [ref=f5e312]: 结算方式
+            - generic [ref=f5e313]: 微信转账
+          - generic [ref=f5e314]:
+            - generic [ref=f5e315]: 结算状态
+            - generic [ref=f5e316]: 称重后按当日价结算
+          - generic [ref=f5e317]: 页面金额为按今日价目的预估，最终按实际称重日价目结算。
+        - generic [ref=f5e318]: 取消订单
+      - generic [ref=f5e321]: 03订单详情（时间线 · 明细 · 结算）
+    - generic [ref=f5e322]:
+      - generic [ref=f5e326]:
+        - generic: 9:41
+        - generic [ref=f5e328]:
+          - generic [ref=f5e329] [cursor=pointer]
+          - generic [ref=f5e332]: 问一问
+        - generic [ref=f5e334]:
+          - generic [ref=f5e335]: AI 报价问答 · 数据来自今日价目（11月25日，示例价目）
+          - generic [ref=f5e336]:
+            - generic [ref=f5e337]: 旧空调多少钱？
+            - generic [ref=f5e340]:
+              - text: 旧空调今日价 ¥150/台，按件一口价，不看匹数和成色加减。以实际称重日价为准。
+              - generic [ref=f5e341] [cursor=pointer]:
+                - generic [ref=f5e342]: 下单草稿已填好
+                - generic [ref=f5e343]:
+                  - generic [ref=f5e344]: 旧空调 ×1
+                  - generic [ref=f5e345]: 预估 ¥150
+                - generic [ref=f5e346]: 点这张卡片 → 预填下单页
+            - generic [ref=f5e347]: 纸皮呢
+            - generic [ref=f5e349]: 黄板纸（纸皮）今日 ¥1.20/kg，按称重计。保持干燥、不夹杂物，价格更稳。以实际称重日价为准。
+        - generic [ref=f5e352]:
+          - textbox "问一句，比如：旧空调多少钱" [ref=f5e353]
+          - generic [ref=f5e354] [cursor=pointer]: 发送
+      - generic [ref=f5e355]: 04问一问（AI 报价 · 草稿预填下单）
+    - generic [ref=f5e356]:
+      - generic [ref=f5e360]:
+        - generic: 9:41
+        - generic [ref=f5e362]: 我的
+        - generic [ref=f5e365]:
+          - generic [ref=f5e366]:
+            - generic [ref=f5e367]: 青
+            - generic [ref=f5e368]:
+              - generic [ref=f5e369]: 微信用户
+              - generic [ref=f5e370]: 手机尾号 3721 · 示例用户
+          - generic [ref=f5e371]:
+            - generic [ref=f5e372]: 地址管理
+            - generic [ref=f5e373]: 2 条
+          - generic [ref=f5e374]:
+            - generic [ref=f5e375]:
+              - generic [ref=f5e376]: 家
+              - generic [ref=f5e377]: 青山区 建设一路 128 号 3 栋 502
+            - generic [ref=f5e378]: 陈女士 · 138****3721
+          - generic [ref=f5e379]:
+            - generic [ref=f5e380]:
+              - generic [ref=f5e381]: 父母家
+              - generic [ref=f5e382]: 青山区 和平里 6 栋 301
+            - generic [ref=f5e383]: 陈父 · 139****8850
+          - generic [ref=f5e384] [cursor=pointer]: + 新增地址
+          - generic [ref=f5e386]:
+            - generic [ref=f5e387]: 结算记录
+            - generic [ref=f5e388]: 线下结算 · 系统记账
+          - generic [ref=f5e389]:
+            - generic [ref=f5e390]:
+              - generic [ref=f5e391]: 11月24日
+              - generic [ref=f5e392]: 废铁 12.5kg、易拉罐（铝）2kg
+            - generic [ref=f5e393]:
+              - generic [ref=f5e394]: ¥40.50
+              - generic [ref=f5e395]: 微信转账
+          - generic [ref=f5e396]:
+            - generic [ref=f5e397]:
+              - generic [ref=f5e398]: 11月22日
+              - generic [ref=f5e399]: PET 饮料瓶 5kg
+            - generic [ref=f5e400]:
+              - generic [ref=f5e401]: ¥10.00
+              - generic [ref=f5e402]: 现金
+          - generic [ref=f5e403]:
+            - generic [ref=f5e404]:
+              - generic [ref=f5e405]: 11月18日
+              - generic [ref=f5e406]: 旧衣物 6kg
+            - generic [ref=f5e407]:
+              - generic [ref=f5e408]: ¥2.40
+              - generic [ref=f5e409]: 微信转账
+          - generic [ref=f5e410]: 关于
+          - generic [ref=f5e412]:
+            - generic [ref=f5e413]: 营业时间
+            - generic [ref=f5e414]: 周一至周日 8:30–19:30
+          - generic [ref=f5e415]:
+            - generic [ref=f5e416]: 站点地址
+            - generic [ref=f5e417]: 青山区 建设一路 128 号青山回收站
+          - generic [ref=f5e418]: 页面数据为 11月25日 示例数据。
+        - generic [ref=f5e419]:
+          - generic [ref=f5e420] [cursor=pointer]: 首页
+          - generic [ref=f5e424] [cursor=pointer]: 订单
+          - generic [ref=f5e429] [cursor=pointer]: 我的
+      - generic [ref=f5e434]: 05我的（地址 · 结算记录 · 站点）
+  - generic [ref=f5e435]: "与首页同一套语言：纸白 #FAFAF7 / 墨黑 #1A1A18 / 松绿 #2F5D3A（只给价格、主按钮、选中态与流程细线）；金额一律衬线。界面数据为 11月25日 示例价目。"

@@ -1,0 +1,1369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>青山回收 · 站长端 — 管理端全模块</title>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500&family=Noto+Serif+SC:wght@400;600&family=Long+Cang&display=swap" rel="stylesheet">
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; }
+  body {
+    font-family: 'Noto Sans SC', -apple-system, 'PingFang SC', sans-serif;
+    background: #F4F4F1;
+    color: #1A1A18;
+    -webkit-font-smoothing: antialiased;
+  }
+  input { font-family: inherit; }
+  input:focus { outline: none; }
+  button { font-family: inherit; cursor: pointer; background: none; border: none; padding: 0; }
+
+  /* ---------- 精修工艺：全部手写 transition，零帧动画 ---------- */
+  /* 可点元素：hover 反馈 40ms 内到达，tab/色条 150ms，按压 120ms，数字 180ms */
+  .mi { transition: color 40ms ease-out, background-color 40ms ease-out, border-color 150ms ease-out, filter 120ms ease-out, opacity 180ms ease-out, transform 200ms ease-out; }
+  .mi-btn-green:active { filter: brightness(0.92); }              /* 松绿按压加深 8% */
+  .mi-btn-line:active { background: #1A1A18; color: #FAFAF7; }    /* 描边按压出填充 */
+  .mi-input:focus { border-bottom: 1px solid #2F5D3A !important; } /* 输入框松绿聚焦描边 */
+  /* 等宽数字 + 衬线金额字距微调 */
+  .num { font-variant-numeric: tabular-nums; }
+  .serif-amt { font-variant-numeric: tabular-nums; letter-spacing: 0.015em; }
+  /* 手写批注（签名细节，全界面 ≤3 处） */
+  .hw-note { font-family: 'Long Cang', 'Kaiti SC', KaiTi, cursive; font-size: 17px; color: #2F5D3A; transform: rotate(-1.2deg); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<!-- ============ BrowserWindow（skill 外壳组件，照原样贴入） ============ -->
+<script type="text/babel">
+const browserWindowStyles = {
+  window: {
+    display: 'inline-block',
+    background: '#fff',
+    borderRadius: 10,
+    overflow: 'hidden',
+    boxShadow: '0 30px 80px rgba(0,0,0,0.25), 0 0 0 0.5px rgba(0,0,0,0.15)',
+  },
+  chrome: {
+    background: '#dee1e6',
+    paddingTop: 10,
+    paddingLeft: 10,
+    paddingRight: 10,
+    userSelect: 'none',
+  },
+  tabRow: {
+    display: 'flex',
+    alignItems: 'flex-end',
+    gap: 6,
+    position: 'relative',
+  },
+  trafficLights: {
+    display: 'flex',
+    gap: 8,
+    alignItems: 'center',
+    paddingBottom: 10,
+    marginRight: 8,
+  },
+  light: {
+    width: 12,
+    height: 12,
+    borderRadius: '50%',
+    border: '0.5px solid rgba(0,0,0,0.15)',
+  },
+  close: { background: '#ff5f57' },
+  minimize: { background: '#febc2e' },
+  maximize: { background: '#28c840' },
+  tab: {
+    background: '#fff',
+    padding: '8px 30px 8px 14px',
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
+    fontSize: 12,
+    color: '#222',
+    fontFamily: '-apple-system, sans-serif',
+    maxWidth: 220,
+    display: 'flex',
+    alignItems: 'center',
+    gap: 8,
+    position: 'relative',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+  favicon: {
+    width: 14,
+    height: 14,
+    borderRadius: 2,
+    background: '#999',
+    flexShrink: 0,
+  },
+  navBar: {
+    background: '#fff',
+    padding: '8px 14px',
+    display: 'flex',
+    alignItems: 'center',
+    gap: 10,
+    borderBottom: '1px solid #e5e7eb',
+  },
+  navButtons: {
+    display: 'flex',
+    gap: 4,
+    color: '#5f6368',
+    fontSize: 16,
+  },
+  navButton: {
+    width: 28,
+    height: 28,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: '50%',
+    cursor: 'pointer',
+  },
+  urlBar: {
+    flex: 1,
+    background: '#f1f3f4',
+    borderRadius: 999,
+    padding: '7px 14px',
+    fontSize: 14,
+    color: '#333',
+    display: 'flex',
+    alignItems: 'center',
+    gap: 8,
+    fontFamily: '-apple-system, sans-serif',
+  },
+  lockIcon: {
+    color: '#5f6368',
+    fontSize: 12,
+  },
+  content: {
+    position: 'relative',
+    overflow: 'auto',
+    background: '#fff',
+  },
+};
+
+function BrowserWindow({
+  title = 'New Tab',
+  url = 'https://example.com',
+  width = 1200,
+  height = 800,
+  showTrafficLights = true,
+  children,
+}) {
+  return (
+    <div style={browserWindowStyles.window}>
+      <div style={browserWindowStyles.chrome}>
+        <div style={browserWindowStyles.tabRow}>
+          {showTrafficLights && (
+            <div style={browserWindowStyles.trafficLights}>
+              <div style={{ ...browserWindowStyles.light, ...browserWindowStyles.close }} />
+              <div style={{ ...browserWindowStyles.light, ...browserWindowStyles.minimize }} />
+              <div style={{ ...browserWindowStyles.light, ...browserWindowStyles.maximize }} />
+            </div>
+          )}
+          <div style={browserWindowStyles.tab}>
+            <div style={browserWindowStyles.favicon} />
+            <span>{title}</span>
+          </div>
+        </div>
+      </div>
+
+      <div style={browserWindowStyles.navBar}>
+        <div style={browserWindowStyles.navButtons}>
+          <div style={browserWindowStyles.navButton}>←</div>
+          <div style={browserWindowStyles.navButton}>→</div>
+          <div style={browserWindowStyles.navButton}>↻</div>
+        </div>
+        <div style={browserWindowStyles.urlBar}>
+          <span style={browserWindowStyles.lockIcon}>🔒</span>
+          <span>{url}</span>
+        </div>
+      </div>
+
+      <div style={{ ...browserWindowStyles.content, width, height }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+Object.assign(window, { BrowserWindow });
+</script>
+
+<!-- ============ 应用：青山回收 · 站长端（方向一 · 留白信任） ============ -->
+<script type="text/babel">
+const { useState, useRef, useEffect, useLayoutEffect } = React;
+
+/* ---------- 设计常量（与 dir-1.html 完全一致） ---------- */
+const HARA = {
+  paper: '#FAFAF7',
+  board: '#F4F4F1',
+  ink: '#1A1A18',
+  inkSoft: '#55534C',
+  hairline: 'rgba(26,26,24,0.16)',
+  hairlineSoft: 'rgba(26,26,24,0.10)',
+  green: '#2F5D3A',
+  serif: "'Noto Serif SC', serif",
+  sans: "'Noto Sans SC', -apple-system, 'PingFang SC', sans-serif",
+};
+
+/* ---------- 示例价目（spec.md 数据 + 昨日价假设占位，涨跌 4涨2跌7平） ---------- */
+const INIT_BOOK = [
+  { cat: '纸类', items: [
+    { name: '黄板纸（纸皮）', price: 1.20, prev: 1.10, unit: 'kg' },
+    { name: '报纸', price: 1.60, prev: 1.60, unit: 'kg' },
+    { name: '书本纸', price: 1.40, prev: 1.40, unit: 'kg' },
+  ]},
+  { cat: '塑料', items: [
+    { name: 'PET 饮料瓶', price: 2.00, prev: 1.90, unit: 'kg' },
+    { name: '杂塑', price: 0.80, prev: 0.80, unit: 'kg' },
+  ]},
+  { cat: '金属', items: [
+    { name: '废铁', price: 1.80, prev: 1.70, unit: 'kg' },
+    { name: '紫铜', price: 58.00, prev: 56.00, unit: 'kg' },
+    { name: '易拉罐（铝）', price: 9.00, prev: 9.20, unit: 'kg' },
+  ]},
+  { cat: '家电', items: [
+    { name: '旧空调', price: 150, prev: 150, unit: '台' },
+    { name: '冰箱', price: 80, prev: 80, unit: '台' },
+    { name: '洗衣机', price: 50, prev: 50, unit: '台' },
+    { name: '电视机', price: 30, prev: 35, unit: '台' },
+  ]},
+  { cat: '织物', items: [
+    { name: '旧衣物', price: 0.40, prev: 0.40, unit: 'kg' },
+  ]},
+];
+const CATS = INIT_BOOK.map(g => g.cat);
+
+function fmtPrice(p) {
+  return Number.isInteger(p) ? String(p) : p.toFixed(2);
+}
+function fmtMoney(n) {
+  return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/* ================= 共享小件 ================= */
+
+const sharedStyles = {
+  modalOverlay: {
+    position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+    background: 'rgba(26,26,24,0.32)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 200,
+  },
+  modalBox: {
+    width: 400, background: HARA.paper, border: `1px solid ${HARA.ink}`, padding: '24px 28px 28px',
+    borderRadius: 6,                                  /* R2：弹窗 */
+  },
+  modalTitle: { fontSize: 16, fontWeight: 400, letterSpacing: '0.12em', paddingBottom: 14, borderBottom: `1px solid ${HARA.ink}` },
+  modalLabel: { fontSize: 12, color: HARA.inkSoft, letterSpacing: '0.2em', marginTop: 20 },
+  modalInput: {
+    width: '100%', border: 'none', borderBottom: `1px solid ${HARA.hairline}`, background: 'transparent',
+    fontSize: 15, padding: '8px 0', color: HARA.ink, marginTop: 2, borderRadius: 3, /* R1：输入框 */
+  },
+  modalInputSerif: {
+    width: '100%', border: 'none', borderBottom: `1px solid ${HARA.hairline}`, background: 'transparent',
+    fontFamily: HARA.serif, fontSize: 22, padding: '6px 0', color: HARA.ink, marginTop: 2, borderRadius: 3,
+  },
+  modalBtnRow: { display: 'flex', gap: 12, marginTop: 28 },
+  modalBtnBase: {
+    flex: 1, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center',
+    fontSize: 14, letterSpacing: '0.2em', background: 'transparent', borderRadius: 3, /* R1：细线按钮 */
+  },
+  modalBtnOk: { border: `1px solid ${HARA.green}`, background: HARA.green, color: HARA.paper },
+  modalBtnCancel: { border: `1px solid ${HARA.ink}`, color: HARA.ink },
+  radioRow: { display: 'flex', gap: 20, marginTop: 4, flexWrap: 'wrap' },
+  radioItem: { display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, fontSize: 14, cursor: 'pointer' },
+  radioDot: { width: 14, height: 14, borderRadius: '50%', border: `1px solid ${HARA.ink}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  radioDotOn: { border: `1px solid ${HARA.green}` },
+  radioInner: { width: 6, height: 6, borderRadius: '50%', background: HARA.green },
+  modulePage: { background: HARA.paper, minHeight: '100%', padding: '28px 32px 36px', fontFamily: HARA.sans, color: HARA.ink },
+  moduleHead: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', paddingBottom: 16, borderBottom: `1px solid ${HARA.ink}` },
+  moduleTitle: { fontSize: 18, fontWeight: 400, letterSpacing: '0.1em' },
+  moduleNote: { fontSize: 14, color: HARA.inkSoft, letterSpacing: '0.05em' },
+};
+
+function AdminModal({ title, children, onClose }) {
+  return (
+    <div style={sharedStyles.modalOverlay} onClick={onClose}>
+      <div style={sharedStyles.modalBox} onClick={e => e.stopPropagation()}>
+        <div style={sharedStyles.modalTitle}>{title}</div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Radio({ on, label, onClick }) {
+  return (
+    <div className="mi" style={sharedStyles.radioItem} onClick={onClick}>
+      <span style={{ ...sharedStyles.radioDot, ...(on ? sharedStyles.radioDotOn : {}) }}>
+        {on && <span style={sharedStyles.radioInner} />}
+      </span>
+      <span>{label}</span>
+    </div>
+  );
+}
+
+/* 衬线金额：数字变化时缩放回弹（180ms 纯 transition，可降级自数字滚动） */
+function SerifAmt({ style, children }) {
+  const [dim, setDim] = useState(false);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    setDim(true);
+    const t = setTimeout(() => setDim(false), 40);
+    return () => clearTimeout(t);
+  }, [children]);
+  return (
+    <span className="serif-amt" style={{
+      display: 'inline-block',
+      transition: 'opacity 180ms ease-out, transform 180ms ease-out',
+      opacity: dim ? 0.35 : 1,
+      transform: dim ? 'scale(0.97)' : 'scale(1)',
+      ...style,
+    }}>{children}</span>
+  );
+}
+
+/* 收款进度条：细线 1px，宽度纯 transition 增长 */
+function PayProgress() {
+  const bar = useRef(null);
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    requestAnimationFrame(() => {
+      el.style.transition = 'width 650ms linear';
+      el.style.width = '100%';
+    });
+  }, []);
+  return (
+    <div style={{ height: 1, background: HARA.hairlineSoft, marginTop: 14, overflow: 'hidden' }}>
+      <div ref={bar} style={{ height: 1, background: HARA.green, width: '0%' }} />
+    </div>
+  );
+}
+
+/* 已入账衬线金额：挂载时放大闪现一次，220ms 后安定（纯 transition） */
+function PaidAmt({ children }) {
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(true), 60);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <span className="serif-amt" style={{
+      display: 'inline-block',
+      transition: 'opacity 220ms ease-out, transform 220ms ease-out',
+      opacity: settled ? 1 : 0,
+      transform: settled ? 'scale(1)' : 'scale(1.08)',
+      fontFamily: HARA.serif, color: HARA.ink,
+    }}>{children}</span>
+  );
+}
+
+/* ================= 模块一 · 订单看板 ================= */
+
+const SLOT_CYCLE = ['今天上午', '今天下午', '今天晚上', '明天上午', '明天下午', '明天晚上'];
+
+const INIT_ORDERS = [
+  { id: 'o1', status: 'pending',  summary: '黄板纸（纸皮）约 15kg', estimate: 18.00,  slot: '今天下午', addr: '翠湖苑 3 栋 502' },
+  { id: 'o2', status: 'pending',  summary: '旧空调 1 台 + 洗衣机 1 台', estimate: 200.00, slot: '明天上午', addr: '梧桐里 12 号 301' },
+  { id: 'o3', status: 'pending',  summary: '杂塑 + PET 瓶约 8kg', estimate: 12.80,  slot: '今天晚上', addr: '河畔雅苑 7 栋 1102' },
+  { id: 'o4', status: 'accepted', summary: '报纸 + 书本纸约 20kg', estimate: 29.60,  slot: '今天上午', addr: '翠湖苑 8 栋 201' },
+  { id: 'o5', status: 'accepted', summary: '旧冰箱 1 台', estimate: 80.00,  slot: '今天下午', addr: '梧桐里 5 号 102' },
+  { id: 'o6', status: 'done',     summary: '黄板纸（纸皮）15.5kg', estimate: 18.60,  slot: '今天上午', addr: '翠湖苑 3 栋 502' },
+  { id: 'o7', status: 'done',     summary: '旧空调 1 台 + 洗衣机 1 台 + 电视机 1 台', estimate: 230.00, slot: '今天上午', addr: '梧桐里 9 号 202' },
+  { id: 'o8', status: 'done',     summary: '杂塑 5.5kg + PET 瓶 4kg', estimate: 12.40,  slot: '今天上午', addr: '河畔雅苑 2 栋 801' },
+];
+
+const ordersStyles = {
+  overview: { display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 20, fontSize: 14, color: HARA.inkSoft },
+  overviewNum: { fontFamily: HARA.serif, fontWeight: 600, color: HARA.ink, fontSize: 16 },
+  overviewPaid: { fontFamily: HARA.serif, fontWeight: 600, color: HARA.green, fontSize: 16 },
+  cols: { display: 'flex', gap: 24, marginTop: 22, alignItems: 'flex-start' },
+  col: { flex: 1, minWidth: 0 },
+  colHead: {
+    display: 'flex', alignItems: 'baseline', justifyContent: 'space-between',
+    paddingBottom: 10, borderBottom: `1px solid ${HARA.ink}`,
+  },
+  colTitle: { fontSize: 14, letterSpacing: '0.15em' },
+  colCount: { fontFamily: HARA.serif, fontSize: 14, color: HARA.inkSoft },
+  card: { border: `1px solid ${HARA.hairline}`, padding: '14px 16px 12px', marginTop: 14, background: HARA.paper },
+  cardSummary: { fontSize: 15, lineHeight: 1.5 },
+  cardMeta: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 8 },
+  cardSlot: { fontSize: 12, color: HARA.inkSoft, letterSpacing: '0.1em' },
+  cardAmt: { fontFamily: HARA.serif, fontSize: 18, fontWeight: 600, color: HARA.green },
+  cardAmtDone: { fontFamily: HARA.serif, fontSize: 18, fontWeight: 600, color: HARA.ink },
+  cardAddr: { fontSize: 12, color: HARA.inkSoft, marginTop: 4 },
+  cardBtns: { display: 'flex', gap: 10, marginTop: 12, paddingTop: 12, borderTop: `1px solid ${HARA.hairlineSoft}` },
+  cardBtnBase: {
+    flex: 1, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center',
+    fontSize: 14, letterSpacing: '0.15em', background: 'transparent', borderRadius: 3, /* R1 */
+  },
+  btnAccept: { border: `1px solid ${HARA.green}`, background: HARA.green, color: HARA.paper },
+  btnLine: { border: `1px solid ${HARA.ink}`, color: HARA.ink },
+  cardDoneTag: { fontSize: 12, color: HARA.inkSoft, letterSpacing: '0.15em', marginTop: 12, paddingTop: 12, borderTop: `1px solid ${HARA.hairlineSoft}` },
+  colEmpty: { padding: '22px 0', fontSize: 14, color: HARA.inkSoft, borderBottom: `1px solid ${HARA.hairlineSoft}`, marginTop: 14 },
+};
+
+function OrderCard({ order, animate, onAccept, onCancel, onDone, onReslot }) {
+  const done = order.status === 'done';
+  const ref = useRef(null);
+  /* 跨列移动：卡片在新列挂载时 250ms 淡入上移（交互后才触发，首屏不闪） */
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !animate) return;
+    el.style.transition = 'none';
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(10px)';
+    requestAnimationFrame(() => {
+      el.style.transition = 'opacity 250ms ease-out, transform 250ms ease-out';
+      el.style.opacity = '1';
+      el.style.transform = 'none';
+    });
+  }, [order.status, animate]);
+  return (
+    <div ref={ref} style={ordersStyles.card}>
+      <div style={ordersStyles.cardSummary}>{order.summary}</div>
+      <div style={ordersStyles.cardMeta}>
+        <span style={ordersStyles.cardSlot}>{done ? '今日已完成' : '预约 ' + order.slot}</span>
+        <SerifAmt style={done ? ordersStyles.cardAmtDone : ordersStyles.cardAmt}>
+          {done ? '实付 ' : '预估 '}¥ {fmtMoney(order.estimate)}
+        </SerifAmt>
+      </div>
+      <div style={ordersStyles.cardAddr}>{order.addr}</div>
+      {order.status === 'pending' && (
+        <div style={ordersStyles.cardBtns}>
+          <button className="mi mi-btn-green" style={{ ...ordersStyles.cardBtnBase, ...ordersStyles.btnAccept }} onClick={() => onAccept(order.id)}>接单</button>
+          <button className="mi mi-btn-line" style={{ ...ordersStyles.cardBtnBase, ...ordersStyles.btnLine }} onClick={() => onCancel(order.id)}>取消</button>
+        </div>
+      )}
+      {order.status === 'accepted' && (
+        <div style={ordersStyles.cardBtns}>
+          <button className="mi mi-btn-green" style={{ ...ordersStyles.cardBtnBase, ...ordersStyles.btnAccept }} onClick={() => onDone(order.id)}>完成</button>
+          <button className="mi mi-btn-line" style={{ ...ordersStyles.cardBtnBase, ...ordersStyles.btnLine }} onClick={() => onReslot(order.id)}>改时间</button>
+        </div>
+      )}
+      {done && <div style={ordersStyles.cardDoneTag}>已入账 · 详见流水账</div>}
+    </div>
+  );
+}
+
+function OrdersBoard() {
+  const [orders, setOrders] = useState(INIT_ORDERS);
+  const [touched, setTouched] = useState(false);
+
+  const touch = () => setTouched(true);
+  const accept = (id) => { touch(); setOrders(os => os.map(o => o.id === id ? { ...o, status: 'accepted' } : o)); };
+  const cancel = (id) => { touch(); setOrders(os => os.filter(o => o.id !== id)); };
+  const done = (id) => { touch(); setOrders(os => os.map(o => o.id === id ? { ...o, status: 'done', slot: '今天上午' } : o)); };
+  const reslot = (id) => { touch(); setOrders(os => os.map(o => {
+    if (o.id !== id) return o;
+    const next = SLOT_CYCLE[(SLOT_CYCLE.indexOf(o.slot) + 1) % SLOT_CYCLE.length];
+    return { ...o, slot: next };
+  }));
+  };
+
+  const pending = orders.filter(o => o.status === 'pending');
+  const accepted = orders.filter(o => o.status === 'accepted');
+  const doneList = orders.filter(o => o.status === 'done');
+  const paidSum = doneList.reduce((s, o) => s + o.estimate, 0);
+
+  const cols = [
+    { title: '待接单', list: pending },
+    { title: '已接单', list: accepted },
+    { title: '已完成', list: doneList },
+  ];
+
+  return (
+    <div style={sharedStyles.modulePage}>
+      <div style={sharedStyles.moduleHead}>
+        <span style={sharedStyles.moduleTitle}>订单看板</span>
+        <span style={sharedStyles.moduleNote}>11月25日（示例数据）</span>
+      </div>
+
+      <div style={ordersStyles.overview}>
+        <span>待接单 <SerifAmt style={ordersStyles.overviewNum}>{pending.length}</SerifAmt></span>
+        <span>·</span>
+        <span>今日已完成 <SerifAmt style={ordersStyles.overviewNum}>{doneList.length}</SerifAmt></span>
+        <span>·</span>
+        <span>已付 <SerifAmt style={ordersStyles.overviewPaid}>¥ {fmtMoney(paidSum)}</SerifAmt></span>
+        <span className="hw-note" style={{ marginLeft: 'auto' }}>周六单最多，今天还不算忙</span>
+      </div>
+
+      <div style={ordersStyles.cols}>
+        {cols.map(c => (
+          <div key={c.title} style={ordersStyles.col}>
+            <div style={ordersStyles.colHead}>
+              <span style={ordersStyles.colTitle}>{c.title}</span>
+              <span style={ordersStyles.colCount}>{c.list.length} 单</span>
+            </div>
+            {c.list.length === 0 && <div style={ordersStyles.colEmpty}>○ 暂时没有单</div>}
+            {c.list.map(o => (
+              <OrderCard key={o.id} order={o} animate={touched} onAccept={accept} onCancel={cancel} onDone={done} onReslot={reslot} />
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ================= 模块二 · 称重结算台（复刻 dir-1.html） ================= */
+
+const deskStyles = {
+  page: { background: HARA.paper, minHeight: '100%', padding: '28px 32px 32px', fontFamily: HARA.sans, color: HARA.ink },
+  headRow: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', paddingBottom: 16, borderBottom: `1px solid ${HARA.ink}` },
+  headTitle: { fontSize: 18, fontWeight: 400, letterSpacing: '0.1em' },
+  headNote: { fontSize: 14, color: HARA.inkSoft, letterSpacing: '0.05em' },
+  cols: { display: 'flex', gap: 28, marginTop: 24, alignItems: 'flex-start' },
+
+  catCol: { width: 250, flexShrink: 0 },
+  colLabel: { fontSize: 12, color: HARA.inkSoft, letterSpacing: '0.2em', marginBottom: 10 },
+  catGroupLabel: { fontSize: 12, color: HARA.inkSoft, letterSpacing: '0.25em', padding: '14px 0 4px' },
+  catItem: {
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+    minHeight: 44, padding: '8px 0 8px 12px', cursor: 'pointer',
+    borderLeft: '2px solid transparent', borderBottom: `1px solid ${HARA.hairlineSoft}`,
+    fontSize: 14,
+  },
+  catItemOn: { borderLeft: `2px solid ${HARA.green}`, color: HARA.green },
+  catItemPrice: { fontFamily: HARA.serif, fontSize: 14 },
+
+  weighCol: { flex: 1, minWidth: 0, borderLeft: `1px solid ${HARA.hairline}`, paddingLeft: 28 },
+  selName: { fontSize: 14, color: HARA.inkSoft, letterSpacing: '0.1em' },
+  bigInputRow: { display: 'flex', alignItems: 'baseline', gap: 12, marginTop: 14, borderBottom: `1px solid ${HARA.ink}`, paddingBottom: 8 },
+  bigInput: {
+    flex: 1, minWidth: 0, border: 'none', background: 'transparent', borderRadius: 3, /* R1 */
+    fontFamily: HARA.serif, fontSize: 56, fontWeight: 400, color: HARA.ink, textAlign: 'right',
+  },
+  bigUnit: { fontSize: 16, color: HARA.inkSoft, flexShrink: 0 },
+  priceRow: { display: 'flex', alignItems: 'center', gap: 8, marginTop: 18, fontSize: 14, color: HARA.inkSoft },
+  priceInput: {
+    width: 90, border: 'none', borderBottom: `1px solid ${HARA.hairline}`, background: 'transparent', borderRadius: 3,
+    fontFamily: HARA.serif, fontSize: 18, color: HARA.ink, textAlign: 'center', padding: '2px 0',
+  },
+  amountLabel: { fontSize: 12, color: HARA.inkSoft, letterSpacing: '0.2em', marginTop: 34 },
+  amount: { display: 'block', fontFamily: HARA.serif, fontSize: 72, fontWeight: 600, color: HARA.green, lineHeight: 1.15, marginTop: 4 },
+  addBtn: {
+    marginTop: 22, height: 48, padding: '0 34px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    border: `1px solid ${HARA.ink}`, color: HARA.ink, fontSize: 15, letterSpacing: '0.2em', background: 'transparent',
+    borderRadius: 3,                                  /* R1 */
+  },
+  addBtnDisabled: { border: `1px solid ${HARA.hairline}`, color: '#6E6C64', cursor: 'default' },
+
+  billCol: { width: 330, flexShrink: 0, borderLeft: `1px solid ${HARA.hairline}`, paddingLeft: 28, display: 'flex', flexDirection: 'column' },
+  billRow: { display: 'flex', alignItems: 'center', gap: 8, padding: '10px 0', borderBottom: `1px solid ${HARA.hairlineSoft}`, fontSize: 14 },
+  billName: { flex: 1, minWidth: 0 },
+  billQty: { color: HARA.inkSoft, fontSize: 12, whiteSpace: 'nowrap' },
+  billAmt: { fontFamily: HARA.serif, fontWeight: 600, whiteSpace: 'nowrap' },
+  billDel: {
+    width: 44, height: 44, margin: '-10px -12px -10px 0', display: 'flex', alignItems: 'center', justifyContent: 'center',
+    color: HARA.inkSoft, fontSize: 16, cursor: 'pointer', flexShrink: 0,
+  },
+  billEmpty: { padding: '22px 0', fontSize: 14, color: HARA.inkSoft, borderBottom: `1px solid ${HARA.hairlineSoft}` },
+  totalRow: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: '14px 0 4px' },
+  totalNum: { fontFamily: HARA.serif, fontSize: 34, fontWeight: 600, color: HARA.green },
+
+  radioRow: { display: 'flex', gap: 20, marginTop: 8 },
+  radioItem: { display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, fontSize: 14, cursor: 'pointer' },
+  radioDot: { width: 14, height: 14, borderRadius: '50%', border: `1px solid ${HARA.ink}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  radioDotOn: { border: `1px solid ${HARA.green}` },
+  radioInner: { width: 6, height: 6, borderRadius: '50%', background: HARA.green },
+  phoneInput: {
+    width: 150, border: 'none', borderBottom: `1px solid ${HARA.hairline}`, background: 'transparent', borderRadius: 3,
+    fontSize: 14, padding: '2px 0', color: HARA.ink,
+  },
+  fieldLabel: { fontSize: 12, color: HARA.inkSoft, letterSpacing: '0.2em', marginTop: 20 },
+
+  payBtn: {
+    marginTop: 22, height: 52, width: '100%', background: HARA.green, color: '#FAFAF7',
+    fontSize: 16, letterSpacing: '0.3em', display: 'flex', alignItems: 'center', justifyContent: 'center',
+    borderRadius: 3,                                  /* R1 */
+  },
+  payBtnDisabled: { background: HARA.paper, color: '#6E6C64', border: `1px solid ${HARA.hairline}`, cursor: 'default' },
+  summary: { marginTop: 18, paddingTop: 14, borderTop: `1px solid ${HARA.hairline}`, fontSize: 14, color: HARA.inkSoft, display: 'flex', justifyContent: 'space-between' },
+  summaryNum: { fontFamily: HARA.serif, color: HARA.ink },
+
+  paidBox: { padding: '26px 0 8px', borderBottom: `1px solid ${HARA.hairlineSoft}` },
+  paidTitle: { fontSize: 15, color: HARA.green, letterSpacing: '0.15em' },
+  paidDetail: { fontSize: 14, color: HARA.inkSoft, marginTop: 10, lineHeight: 1.9 },
+  againBtn: { marginTop: 16, fontSize: 14, color: HARA.ink, borderBottom: `1px solid ${HARA.ink}`, paddingBottom: 2, cursor: 'pointer', display: 'inline-block' },
+};
+
+function SettlementDesk({ book }) {
+  const [sel, setSel] = useState(book[0].items[0]);
+  const [qty, setQty] = useState('');
+  const [priceMap, setPriceMap] = useState({});
+  const [bill, setBill] = useState([]);
+  const [customer, setCustomer] = useState('walkin');
+  const [phone, setPhone] = useState('');
+  const [payMethod, setPayMethod] = useState('wechat');
+  const [paid, setPaid] = useState(null);
+  const [paying, setPaying] = useState(false);
+  const [orderNo, setOrderNo] = useState(4);
+  const [todayCount, setTodayCount] = useState(3);
+  const [todayPaid, setTodayPaid] = useState(261.00);
+
+  const unitPrice = priceMap[sel.name] !== undefined ? priceMap[sel.name] : sel.price;
+  const qtyNum = parseFloat(qty);
+  const valid = !isNaN(qtyNum) && qtyNum > 0;
+  const lineAmount = valid ? qtyNum * unitPrice : 0;
+  const total = bill.reduce((s, l) => s + l.amount, 0);
+  const isPiece = sel.unit === '台';
+
+  const pickItem = (it) => { setSel(it); setQty(''); };
+
+  const setPrice = (v) => {
+    const n = parseFloat(v);
+    setPriceMap(m => ({ ...m, [sel.name]: isNaN(n) ? 0 : n }));
+  };
+
+  const addLine = () => {
+    if (!valid) return;
+    setBill(b => [...b, {
+      id: Date.now() + Math.random(),
+      name: sel.name, qty: qtyNum, unit: sel.unit, price: unitPrice,
+      amount: Math.round(lineAmount * 100) / 100,
+    }]);
+    setQty('');
+  };
+
+  const removeLine = (id) => setBill(b => b.filter(l => l.id !== id));
+
+  const confirmPay = () => {
+    if (!bill.length || paid || paying) return;
+    setPaying(true);
+    /* 加载态：细线进度条走满 650ms 后入账（setTimeout 只驱动视觉，不改业务结果） */
+    setTimeout(() => {
+      const no = 'QS20261125-00' + orderNo;
+      setPaid({ total, method: payMethod === 'wechat' ? '微信转账' : '现金', no });
+      setTodayCount(c => c + 1);
+      setTodayPaid(p => Math.round((p + total) * 100) / 100);
+      setOrderNo(n => n + 1);
+      setPaying(false);
+    }, 680);
+  };
+
+  const resetOrder = () => { setBill([]); setPaid(null); setQty(''); setPaying(false); };
+
+  return (
+    <div style={deskStyles.page}>
+      <div style={deskStyles.headRow}>
+        <span style={deskStyles.headTitle}>称重结算台</span>
+        <span style={deskStyles.headNote}>今日价 · 11月25日（示例价目），报价以实际称重日为准</span>
+      </div>
+
+      <div style={deskStyles.cols}>
+        {/* 左：品类 */}
+        <div style={deskStyles.catCol}>
+          <div style={deskStyles.colLabel}>品类</div>
+          {book.map(g => (
+            <div key={g.cat}>
+              <div style={deskStyles.catGroupLabel}>{g.cat}</div>
+              {g.items.map(it => {
+                const on = sel.name === it.name;
+                return (
+                  <div key={it.name} className="mi" style={{ ...deskStyles.catItem, ...(on ? deskStyles.catItemOn : {}) }} onClick={() => pickItem(it)}>
+                    <span>{it.name}</span>
+                    <span className="serif-amt" style={deskStyles.catItemPrice}>¥{fmtPrice(priceMap[it.name] !== undefined ? priceMap[it.name] : it.price)}/{it.unit}</span>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+
+        {/* 中：称重 */}
+        <div style={deskStyles.weighCol}>
+          <div style={deskStyles.selName}>{sel.name}（{isPiece ? '按件计' : '按重计'}）</div>
+          <div style={deskStyles.bigInputRow}>
+            <input
+              className="mi-input"
+              style={deskStyles.bigInput}
+              type="number" min="0" step={isPiece ? '1' : '0.1'}
+              placeholder="0"
+              value={qty}
+              onChange={e => setQty(e.target.value)}
+            />
+            <span style={deskStyles.bigUnit}>{isPiece ? '台' : 'kg'}</span>
+          </div>
+          <div style={deskStyles.priceRow}>
+            <span>今日单价 ¥</span>
+            <input className="mi-input" style={deskStyles.priceInput} type="number" min="0" step="0.1" value={unitPrice} onChange={e => setPrice(e.target.value)} />
+            <span>/ {sel.unit}（可手改）</span>
+          </div>
+          <div style={deskStyles.amountLabel}>本行金额</div>
+          <SerifAmt style={deskStyles.amount}>¥ {fmtMoney(lineAmount)}</SerifAmt>
+          <button
+            className="mi mi-btn-line"
+            style={{ ...deskStyles.addBtn, ...(valid ? {} : deskStyles.addBtnDisabled) }}
+            onClick={addLine}
+          >加入明细</button>
+        </div>
+
+        {/* 右：本单 */}
+        <div style={deskStyles.billCol}>
+          <div style={deskStyles.colLabel}>本单明细</div>
+
+          {paid ? (
+            <div>
+              <div style={deskStyles.paidBox}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <svg width="16" height="16" viewBox="0 0 16 16" style={{ flexShrink: 0 }}>
+                    <circle cx="8" cy="8" r="7" fill="none" stroke={HARA.green} strokeWidth="1.2" />
+                    <path d="M4.8 8.2 L7.2 10.5 L11.4 5.8" fill="none" stroke={HARA.green} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  <span style={deskStyles.paidTitle}>已入账</span>
+                </div>
+                <div style={deskStyles.paidDetail}>
+                  单号 {paid.no}<br />
+                  实付 <PaidAmt>¥ {fmtMoney(paid.total)}</PaidAmt>（{paid.method}）
+                </div>
+                <span className="mi" style={deskStyles.againBtn} onClick={resetOrder}>再开一单</span>
+              </div>
+            </div>
+          ) : (
+            <div>
+              {bill.length === 0 && <div style={deskStyles.billEmpty}>还没有明细 — 称重后点「加入明细」</div>}
+              {bill.map(l => (
+                <div key={l.id} style={deskStyles.billRow}>
+                  <span style={deskStyles.billName}>{l.name}</span>
+                  <span style={deskStyles.billQty}>{l.qty}{l.unit} × ¥{fmtPrice(l.price)}</span>
+                  <span className="serif-amt" style={deskStyles.billAmt}>¥{fmtMoney(l.amount)}</span>
+                  <span className="mi" style={deskStyles.billDel} onClick={() => removeLine(l.id)} title="删除此行">×</span>
+                </div>
+              ))}
+              <div style={deskStyles.totalRow}>
+                <span style={{ fontSize: 14 }}>合计</span>
+                <SerifAmt style={deskStyles.totalNum}>¥ {fmtMoney(total)}</SerifAmt>
+              </div>
+
+              <div style={deskStyles.fieldLabel}>客户</div>
+              <div style={deskStyles.radioRow}>
+                <Radio on={customer === 'walkin'} label="散客" onClick={() => setCustomer('walkin')} />
+                <Radio on={customer === 'member'} label="会员手机号" onClick={() => setCustomer('member')} />
+              </div>
+              {customer === 'member' && (
+                <input className="mi-input" style={deskStyles.phoneInput} placeholder="输入手机号" value={phone} onChange={e => setPhone(e.target.value)} />
+              )}
+
+              <div style={deskStyles.fieldLabel}>结算方式</div>
+              <div style={deskStyles.radioRow}>
+                <Radio on={payMethod === 'wechat'} label="微信转账" onClick={() => setPayMethod('wechat')} />
+                <Radio on={payMethod === 'cash'} label="现金" onClick={() => setPayMethod('cash')} />
+              </div>
+
+              <button
+                className="mi mi-btn-green"
+                style={{ ...deskStyles.payBtn, ...(bill.length ? {} : deskStyles.payBtnDisabled) }}
+                onClick={confirmPay}
+              >{paying ? '入账中…' : '确认收款'}</button>
+              {paying && <PayProgress />}
+            </div>
+          )}
+
+          <div style={deskStyles.summary}>
+            <span>今日摘要：已收 <span style={deskStyles.summaryNum}>{todayCount}</span> 单</span>
+            <span>已付 <span style={deskStyles.summaryNum}>¥ {fmtMoney(todayPaid)}</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ================= 模块三 · 价目表 ================= */
+
+const priceStyles = {
+  /* 报头式价目头：标题 + 日期 + 徽记一行排开，上下双细线 */
+  masthead: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 20, paddingBottom: 14, borderBottom: `1px solid ${HARA.ink}` },
+  mastLeft: { display: 'flex', alignItems: 'baseline', gap: 16 },
+  mastTitle: { fontSize: 20, fontWeight: 400, letterSpacing: '0.12em' },
+  mastDate: { fontSize: 13, color: HARA.inkSoft, letterSpacing: '0.08em' },
+  mastBadge: {
+    display: 'inline-flex', alignItems: 'center', height: 28, padding: '0 12px',
+    border: `1px solid ${HARA.hairline}`, fontSize: 12, color: HARA.inkSoft, letterSpacing: '0.2em',
+    borderRadius: 999,                                /* R3：徽记胶囊 */
+  },
+  headRow: { display: 'flex', alignItems: 'center', gap: 18 },
+  publishBtn: {
+    height: 44, padding: '0 24px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    background: HARA.green, color: HARA.paper, fontSize: 14, letterSpacing: '0.15em', flexShrink: 0,
+    borderRadius: 3,                                  /* R1 */
+  },
+  publishBtnDone: {
+    height: 44, padding: '0 24px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    border: `1px solid ${HARA.hairline}`, color: HARA.inkSoft, fontSize: 14, letterSpacing: '0.15em', flexShrink: 0, cursor: 'default',
+    borderRadius: 3,                                  /* R1 */
+  },
+  publishNote: { fontSize: 14, color: HARA.inkSoft },
+  table: { marginTop: 24 },
+  trHead: {
+    display: 'flex', alignItems: 'baseline', padding: '0 0 10px',
+    borderBottom: `1px solid ${HARA.ink}`, fontSize: 12, color: HARA.inkSoft, letterSpacing: '0.15em',
+  },
+  catRow: { fontSize: 12, color: HARA.inkSoft, letterSpacing: '0.25em', padding: '18px 0 6px' },
+  tr: {
+    display: 'flex', alignItems: 'center', minHeight: 56,
+    borderBottom: `1px solid ${HARA.hairlineSoft}`, fontSize: 14,
+  },
+  cName: { flex: 2, minWidth: 0 },
+  cMode: { flex: 1, color: HARA.inkSoft, fontSize: 14 },
+  cPrice: { flex: 1, fontFamily: HARA.serif, fontWeight: 600, fontSize: 16, textAlign: 'right' },
+  cPrev: { flex: 1, fontFamily: HARA.serif, color: HARA.inkSoft, textAlign: 'right' },
+  cDelta: { flex: 1, fontSize: 14, textAlign: 'right' },
+  deltaUp: { color: HARA.green },
+  deltaDown: { color: HARA.ink },
+  deltaFlat: { color: HARA.inkSoft },
+  cOp: { width: 96, flexShrink: 0, display: 'flex', justifyContent: 'flex-end' },
+  opBtn: {
+    height: 44, padding: '0 18px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    border: `1px solid ${HARA.ink}`, color: HARA.ink, fontSize: 14, letterSpacing: '0.1em', background: 'transparent',
+    borderRadius: 3,                                  /* R1 */
+  },
+  recordHead: { fontSize: 12, color: HARA.inkSoft, letterSpacing: '0.25em', marginTop: 34, paddingBottom: 10, borderBottom: `1px solid ${HARA.ink}` },
+  recordRow: {
+    display: 'flex', alignItems: 'baseline', gap: 14, padding: '12px 0',
+    borderBottom: `1px solid ${HARA.hairlineSoft}`, fontSize: 14,
+  },
+  recordTime: { color: HARA.inkSoft, fontSize: 12, width: 96, flexShrink: 0 },
+  recordChange: { fontFamily: HARA.serif, color: HARA.ink },
+};
+
+function deltaOf(it) {
+  const d = Math.round((it.price - it.prev) * 100) / 100;
+  if (d > 0) return { text: '▲ +' + d.toFixed(2), style: priceStyles.deltaUp };
+  if (d < 0) return { text: '▼ -' + Math.abs(d).toFixed(2), style: priceStyles.deltaDown };
+  return { text: '— 平', style: priceStyles.deltaFlat };
+}
+
+function PriceModule({ book, setBook }) {
+  const [editing, setEditing] = useState(null);
+  const [newPrice, setNewPrice] = useState('');
+  const [effDate, setEffDate] = useState('11月26日');
+  const [published, setPublished] = useState(false);
+  const [records, setRecords] = useState([
+    { time: '今天 08:30', name: '黄板纸（纸皮）', from: 1.10, to: 1.20 },
+    { time: '今天 08:30', name: '紫铜', from: 56.00, to: 58.00 },
+  ]);
+
+  const openEdit = (cat, item) => { setEditing({ cat, item }); setNewPrice(String(item.price)); setEffDate('11月26日'); };
+
+  const confirm = () => {
+    const n = parseFloat(newPrice);
+    if (isNaN(n) || n <= 0) return;
+    setBook(b => b.map(g => g.cat !== editing.cat ? g : {
+      ...g,
+      items: g.items.map(it => it.name !== editing.item.name ? it : { ...it, prev: it.price, price: n }),
+    }));
+    setRecords(r => [{ time: '刚刚', name: editing.item.name, from: editing.item.price, to: n }, ...r]);
+    setEditing(null);
+  };
+
+  return (
+    <div style={sharedStyles.modulePage}>
+      <div style={priceStyles.masthead}>
+        <div style={priceStyles.mastLeft}>
+          <span style={priceStyles.mastTitle}>今日价目</span>
+          <span style={priceStyles.mastDate}>11月25日 · 星期三 · 报价以实际称重日为准</span>
+        </div>
+        <span style={priceStyles.mastBadge}>示例价目</span>
+      </div>
+
+      <div style={{ ...priceStyles.headRow, marginTop: 20 }}>
+        <button className="mi mi-btn-green" style={published ? priceStyles.publishBtnDone : priceStyles.publishBtn} onClick={() => !published && setPublished(true)}>
+          {published ? '已发布' : '发布今日价目'}
+        </button>
+        <span style={priceStyles.publishNote}>
+          {published ? '已发布 · 小程序与问一问已生效（示例）' : '发布后小程序与问一问即时生效'}
+        </span>
+      </div>
+
+      <div style={priceStyles.table}>
+        <div style={priceStyles.trHead}>
+          <span style={priceStyles.cName}>品类</span>
+          <span style={priceStyles.cMode}>计价方式</span>
+          <span style={priceStyles.cPrice}>今日价</span>
+          <span style={priceStyles.cPrev}>昨日价</span>
+          <span style={priceStyles.cDelta}>涨跌 · 较昨日</span>
+          <span style={priceStyles.cOp}>操作</span>
+        </div>
+        {book.map(g => (
+          <div key={g.cat}>
+            <div style={priceStyles.catRow}>{g.cat}</div>
+            {g.cat === '纸类' && <div className="hw-note" style={{ padding: '0 0 8px' }}>今日纸皮涨了 2 分，问的人明显多了</div>}
+            {g.items.map(it => {
+              const d = deltaOf(it);
+              return (
+                <div key={it.name} style={priceStyles.tr}>
+                  <span style={priceStyles.cName}>{it.name}</span>
+                  <span style={priceStyles.cMode}>{it.unit === '台' ? '按件 / 台' : '按重 / kg'}</span>
+                  <span className="serif-amt" style={priceStyles.cPrice}>¥{fmtPrice(it.price)}</span>
+                  <span className="serif-amt" style={priceStyles.cPrev}>¥{fmtPrice(it.prev)}</span>
+                  <span className="num" style={{ ...priceStyles.cDelta, ...d.style }}>{d.text}</span>
+                  <span style={priceStyles.cOp}>
+                    <button className="mi mi-btn-line" style={priceStyles.opBtn} onClick={() => openEdit(g.cat, it)}>调价</button>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+
+      <div style={priceStyles.recordHead}>调价记录</div>
+      {records.map((r, i) => (
+        <div key={i} style={priceStyles.recordRow}>
+          <span style={priceStyles.recordTime}>{r.time}</span>
+          <span>{r.name}</span>
+          <span className="serif-amt" style={priceStyles.recordChange}>¥{fmtPrice(r.from)} → ¥{fmtPrice(r.to)}</span>
+        </div>
+      ))}
+
+      {editing && (
+        <AdminModal title={'调价 · ' + editing.item.name} onClose={() => setEditing(null)}>
+          <div style={sharedStyles.modalLabel}>当前今日价</div>
+          <div style={{ fontFamily: HARA.serif, fontSize: 22, marginTop: 6 }}>¥ {fmtPrice(editing.item.price)} / {editing.item.unit}</div>
+          <div style={sharedStyles.modalLabel}>新价格（¥ / {editing.item.unit}）</div>
+          <input className="mi-input" style={sharedStyles.modalInputSerif} type="number" min="0" step="0.1" value={newPrice} onChange={e => setNewPrice(e.target.value)} />
+          <div style={sharedStyles.modalLabel}>生效日期</div>
+          <input className="mi-input" style={sharedStyles.modalInput} value={effDate} onChange={e => setEffDate(e.target.value)} />
+          <div style={sharedStyles.modalBtnRow}>
+            <button className="mi mi-btn-green" style={{ ...sharedStyles.modalBtnBase, ...sharedStyles.modalBtnOk }} onClick={confirm}>确认调价</button>
+            <button className="mi mi-btn-line" style={{ ...sharedStyles.modalBtnBase, ...sharedStyles.modalBtnCancel }} onClick={() => setEditing(null)}>取消</button>
+          </div>
+        </AdminModal>
+      )}
+    </div>
+  );
+}
+
+/* ================= 模块四 · 流水账 ================= */
+
+const LEDGER_ROWS = [
+  { time: '今天 16:30', type: '卖货收入', memo: '卖给下游打包站（黄板纸 1.2 吨）', amount: 1850.00, method: '微信转账' },
+  { time: '今天 14:20', type: '收货付款', memo: '黄板纸（纸皮）15.5kg · 翠湖苑 3 栋', amount: -18.60, method: '微信转账' },
+  { time: '今天 11:05', type: '收货付款', memo: '旧空调 1 台 + 洗衣机 1 台 + 电视机 1 台 · 梧桐里 9 号', amount: -230.00, method: '现金' },
+  { time: '今天 09:40', type: '收货付款', memo: '杂塑 5.5kg + PET 瓶 4kg · 河畔雅苑 2 栋', amount: -12.40, method: '微信转账' },
+  { time: '昨天 17:10', type: '卖货收入', memo: '卖给下游打包站（杂塑 0.4 吨）', amount: 620.00, method: '微信转账' },
+  { time: '昨天 15:44', type: '收货付款', memo: '紫铜 1.4kg + 易拉罐 3kg · 翠湖苑 6 栋', amount: -96.20, method: '现金' },
+];
+
+const WEEK_FLOW = [
+  { d: '周一', exp: 320, inc: 0 },
+  { d: '周二', exp: 180, inc: 620 },
+  { d: '周三', exp: 410, inc: 0 },
+  { d: '周四', exp: 150, inc: 480 },
+  { d: '周五', exp: 260, inc: 0 },
+  { d: '周六', exp: 390, inc: 750 },
+  { d: '今天', exp: 261, inc: 1850 },
+];
+
+const ledgerStyles = {
+  sumRow: { display: 'flex', marginTop: 24, borderTop: `1px solid ${HARA.ink}`, borderBottom: `1px solid ${HARA.hairline}` },
+  sumCell: { flex: 1, padding: '18px 24px 20px', borderLeft: `1px solid ${HARA.hairline}` },
+  sumCellFirst: { flex: 1, padding: '18px 24px 20px' },
+  sumLabel: { fontSize: 12, color: HARA.inkSoft, letterSpacing: '0.2em' },
+  sumNum: { fontFamily: HARA.serif, fontSize: 34, fontWeight: 600, marginTop: 8 },
+  trHead: {
+    display: 'flex', alignItems: 'baseline', padding: '0 0 10px', marginTop: 30,
+    borderBottom: `1px solid ${HARA.ink}`, fontSize: 12, color: HARA.inkSoft, letterSpacing: '0.15em',
+  },
+  tr: { display: 'flex', alignItems: 'center', minHeight: 48, borderBottom: `1px solid ${HARA.hairlineSoft}`, fontSize: 14 },
+  cTime: { width: 110, flexShrink: 0, color: HARA.inkSoft, fontSize: 12 },
+  cType: { width: 96, flexShrink: 0 },
+  cMemo: { flex: 1, minWidth: 0 },
+  cAmt: { width: 130, flexShrink: 0, textAlign: 'right', fontFamily: HARA.serif, fontWeight: 600, fontSize: 15 },
+  cMethod: { width: 90, flexShrink: 0, textAlign: 'right', color: HARA.inkSoft, fontSize: 12 },
+  chartHead: { fontSize: 12, color: HARA.inkSoft, letterSpacing: '0.25em', marginTop: 36, paddingBottom: 10, borderBottom: `1px solid ${HARA.ink}` },
+  legend: { display: 'flex', gap: 22, marginTop: 14, fontSize: 12, color: HARA.inkSoft },
+  legendItem: { display: 'flex', alignItems: 'center', gap: 8 },
+  legendSwatch: { width: 10, height: 10 },
+};
+
+function WeekChart({ visible }) {
+  const [grown, setGrown] = useState(false);
+  /* 入场增长：进入流水账模块时才触发（模块 display 切换不卸载，纯 transition scaleY） */
+  useEffect(() => {
+    if (!visible || grown) return;
+    const t = setTimeout(() => setGrown(true), 120);
+    return () => clearTimeout(t);
+  }, [visible]);
+  const max = 1850;
+  const base = 150, top = 20;
+  const scale = v => (v / max) * (base - top);
+  return (
+    <svg width="640" height="190" viewBox="0 0 640 190" style={{ display: 'block', marginTop: 8 }}>
+      {WEEK_FLOW.map((w, i) => {
+        const gx = 46 + i * 84;
+        const eh = scale(w.exp), ih = scale(w.inc);
+        return (
+          <g key={w.d} style={{
+            transformBox: 'fill-box', transformOrigin: 'bottom',
+            transform: grown ? 'scaleY(1)' : 'scaleY(0)',
+            transition: 'transform 520ms ease-out',
+            transitionDelay: (i * 70) + 'ms',
+          }}>
+            <rect x={gx} y={base - eh} width="6" height={eh} fill={HARA.ink} />
+            <rect x={gx + 10} y={base - ih} width="6" height={ih} fill={HARA.green} />
+            <text x={gx + 14} y={172} textAnchor="middle" fontSize="12" fill={HARA.inkSoft} fontFamily={HARA.sans}>{w.d}</text>
+          </g>
+        );
+      })}
+      <line x1="30" y1={base} x2="620" y2={base} stroke="rgba(26,26,24,0.35)" strokeWidth="1" />
+    </svg>
+  );
+}
+
+function LedgerModule({ visible }) {
+  return (
+    <div style={sharedStyles.modulePage}>
+      <div style={sharedStyles.moduleHead}>
+        <span style={sharedStyles.moduleTitle}>流水账</span>
+        <span style={sharedStyles.moduleNote}>11月25日（示例数据）</span>
+      </div>
+
+      <div style={ledgerStyles.sumRow}>
+        <div style={ledgerStyles.sumCellFirst}>
+          <div style={ledgerStyles.sumLabel}>今日收货支出</div>
+          <div className="serif-amt" style={{ ...ledgerStyles.sumNum, color: HARA.ink }}>¥ 261.00</div>
+        </div>
+        <div style={ledgerStyles.sumCell}>
+          <div style={ledgerStyles.sumLabel}>今日卖货收入</div>
+          <div className="serif-amt" style={{ ...ledgerStyles.sumNum, color: HARA.green }}>¥ 1,850.00</div>
+        </div>
+        <div style={ledgerStyles.sumCell}>
+          <div style={ledgerStyles.sumLabel}>本月净额</div>
+          <div className="serif-amt" style={{ ...ledgerStyles.sumNum, color: HARA.ink }}>¥ 2,837.40</div>
+        </div>
+      </div>
+
+      <div style={ledgerStyles.trHead}>
+        <span style={ledgerStyles.cTime}>时间</span>
+        <span style={ledgerStyles.cType}>类型</span>
+        <span style={ledgerStyles.cMemo}>摘要</span>
+        <span style={{ ...ledgerStyles.cAmt, fontFamily: HARA.sans, fontWeight: 400, fontSize: 12 }}>金额</span>
+        <span style={ledgerStyles.cMethod}>结算方式</span>
+      </div>
+      {LEDGER_ROWS.map((r, i) => (
+        <div key={i} style={ledgerStyles.tr}>
+          <span style={ledgerStyles.cTime}>{r.time}</span>
+          <span style={ledgerStyles.cType}>{r.type}</span>
+          <span style={ledgerStyles.cMemo}>{r.memo}</span>
+          <span className="serif-amt" style={{ ...ledgerStyles.cAmt, color: r.amount < 0 ? HARA.ink : HARA.green }}>
+            {r.amount < 0 ? '-' : '+'}¥ {fmtMoney(Math.abs(r.amount))}
+          </span>
+          <span style={ledgerStyles.cMethod}>{r.method}</span>
+        </div>
+      ))}
+
+      <div style={ledgerStyles.chartHead}>本周收支</div>
+      <div style={ledgerStyles.legend}>
+        <span style={ledgerStyles.legendItem}><span style={{ ...ledgerStyles.legendSwatch, background: HARA.ink }} />收货支出</span>
+        <span style={ledgerStyles.legendItem}><span style={{ ...ledgerStyles.legendSwatch, background: HARA.green }} />卖货收入</span>
+      </div>
+      <WeekChart visible={visible} />
+    </div>
+  );
+}
+
+/* ================= 模块五 · 设置 ================= */
+
+const settingsStyles = {
+  sectionHead: { fontSize: 12, color: HARA.inkSoft, letterSpacing: '0.25em', marginTop: 30, paddingBottom: 10, borderBottom: `1px solid ${HARA.ink}` },
+  catRow: { fontSize: 12, color: HARA.inkSoft, letterSpacing: '0.25em', padding: '18px 0 6px' },
+  tr: { display: 'flex', alignItems: 'center', minHeight: 56, borderBottom: `1px solid ${HARA.hairlineSoft}`, fontSize: 14 },
+  cName: { flex: 2, minWidth: 0 },
+  cMode: { width: 110, flexShrink: 0 },
+  modeTag: {
+    display: 'inline-flex', alignItems: 'center', height: 26, padding: '0 10px',
+    border: `1px solid ${HARA.hairline}`, fontSize: 12, color: HARA.inkSoft, letterSpacing: '0.1em',
+    borderRadius: 3,                                  /* R1：tag */
+  },
+  cPrice: { flex: 1, fontFamily: HARA.serif, fontWeight: 600, fontSize: 16 },
+  cOp: { width: 96, flexShrink: 0, display: 'flex', justifyContent: 'flex-end' },
+  opBtn: {
+    height: 44, padding: '0 18px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    border: `1px solid ${HARA.ink}`, color: HARA.ink, fontSize: 14, letterSpacing: '0.1em', background: 'transparent',
+    borderRadius: 3,                                  /* R1 */
+  },
+  addBtn: {
+    marginTop: 20, height: 48, padding: '0 28px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    border: `1px solid ${HARA.ink}`, color: HARA.ink, fontSize: 14, letterSpacing: '0.2em', background: 'transparent',
+    borderRadius: 3,                                  /* R1 */
+  },
+  accountRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 56, borderBottom: `1px solid ${HARA.hairlineSoft}`, fontSize: 14 },
+  accountName: { fontFamily: HARA.serif, fontSize: 16 },
+  hint: { fontSize: 14, color: HARA.green, marginTop: 12 },
+};
+
+function SettingsModule({ book, setBook }) {
+  const [editing, setEditing] = useState(null);       // {cat, item}
+  const [adding, setAdding] = useState(false);
+  const [pwdOpen, setPwdOpen] = useState(false);
+  const [pwdMsg, setPwdMsg] = useState('');
+
+  /* 编辑品类 */
+  const [eName, setEName] = useState('');
+  const [ePrice, setEPrice] = useState('');
+  const [eMode, setEMode] = useState('kg');
+
+  /* 添加品类 */
+  const [aName, setAName] = useState('');
+  const [aCat, setACat] = useState(CATS[0]);
+  const [aPrice, setAPrice] = useState('');
+  const [aMode, setAMode] = useState('kg');
+
+  const openEdit = (cat, item) => {
+    setEditing({ cat, item });
+    setEName(item.name); setEPrice(String(item.price)); setEMode(item.unit);
+  };
+
+  const confirmEdit = () => {
+    const n = parseFloat(ePrice);
+    if (!eName.trim() || isNaN(n) || n <= 0) return;
+    setBook(b => b.map(g => g.cat !== editing.cat ? g : {
+      ...g,
+      items: g.items.map(it => it.name !== editing.item.name
+        ? it
+        : { ...it, name: eName.trim(), price: n, unit: eMode }),
+    }));
+    setEditing(null);
+  };
+
+  const confirmAdd = () => {
+    const n = parseFloat(aPrice);
+    if (!aName.trim() || isNaN(n) || n <= 0) return;
+    setBook(b => b.map(g => g.cat !== aCat ? g : {
+      ...g,
+      items: [...g.items, { name: aName.trim(), price: n, prev: n, unit: aMode }],
+    }));
+    setAdding(false);
+    setAName(''); setAPrice(''); setAMode('kg'); setACat(CATS[0]);
+  };
+
+  return (
+    <div style={sharedStyles.modulePage}>
+      <div style={sharedStyles.moduleHead}>
+        <span style={sharedStyles.moduleTitle}>设置</span>
+        <span style={sharedStyles.moduleNote}>示例数据</span>
+      </div>
+
+      <div style={settingsStyles.sectionHead}>品类管理</div>
+      {book.map(g => (
+        <div key={g.cat}>
+          <div style={settingsStyles.catRow}>{g.cat}</div>
+          {g.items.map(it => (
+            <div key={it.name} style={settingsStyles.tr}>
+              <span style={settingsStyles.cName}>{it.name}</span>
+              <span style={settingsStyles.cMode}>
+                <span style={settingsStyles.modeTag}>{it.unit === '台' ? '按件' : '按重'}</span>
+              </span>
+              <span className="serif-amt" style={settingsStyles.cPrice}>¥{fmtPrice(it.price)} / {it.unit}</span>
+              <span style={settingsStyles.cOp}>
+                <button className="mi mi-btn-line" style={settingsStyles.opBtn} onClick={() => openEdit(g.cat, it)}>编辑</button>
+              </span>
+            </div>
+          ))}
+        </div>
+      ))}
+      <button className="mi mi-btn-line" style={settingsStyles.addBtn} onClick={() => setAdding(true)}>添加品类</button>
+
+      <div style={settingsStyles.sectionHead}>站长账号</div>
+      <div style={settingsStyles.accountRow}>
+        <span>账号名</span>
+        <span style={settingsStyles.accountName}>qingshan-admin</span>
+      </div>
+      <div style={settingsStyles.accountRow}>
+        <span>登录密码</span>
+        <button className="mi mi-btn-line" style={settingsStyles.opBtn} onClick={() => { setPwdOpen(true); setPwdMsg(''); }}>修改密码</button>
+      </div>
+      {pwdMsg && <div style={settingsStyles.hint}>{pwdMsg}</div>}
+
+      {editing && (
+        <AdminModal title={'编辑品类 · ' + editing.item.name} onClose={() => setEditing(null)}>
+          <div style={sharedStyles.modalLabel}>品类名称</div>
+          <input className="mi-input" style={sharedStyles.modalInput} value={eName} onChange={e => setEName(e.target.value)} />
+          <div style={sharedStyles.modalLabel}>计价方式</div>
+          <div style={sharedStyles.radioRow}>
+            <Radio on={eMode === 'kg'} label="按重（kg）" onClick={() => setEMode('kg')} />
+            <Radio on={eMode === '台'} label="按件（台）" onClick={() => setEMode('台')} />
+          </div>
+          <div style={sharedStyles.modalLabel}>单价（¥ / {eMode}）</div>
+          <input className="mi-input" style={sharedStyles.modalInputSerif} type="number" min="0" step="0.1" value={ePrice} onChange={e => setEPrice(e.target.value)} />
+          <div style={sharedStyles.modalBtnRow}>
+            <button className="mi mi-btn-green" style={{ ...sharedStyles.modalBtnBase, ...sharedStyles.modalBtnOk }} onClick={confirmEdit}>保存</button>
+            <button className="mi mi-btn-line" style={{ ...sharedStyles.modalBtnBase, ...sharedStyles.modalBtnCancel }} onClick={() => setEditing(null)}>取消</button>
+          </div>
+        </AdminModal>
+      )}
+
+      {adding && (
+        <AdminModal title="添加品类" onClose={() => setAdding(false)}>
+          <div style={sharedStyles.modalLabel}>品类名称</div>
+          <input className="mi-input" style={sharedStyles.modalInput} placeholder="如：不锈钢" value={aName} onChange={e => setAName(e.target.value)} />
+          <div style={sharedStyles.modalLabel}>所属大类</div>
+          <div style={sharedStyles.radioRow}>
+            {CATS.map(c => <Radio key={c} on={aCat === c} label={c} onClick={() => setACat(c)} />)}
+          </div>
+          <div style={sharedStyles.modalLabel}>计价方式</div>
+          <div style={sharedStyles.radioRow}>
+            <Radio on={aMode === 'kg'} label="按重（kg）" onClick={() => setAMode('kg')} />
+            <Radio on={aMode === '台'} label="按件（台）" onClick={() => setAMode('台')} />
+          </div>
+          <div style={sharedStyles.modalLabel}>单价（¥ / {aMode}）</div>
+          <input className="mi-input" style={sharedStyles.modalInputSerif} type="number" min="0" step="0.1" placeholder="0.00" value={aPrice} onChange={e => setAPrice(e.target.value)} />
+          <div style={sharedStyles.modalBtnRow}>
+            <button className="mi mi-btn-green" style={{ ...sharedStyles.modalBtnBase, ...sharedStyles.modalBtnOk }} onClick={confirmAdd}>添加</button>
+            <button className="mi mi-btn-line" style={{ ...sharedStyles.modalBtnBase, ...sharedStyles.modalBtnCancel }} onClick={() => setAdding(false)}>取消</button>
+          </div>
+        </AdminModal>
+      )}
+
+      {pwdOpen && (
+        <AdminModal title="修改密码" onClose={() => setPwdOpen(false)}>
+          <div style={sharedStyles.modalLabel}>新密码</div>
+          <input className="mi-input" style={sharedStyles.modalInput} type="password" placeholder="输入新密码" />
+          <div style={sharedStyles.modalLabel}>再输一次</div>
+          <input className="mi-input" style={sharedStyles.modalInput} type="password" placeholder="再次输入新密码" />
+          <div style={sharedStyles.modalBtnRow}>
+            <button className="mi mi-btn-green" style={{ ...sharedStyles.modalBtnBase, ...sharedStyles.modalBtnOk }} onClick={() => { setPwdOpen(false); setPwdMsg('密码已更新（示例）'); }}>确认修改</button>
+            <button className="mi mi-btn-line" style={{ ...sharedStyles.modalBtnBase, ...sharedStyles.modalBtnCancel }} onClick={() => setPwdOpen(false)}>取消</button>
+          </div>
+        </AdminModal>
+      )}
+    </div>
+  );
+}
+
+/* ================= 应用壳 ================= */
+
+const NAV_ITEMS = [
+  { key: 'orders', label: '订单看板' },
+  { key: 'desk', label: '称重结算台' },
+  { key: 'prices', label: '价目表' },
+  { key: 'ledger', label: '流水账' },
+  { key: 'settings', label: '设置' },
+];
+
+const shellStyles = {
+  app: { display: 'flex', height: '100%', overflow: 'hidden', background: HARA.paper, fontFamily: HARA.sans, color: HARA.ink },
+  side: { width: 208, flexShrink: 0, borderRight: `1px solid ${HARA.hairline}`, display: 'flex', flexDirection: 'column', padding: '26px 0 22px' },
+  brand: { padding: '0 24px 18px', borderBottom: `1px solid ${HARA.ink}` },
+  brandName: { fontSize: 17, fontWeight: 400, letterSpacing: '0.14em' },
+  brandSub: { fontSize: 12, color: HARA.inkSoft, letterSpacing: '0.25em', marginTop: 6 },
+  nav: { marginTop: 14, flex: 1 },
+  navItem: {
+    display: 'flex', alignItems: 'center', minHeight: 48, padding: '0 24px',
+    fontSize: 14, color: HARA.inkSoft, cursor: 'pointer',
+    borderLeft: '2px solid transparent', letterSpacing: '0.08em',
+  },
+  navItemOn: { color: HARA.green, borderLeft: `2px solid ${HARA.green}` },
+  sideFoot: { padding: '16px 24px 0', borderTop: `1px solid ${HARA.hairlineSoft}`, fontSize: 12, color: HARA.inkSoft, lineHeight: 1.9 },
+  main: { flex: 1, minWidth: 0, height: '100%', overflow: 'auto' },
+};
+
+function AdminApp() {
+  const [nav, setNav] = useState('orders');
+  const [book, setBook] = useState(INIT_BOOK);
+
+  return (
+    <div style={shellStyles.app}>
+      <div style={shellStyles.side}>
+        <div style={shellStyles.brand}>
+          <div style={shellStyles.brandName}>青山回收</div>
+          <div style={shellStyles.brandSub}>站长端</div>
+        </div>
+        <div style={shellStyles.nav}>
+          {NAV_ITEMS.map(n => (
+            <div
+              key={n.key}
+              className="mi"
+              style={{ ...shellStyles.navItem, ...(nav === n.key ? shellStyles.navItemOn : {}) }}
+              onClick={() => setNav(n.key)}
+            >{n.label}</div>
+          ))}
+        </div>
+        <div style={shellStyles.sideFoot}>11月25日<br />界面数据为示例占位</div>
+      </div>
+
+      <div style={shellStyles.main}>
+        <div style={{ display: nav === 'orders' ? 'block' : 'none' }}><OrdersBoard /></div>
+        <div style={{ display: nav === 'desk' ? 'block' : 'none' }}><SettlementDesk book={book} /></div>
+        <div style={{ display: nav === 'prices' ? 'block' : 'none' }}><PriceModule book={book} setBook={setBook} /></div>
+        <div style={{ display: nav === 'ledger' ? 'block' : 'none' }}><LedgerModule visible={nav === 'ledger'} /></div>
+        <div style={{ display: nav === 'settings' ? 'block' : 'none' }}><SettingsModule book={book} setBook={setBook} /></div>
+      </div>
+    </div>
+  );
+}
+
+/* ================= 展示板 ================= */
+
+const boardStyles = {
+  board: { minHeight: '100vh', padding: '56px 48px 72px', background: HARA.board },
+  head: { maxWidth: 1440, margin: '0 auto' },
+  kicker: { fontSize: 14, letterSpacing: '0.35em', color: HARA.inkSoft },
+  title: { fontSize: 30, fontWeight: 300, letterSpacing: '0.08em', marginTop: 12 },
+  sub: { fontSize: 14, color: HARA.inkSoft, marginTop: 10, lineHeight: 1.8 },
+  meta: { display: 'flex', gap: 26, marginTop: 16, fontSize: 13, color: HARA.inkSoft, letterSpacing: '0.12em' },
+  metaNo: { color: HARA.ink },
+  headRule: { height: 1, background: HARA.ink, margin: '26px auto 0', maxWidth: 1440 },
+  stage: { maxWidth: 1440, margin: '44px auto 0', display: 'flex', flexDirection: 'column', alignItems: 'flex-start' },
+  stageShift: { marginLeft: 40 },   /* 设备非对称错落：窗口偏轴 40px，右侧留呼吸白 */
+  caption: { fontSize: 14, color: HARA.inkSoft, letterSpacing: '0.1em', marginTop: 18 },
+  captionNum: { color: HARA.ink, marginRight: 8 },
+  foot: { maxWidth: 1440, margin: '40px auto 0', fontSize: 14, color: HARA.inkSoft, lineHeight: 1.9 },
+};
+
+function Board() {
+  return (
+    <div style={boardStyles.board}>
+      <div style={boardStyles.head}>
+        <div style={boardStyles.kicker}>废品回收系统高保真原型 · 管理端</div>
+        <div style={boardStyles.title}>青山回收 · 站长端</div>
+        <div style={boardStyles.sub}>
+          方向一 · 留白信任 —— 订单看板、称重结算、价目、流水、设置，站长一天的全部操作收在这一个窗口里。<br />
+          界面数据为 11月25日 示例数据。
+        </div>
+        <div style={boardStyles.meta}>
+          <span>2026年11月25日</span>
+          <span>编号 <span style={boardStyles.metaNo}>QS-D1-ADMIN</span></span>
+          <span>方向一「留白信任」· 管理端定稿精修</span>
+        </div>
+      </div>
+      <div style={boardStyles.headRule} />
+
+      <div style={boardStyles.stage}>
+        <div style={boardStyles.stageShift}>
+        <BrowserWindow title="青山回收 · 站长端" url="https://qingshan.local/admin" width={1400} height={1000}>
+          <AdminApp />
+        </BrowserWindow>
+        </div>
+        <div style={boardStyles.caption}>
+          <span style={boardStyles.captionNum}>01</span>
+          管理端全模块（可点：左侧导航切换 · 看板接单/完成/改时间 · 价目调价与发布 · 结算台选品类→称重→收款 · 设置添加品类/改密码）
+        </div>
+      </div>
+
+      <div style={boardStyles.foot}>
+        与「方向一 · 留白信任」同一套语言：纸白 #FAFAF7 / 墨黑 #1A1A18 / 松绿 #2F5D3A（只给价格、主按钮、选中态）；金额数字用衬线。昨日价为假设占位，涨跌按 4 涨 2 跌 7 平示例。
+      </div>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<Board />);
+</script>
+</body>
+</html>

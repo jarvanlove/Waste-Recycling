@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方向二 · 亲切金融 — 青山回收</title>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; }
+  body {
+    font-family: 'Figtree', 'Noto Sans SC', -apple-system, 'PingFang SC', sans-serif;
+    background: #241708;
+    color: #2B1D0E;
+    -webkit-font-smoothing: antialiased;
+  }
+  #root { min-height: 100vh; }
+  input { font-family: inherit; outline: none; border: none; background: transparent; }
+  ::selection { background: #2B1D0E; color: #E8892B; }
+  @keyframes numPop { 0% { transform: scale(1.08); } 100% { transform: scale(1); } }
+  @keyframes fadeUp { 0% { opacity: 0; transform: translateY(14px); } 100% { opacity: 1; transform: translateY(0); } }
+  @keyframes toastIn { 0% { opacity: 0; transform: translate(-50%, 10px); } 100% { opacity: 1; transform: translate(-50%, 0); } }
+  .num { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .pop { animation: numPop .28s ease-out; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<!-- ============ WechatFrame 外壳（skill 资产原样贴入） ============ -->
+<script type="text/babel">
+const wechatFrameStyles = {
+  wrapper: {
+    display: 'inline-block',
+    padding: 10,
+    background: '#0b0b0c',
+    borderRadius: 54,
+    boxShadow: '0 0 0 1.5px #2a2a2e, 0 24px 60px rgba(0,0,0,0.28)',
+  },
+  screen: { position: 'relative', borderRadius: 44, overflow: 'hidden' },
+  statusBar: {
+    position: 'absolute', top: 0, left: 0, right: 0, height: 44,
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+    padding: '0 26px 0 30px', fontSize: 15, fontWeight: 600,
+    fontFamily: '-apple-system, "SF Pro Text", "PingFang SC", sans-serif',
+    zIndex: 40, pointerEvents: 'none',
+  },
+  nav: {
+    position: 'absolute', top: 44, left: 0, right: 0, height: 40,
+    display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 30,
+    fontFamily: '-apple-system, "PingFang SC", sans-serif',
+  },
+  navTitle: { fontSize: 17, fontWeight: 500, maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  back: { position: 'absolute', left: 6, top: 0, width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' },
+  capsule: {
+    position: 'absolute', top: 48, right: 7, width: 87, height: 32, boxSizing: 'border-box',
+    borderRadius: 16, display: 'flex', alignItems: 'center', zIndex: 50, pointerEvents: 'none',
+  },
+  capsuleHalf: { flex: 1, height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  capsuleSep: { width: 0.5, height: 18 },
+  tabBar: {
+    position: 'absolute', left: 0, right: 0, bottom: 0, height: 49 + 34,
+    paddingBottom: 34, boxSizing: 'border-box', display: 'flex', zIndex: 30,
+    fontFamily: '-apple-system, "PingFang SC", sans-serif',
+  },
+  tabItem: { flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, fontSize: 10, cursor: 'pointer' },
+  homeIndicator: { position: 'absolute', bottom: 8, left: '50%', transform: 'translateX(-50%)', width: 134, height: 5, borderRadius: 999, zIndex: 60, pointerEvents: 'none' },
+};
+
+function WechatCapsule({ dark }) {
+  const fg = dark ? '#000' : '#fff';
+  const bg = dark ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.15)';
+  const bd = dark ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.25)';
+  return (
+    <div data-mp-capsule="" data-lint-skip="" style={{ ...wechatFrameStyles.capsule, background: bg, border: `0.5px solid ${bd}` }}>
+      <div style={wechatFrameStyles.capsuleHalf}>
+        <svg width="20" height="6" viewBox="0 0 20 6"><circle cx="3" cy="3" r="2" fill={fg} /><circle cx="10" cy="3" r="2.6" fill={fg} /><circle cx="17" cy="3" r="2" fill={fg} /></svg>
+      </div>
+      <div style={{ ...wechatFrameStyles.capsuleSep, background: bd }} />
+      <div style={wechatFrameStyles.capsuleHalf}>
+        <svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" fill="none" stroke={fg} strokeWidth="1.6" /><circle cx="9" cy="9" r="2.6" fill={fg} /></svg>
+      </div>
+    </div>
+  );
+}
+
+function WechatTabBar({ list, active, onChange, color = '#7A7E83', selectedColor = '#111111', backgroundColor = '#ffffff' }) {
+  return (
+    <div data-mp-tabbar="native" data-lint-skip="" style={{ ...wechatFrameStyles.tabBar, background: backgroundColor, borderTop: '0.5px solid rgba(0,0,0,0.12)' }}>
+      {list.map(it => {
+        const on = it.text === active;
+        return (
+          <div key={it.text} style={{ ...wechatFrameStyles.tabItem, color: on ? selectedColor : color }} onClick={() => onChange && onChange(it.text)}>
+            {it.icon ? (typeof it.icon === 'function' ? it.icon(on) : it.icon) : <div style={{ width: 24, height: 24, borderRadius: 6, background: 'currentColor', opacity: on ? 1 : 0.35 }} />}
+            <span>{it.text}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function wechatIsDark(css) {
+  const m = (css || '').match(/\d+(\.\d+)?/g);
+  if (!m) return false;
+  const [r, g, b] = m.map(Number);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 140;
+}
+
+function WechatFrame({
+  children,
+  page = 'pages/index/index',
+  title = '',
+  home = false,
+  nav = 'default',
+  navColor = '#ffffff',
+  navText = 'black',
+  back = false,
+  onBack,
+  tab,
+  tabBar,
+  onTabChange,
+  footer,
+  background = '#ffffff',
+  width = 375,
+  height = 812,
+  time = '9:41',
+}) {
+  const statusColor = navText === 'white' ? '#fff' : '#000';
+  const hasNativeTab = tabBar && tabBar.list && tabBar.list.length;
+  const top = 84;
+  const bottom = hasNativeTab ? 83 : 0;
+  const footRef = React.useRef(null);
+  const [footH, setFootH] = React.useState(0);
+  const [footBg, setFootBg] = React.useState(null);
+  React.useLayoutEffect(() => {
+    const el = footRef.current;
+    setFootH(el ? el.offsetHeight : 0);
+    const c = el && el.firstElementChild ? getComputedStyle(el.firstElementChild).backgroundColor : null;
+    setFootBg(c && c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent' ? c : null);
+  });
+  return (
+    <div style={wechatFrameStyles.wrapper}>
+      <div
+        style={{ ...wechatFrameStyles.screen, width, height, background }}
+        data-mp-page={page}
+        data-mp-title={title}
+        data-mp-home={home ? '1' : ''}
+        data-mp-nav={nav}
+        data-mp-nav-color={navColor}
+        data-mp-nav-text={navText}
+        data-mp-tab={tab || ''}
+        data-mp-tabbar-config={hasNativeTab ? JSON.stringify({ list: tabBar.list.map(t => t.text), color: tabBar.color || '#7A7E83', selectedColor: tabBar.selectedColor || '#111111', backgroundColor: tabBar.backgroundColor || '#ffffff' }) : ''}
+      >
+        <div data-mp-chrome="" data-lint-skip="" style={{ ...wechatFrameStyles.statusBar, color: statusColor }}>
+          <span>{time}</span>
+          <svg width="66" height="12" viewBox="0 0 66 12" fill={statusColor}>
+            <rect x="0" y="8" width="3" height="4" rx="1" /><rect x="5" y="6" width="3" height="6" rx="1" /><rect x="10" y="3" width="3" height="9" rx="1" /><rect x="15" y="0" width="3" height="12" rx="1" />
+            <path d="M30 11.2a1.2 1.2 0 100-2.4 1.2 1.2 0 000 2.4zM25.6 6.4a6.4 6.4 0 018.8 0l-1.1 1.1a4.8 4.8 0 00-6.6 0zM23 3.8a10 10 0 0114 0l-1.1 1.1a8.4 8.4 0 00-11.8 0z" />
+            <rect x="41" y="0.75" width="22" height="10.5" rx="3" fill="none" stroke={statusColor} strokeOpacity="0.45" strokeWidth="1" /><rect x="43" y="2.75" width="16" height="6.5" rx="1.5" /><rect x="64" y="4" width="1.5" height="4" rx="0.75" fillOpacity="0.45" />
+          </svg>
+        </div>
+
+        {nav === 'default' && (
+          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: top, background: navColor, zIndex: 25 }} />
+        )}
+        {nav === 'default' && (
+          <div style={{ ...wechatFrameStyles.nav, color: statusColor }}>
+            {back && (
+              <div style={wechatFrameStyles.back} onClick={onBack}>
+                <svg width="12" height="20" viewBox="0 0 12 20"><path d="M10 2L2 10l8 8" fill="none" stroke={statusColor} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              </div>
+            )}
+            <div style={wechatFrameStyles.navTitle}>{title}</div>
+          </div>
+        )}
+
+        <WechatCapsule dark={navText !== 'white'} />
+
+        <div data-mp-scroll="" style={{ position: 'absolute', top: nav === 'default' ? top : 0, left: 0, right: 0, bottom: bottom + footH, overflow: 'auto' }}>
+          {children}
+        </div>
+
+        {footer && (
+          <div ref={footRef} data-mp-footer="" style={{ position: 'absolute', left: 0, right: 0, bottom, zIndex: 40, paddingBottom: hasNativeTab ? 0 : 34, background: footBg || background }}>
+            {footer}
+          </div>
+        )}
+
+        {hasNativeTab && <WechatTabBar {...tabBar} active={tab} onChange={onTabChange} />}
+        <div style={{ ...wechatFrameStyles.homeIndicator, background: (!hasNativeTab && (footBg ? wechatIsDark(footBg) : navText === 'white')) ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.85)' }} />
+      </div>
+    </div>
+  );
+}
+
+if (typeof window !== 'undefined') {
+  Object.assign(window, { WechatFrame, WechatCapsule, WechatTabBar });
+}
+</script>
+
+<!-- ============ BrowserWindow 外壳（skill 资产原样贴入） ============ -->
+<script type="text/babel">
+const browserWindowStyles = {
+  window: {
+    display: 'inline-block',
+    background: '#fff',
+    borderRadius: 10,
+    overflow: 'hidden',
+    boxShadow: '0 30px 80px rgba(0,0,0,0.25), 0 0 0 0.5px rgba(0,0,0,0.15)',
+  },
+  chrome: {
+    background: '#dee1e6',
+    paddingTop: 10,
+    paddingLeft: 10,
+    paddingRight: 10,
+    userSelect: 'none',
+  },
+  tabRow: {
+    display: 'flex',
+    alignItems: 'flex-end',
+    gap: 6,
+    position: 'relative',
+  },
+  trafficLights: {
+    display: 'flex',
+    gap: 8,
+    alignItems: 'center',
+    paddingBottom: 10,
+    marginRight: 8,
+  },
+  light: {
+    width: 12,
+    height: 12,
+    borderRadius: '50%',
+    border: '0.5px solid rgba(0,0,0,0.15)',
+  },
+  close: { background: '#ff5f57' },
+  minimize: { background: '#febc2e' },
+  maximize: { background: '#28c840' },
+  tab: {
+    background: '#fff',
+    padding: '8px 30px 8px 14px',
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
+    fontSize: 12,
+    color: '#222',
+    fontFamily: '-apple-system, sans-serif',
+    maxWidth: 220,
+    display: 'flex',
+    alignItems: 'center',
+    gap: 8,
+    position: 'relative',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+  favicon: {
+    width: 14,
+    height: 14,
+    borderRadius: 2,
+    background: '#999',
+    flexShrink: 0,
+  },
+  navBar: {
+    background: '#fff',
+    padding: '8px 14px',
+    display: 'flex',
+    alignItems: 'center',
+    gap: 10,
+    borderBottom: '1px solid #e5e7eb',
+  },
+  navButtons: {
+    display: 'flex',
+    gap: 4,
+    color: '#5f6368',
+    fontSize: 16,
+  },
+  navButton: {
+    width: 28,
+    height: 28,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: '50%',
+    cursor: 'pointer',
+  },
+  urlBar: {
+    flex: 1,
+    background: '#f1f3f4',
+    borderRadius: 999,
+    padding: '7px 14px',
+    fontSize: 14,
+    color: '#333',
+    display: 'flex',
+    alignItems: 'center',
+    gap: 8,
+    fontFamily: '-apple-system, sans-serif',
+  },
+  lockIcon: {
+    color: '#5f6368',
+    fontSize: 12,
+  },
+  content: {
+    position: 'relative',
+    overflow: 'auto',
+    background: '#fff',
+  },
+};
+
+function BrowserWindow({
+  title = 'New Tab',
+  url = 'https://example.com',
+  width = 1200,
+  height = 800,
+  showTrafficLights = true,
+  children,
+}) {
+  return (
+    <div style={browserWindowStyles.window}>
+      <div style={browserWindowStyles.chrome}>
+        <div style={browserWindowStyles.tabRow}>
+          {showTrafficLights && (
+            <div style={browserWindowStyles.trafficLights}>
+              <div style={{ ...browserWindowStyles.light, ...browserWindowStyles.close }} />
+              <div style={{ ...browserWindowStyles.light, ...browserWindowStyles.minimize }} />
+              <div style={{ ...browserWindowStyles.light, ...browserWindowStyles.maximize }} />
+            </div>
+          )}
+          <div style={browserWindowStyles.tab}>
+            <div style={browserWindowStyles.favicon} />
+            <span>{title}</span>
+          </div>
+        </div>
+      </div>
+
+      <div style={browserWindowStyles.navBar}>
+        <div style={browserWindowStyles.navButtons}>
+          <div style={browserWindowStyles.navButton}>←</div>
+          <div style={browserWindowStyles.navButton}>→</div>
+          <div style={browserWindowStyles.navButton}>↻</div>
+        </div>
+        <div style={browserWindowStyles.urlBar}>
+          <span style={browserWindowStyles.lockIcon}>🔒</span>
+          <span>{url}</span>
+        </div>
+      </div>
+
+      <div style={{ ...browserWindowStyles.content, width, height }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+if (typeof window !== 'undefined') {
+  window.BrowserWindow = BrowserWindow;
+}
+</script>
+
+<!-- ============ 方向二 · 亲切金融 主程序 ============ -->
+<script type="text/babel">
+const { useState, useMemo } = React;
+
+/* ---- 设计令牌 ---- */
+const AMBER = '#E8892B';      // 纸皮牛皮纸琥珀
+const INK = '#2B1D0E';        // 深棕黑
+const PAPER = '#F7F0E3';      // 暖纸底
+
+/* ---- 示例价目（spec.md 原表，一字不改） ---- */
+const priceGroups = [
+  { name: '纸类', char: '纸', color: '#FFD66B', deep: '#6B5200', items: [
+    { name: '黄板纸（纸皮）', short: '纸皮', price: 1.20, unit: 'kg', mode: 'weight', trend: '+0.05' },
+    { name: '报纸', short: '报纸', price: 1.60, unit: 'kg', mode: 'weight', trend: '0.00' },
+    { name: '书本纸', short: '书本', price: 1.40, unit: 'kg', mode: 'weight', trend: '-0.05' },
+  ]},
+  { name: '塑料', char: '塑', color: '#9AD8FF', deep: '#155A8C', items: [
+    { name: 'PET 饮料瓶', short: 'PET瓶', price: 2.00, unit: 'kg', mode: 'weight', trend: '-0.10' },
+    { name: '杂塑', short: '杂塑', price: 0.80, unit: 'kg', mode: 'weight', trend: '0.00' },
+  ]},
+  { name: '金属', char: '金', color: '#C8F0CE', deep: '#2F5C38', items: [
+    { name: '废铁', short: '废铁', price: 1.80, unit: 'kg', mode: 'weight', trend: '+0.10' },
+    { name: '紫铜', short: '紫铜', price: 58.00, unit: 'kg', mode: 'weight', trend: '+2.00' },
+    { name: '易拉罐（铝）', short: '易拉罐', price: 9.00, unit: 'kg', mode: 'weight', trend: '+0.20' },
+  ]},
+  { name: '家电', char: '家', color: '#F9B9E8', deep: '#7E2A5C', items: [
+    { name: '旧空调', short: '空调', price: 150, unit: '台', mode: 'piece' },
+    { name: '冰箱', short: '冰箱', price: 80, unit: '台', mode: 'piece' },
+    { name: '洗衣机', short: '洗衣机', price: 50, unit: '台', mode: 'piece' },
+    { name: '电视机', short: '电视', price: 30, unit: '台', mode: 'piece' },
+  ]},
+  { name: '织物', char: '织', color: '#D8CBFF', deep: '#52409A', items: [
+    { name: '旧衣物', short: '旧衣物', price: 0.40, unit: 'kg', mode: 'weight', trend: '0.00' },
+  ]},
+];
+
+const fmt = n => Number(n).toFixed(2);
+
+/* 品类小色块：单字 + 同色系深浅底 */
+function CatTile({ group, size = 34, charSize = 16, radius = 10 }) {
+  return (
+    <div style={{
+      width: size, height: size, borderRadius: radius, background: group.color,
+      display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+      color: group.deep, fontWeight: 900, fontSize: charSize, lineHeight: 1,
+    }}>{group.char}</div>
+  );
+}
+
+/* ================= 微信小程序 · 首页 ================= */
+function MiniHome() {
+  const [open, setOpen] = useState({ '纸类': true, '塑料': true, '金属': true, '家电': true, '织物': true });
+  const [tab, setTab] = useState('首页');
+  const [sellOpen, setSellOpen] = useState(false);
+  const [toast, setToast] = useState(null);
+  const showToast = msg => { setToast(msg); clearTimeout(window.__mtoast); window.__mtoast = setTimeout(() => setToast(null), 1800); };
+
+  const toggleGroup = name => setOpen(o => ({ ...o, [name]: !o[name] }));
+
+  return (
+    <WechatFrame
+      page="pages/index/index" title="青山回收" home nav="custom" navText="black"
+      background={AMBER} time="9:41"
+      tab={tab}
+      tabBar={{ list: [{ text: '首页' }, { text: '订单' }, { text: '我的' }], selectedColor: AMBER, color: '#8A8178', backgroundColor: '#FFFFFF' }}
+      onTabChange={t => { setTab(t); if (t !== '首页') showToast(`「${t}」页，原型只做了首页`); }}
+    >
+      <div style={{ minHeight: '100%', background: AMBER }}>
+        {/* 顶部琥珀区：品牌 + 今日口语价 + 主操作 */}
+        <div style={{ padding: '96px 20px 0' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ fontSize: 24, fontWeight: 900, color: INK, letterSpacing: '-0.01em' }}>青山回收</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: INK, background: 'rgba(255,255,255,0.55)', borderRadius: 999, padding: '5px 10px' }}>示例价目</div>
+          </div>
+          <div style={{ marginTop: 6, fontSize: 13, fontWeight: 600, color: INK }}>今日价 11月25日，报价以实际称重日为准</div>
+
+          <div style={{ marginTop: 18, fontSize: 15, fontWeight: 500, color: INK }}>纸皮今天</div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
+            <span className="num" style={{ fontSize: 44, fontWeight: 900, color: INK, letterSpacing: '-0.03em', lineHeight: 1 }}>¥1.20</span>
+            <span style={{ fontSize: 15, fontWeight: 700, color: INK }}>/kg，一块二一公斤</span>
+          </div>
+
+          <button
+            onClick={() => setSellOpen(v => !v)}
+            style={{
+              marginTop: 16, width: '100%', height: 58, border: 'none', cursor: 'pointer',
+              borderRadius: 999, background: '#FFFFFF', color: INK,
+              fontSize: 19, fontWeight: 900, fontFamily: 'inherit',
+              boxShadow: '0 6px 0 rgba(43,29,14,0.18)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
+            }}>
+            卖废品
+            <span style={{ fontSize: 13, fontWeight: 700, color: '#6B5D4F' }}>{sellOpen ? '收起来' : '点我'}</span>
+          </button>
+
+          {sellOpen && (
+            <div style={{ display: 'flex', gap: 10, marginTop: 12, animation: 'fadeUp .25s ease-out' }}>
+              {['上门收', '送到站'].map(w => (
+                <button key={w} onClick={() => showToast(w === '上门收' ? '已为你登记上门收（示例交互）' : '到站即称即付（示例交互）')}
+                  style={{
+                    flex: 1, height: 48, border: 'none', cursor: 'pointer', borderRadius: 999,
+                    background: INK, color: '#FFFFFF', fontSize: 16, fontWeight: 800, fontFamily: 'inherit',
+                  }}>{w}</button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* 白色面板：像抽屉从底部抬起 */}
+        <div style={{
+          marginTop: 22, background: '#FFFFFF', borderRadius: '30px 30px 0 0',
+          padding: '22px 18px 40px', minHeight: 420,
+          boxShadow: '0 -8px 24px rgba(43,29,14,0.12)',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: '0 4px' }}>
+            <div style={{ fontSize: 18, fontWeight: 900, color: INK }}>今日价目</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: '#6B5D4F' }}>每天更新，点大类可收起</div>
+          </div>
+
+          {priceGroups.map(g => (
+            <div key={g.name} style={{ marginTop: 14 }}>
+              <button onClick={() => toggleGroup(g.name)} style={{
+                width: '100%', minHeight: 44, border: 'none', cursor: 'pointer', background: 'transparent',
+                display: 'flex', alignItems: 'center', gap: 10, padding: '4px 4px', fontFamily: 'inherit',
+              }}>
+                <CatTile group={g} size={26} charSize={13} radius={8} />
+                <span style={{ fontSize: 15, fontWeight: 800, color: INK }}>{g.name}</span>
+                <span style={{ fontSize: 12, fontWeight: 500, color: '#6B5D4F' }}>{g.items.length} 个品类</span>
+                <span style={{
+                  marginLeft: 'auto', fontSize: 18, fontWeight: 700, color: '#6B5D4F',
+                  transform: open[g.name] ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform .2s',
+                }}>›</span>
+              </button>
+
+              {open[g.name] && (
+                <div style={{ animation: 'fadeUp .22s ease-out' }}>
+                  {g.items.map(it => (
+                    <div key={it.name} style={{
+                      display: 'flex', alignItems: 'center', gap: 12, padding: '10px 4px',
+                      borderTop: '1px solid #F3EDE2', minHeight: 52,
+                    }}>
+                      <CatTile group={g} size={34} charSize={16} radius={10} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 15, fontWeight: 700, color: INK }}>{it.name}</div>
+                        <div style={{ fontSize: 12, fontWeight: 500, color: '#6B5D4F', marginTop: 2 }}>
+                          {it.mode === 'piece' ? '按件一口价' : '按重'}
+                          {it.trend && it.trend !== '0.00' && (
+                            <span style={{ marginLeft: 6, fontWeight: 700, color: it.trend.startsWith('+') ? '#8A4A00' : '#2F5C38' }}>
+                              较昨日 {it.trend}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <span style={{ fontSize: 13, fontWeight: 800, color: INK }}>¥</span>
+                        <span className="num" style={{ fontSize: 24, fontWeight: 900, color: INK, letterSpacing: '-0.02em' }}>{fmt(it.price)}</span>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: '#6B5D4F', marginLeft: 2 }}>/{it.unit}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+
+          {/* 怎么卖 + 问一问 */}
+          <div style={{ marginTop: 22, padding: '0 4px' }}>
+            <div style={{ fontSize: 15, fontWeight: 900, color: INK }}>怎么卖？两种方式都行</div>
+            <div style={{ display: 'flex', gap: 10, marginTop: 10 }}>
+              {[
+                { t: '上门收', d: '约时间，师傅上门' },
+                { t: '送到站', d: '到店即称即付' },
+              ].map(w => (
+                <button key={w.t} onClick={() => showToast(w.t === '上门收' ? '已为你登记上门收（示例交互）' : '到站即称即付（示例交互）')}
+                  style={{
+                    flex: 1, minHeight: 64, border: 'none', cursor: 'pointer', borderRadius: 20,
+                    background: AMBER, color: INK, fontFamily: 'inherit', padding: '10px 12px', textAlign: 'left',
+                  }}>
+                  <div style={{ fontSize: 16, fontWeight: 900 }}>{w.t}</div>
+                  <div style={{ fontSize: 12, fontWeight: 700, marginTop: 2 }}>{w.d}</div>
+                </button>
+              ))}
+            </div>
+            <button onClick={() => showToast('问一问 AI 报价问答（示例入口）')}
+              style={{
+                marginTop: 10, width: '100%', minHeight: 52, cursor: 'pointer', borderRadius: 999,
+                background: '#FFFFFF', border: `2px solid ${AMBER}`, color: INK,
+                fontSize: 15, fontWeight: 800, fontFamily: 'inherit',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+              }}>
+              <span style={{
+                width: 24, height: 24, borderRadius: 999, background: AMBER, color: INK,
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 900,
+              }}>问</span>
+              问一问：这东西值多少钱？
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {toast && (
+        <div style={{
+          position: 'absolute', left: '50%', bottom: 108, transform: 'translateX(-50%)',
+          background: INK, color: '#FFF', fontSize: 13, fontWeight: 600,
+          borderRadius: 999, padding: '10px 18px', whiteSpace: 'nowrap', zIndex: 55,
+          animation: 'toastIn .25s ease-out', boxShadow: '0 8px 20px rgba(0,0,0,0.25)',
+        }}>{toast}</div>
+      )}
+    </WechatFrame>
+  );
+}
+
+/* ================= Web 管理端 · 称重结算台 ================= */
+function Segmented({ options, value, onChange }) {
+  return (
+    <div style={{ display: 'flex', background: '#F1E9DA', borderRadius: 999, padding: 4, gap: 4 }}>
+      {options.map(o => (
+        <button key={o.v} onClick={() => onChange(o.v)} style={{
+          flex: 1, minHeight: 40, border: 'none', cursor: 'pointer', borderRadius: 999,
+          background: value === o.v ? '#FFFFFF' : 'transparent',
+          boxShadow: value === o.v ? '0 2px 6px rgba(43,29,14,0.15)' : 'none',
+          color: INK, fontSize: 14, fontWeight: value === o.v ? 800 : 600, fontFamily: 'inherit',
+        }}>{o.t}</button>
+      ))}
+    </div>
+  );
+}
+
+function SettleDesk() {
+  const [selected, setSelected] = useState({ group: priceGroups[0], item: priceGroups[0].items[0] });
+  const [price, setPrice] = useState('1.20');
+  const [qty, setQty] = useState('12.5');
+  const [lines, setLines] = useState([
+    { id: 1, group: priceGroups[1], name: 'PET 饮料瓶', qty: 3.2, unit: 'kg', price: 2.00, amount: 6.40 },
+    { id: 2, group: priceGroups[3], name: '旧空调', qty: 1, unit: '台', price: 150, amount: 150.00 },
+  ]);
+  const [customer, setCustomer] = useState('guest');
+  const [phone, setPhone] = useState('');
+  const [pay, setPay] = useState('wechat');
+  const [summary, setSummary] = useState({ orders: 6, paid: 412.50 });
+  const [done, setDone] = useState(null); // {total, payLabel, custLabel}
+
+  const pick = (g, it) => { setSelected({ group: g, item: it }); setPrice(String(it.price)); setQty(''); };
+
+  const unit = selected ? selected.item.unit : 'kg';
+  const qtyNum = parseFloat(qty) || 0;
+  const priceNum = parseFloat(price) || 0;
+  const amount = qtyNum * priceNum;
+  const total = useMemo(() => lines.reduce((s, l) => s + l.amount, 0), [lines]);
+
+  const addLine = () => {
+    if (!selected || qtyNum <= 0) return;
+    setLines(ls => [...ls, {
+      id: Date.now(), group: selected.group, name: selected.item.name,
+      qty: qtyNum, unit, price: priceNum, amount,
+    }]);
+    setQty('');
+  };
+
+  const confirm = () => {
+    if (!lines.length) return;
+    const payLabel = pay === 'wechat' ? '微信转账' : '现金';
+    const custLabel = customer === 'guest' ? '散客' : `会员 ${phone || '未留手机号'}`;
+    setDone({ total, payLabel, custLabel });
+    setSummary(s => ({ orders: s.orders + 1, paid: s.paid + total }));
+  };
+
+  const nextOrder = () => { setDone(null); setLines([]); setSelected(null); setQty(''); setCustomer('guest'); setPhone(''); };
+
+  const quick = selected && selected.item.mode === 'piece' ? [1, 2, 5] : [5, 10, 20, 50];
+
+  return (
+    <div style={{ width: '100%', height: '100%', background: PAPER, display: 'flex', flexDirection: 'column', fontFamily: "'Figtree','Noto Sans SC',sans-serif" }}>
+      {/* 顶部琥珀条：今日摘要 */}
+      <div style={{ background: AMBER, padding: '18px 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
+        <div>
+          <div style={{ fontSize: 20, fontWeight: 900, color: INK, letterSpacing: '-0.01em' }}>青山回收称重结算台</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: INK, marginTop: 3 }}>11月25日，今日价已更新（示例价目）</div>
+        </div>
+        <div style={{ display: 'flex', gap: 36 }}>
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: INK }}>已收</div>
+            <div className="num pop" key={summary.orders} style={{ fontSize: 30, fontWeight: 900, color: INK, letterSpacing: '-0.02em', lineHeight: 1.1 }}>{summary.orders} 单</div>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: INK }}>已付</div>
+            <div className="num pop" key={summary.paid} style={{ fontSize: 30, fontWeight: 900, color: INK, letterSpacing: '-0.02em', lineHeight: 1.1 }}>¥{fmt(summary.paid)}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* 主体白色大圆角面板 */}
+      <div style={{ flex: 1, padding: 18, position: 'relative', minHeight: 0 }}>
+        <div style={{
+          background: '#FFFFFF', borderRadius: 28, height: '100%', display: 'flex',
+          padding: 20, gap: 20, boxShadow: '0 10px 30px rgba(43,29,14,0.08)',
+        }}>
+
+          {/* ① 选品类 */}
+          <div style={{ width: 318, flexShrink: 0, borderRight: '1px solid #F1E9DA', paddingRight: 18, overflow: 'auto' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
+              <div style={{ fontSize: 14, fontWeight: 900, color: INK }}>① 选品类</div>
+              <div style={{ fontSize: 12, fontWeight: 500, color: '#6B5D4F' }}>今日单价可手改</div>
+            </div>
+            {priceGroups.map(g => (
+              <div key={g.name} style={{ marginTop: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 7 }}>
+                  <div style={{ width: 10, height: 10, borderRadius: 3, background: g.color }} />
+                  <span style={{ fontSize: 13, fontWeight: 800, color: INK }}>{g.name}</span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+                  {g.items.map(it => {
+                    const on = selected && selected.item.name === it.name;
+                    return (
+                      <button key={it.name} onClick={() => pick(g, it)} style={{
+                        minHeight: 60, border: on ? `2.5px solid ${INK}` : '2.5px solid transparent',
+                        cursor: 'pointer', borderRadius: 13, background: g.color,
+                        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
+                        fontFamily: 'inherit', padding: 3,
+                      }}>
+                        <span style={{ fontSize: 13, fontWeight: 900, color: g.deep, whiteSpace: 'nowrap' }}>{it.short}</span>
+                        <span className="num" style={{ fontSize: 12, fontWeight: 700, color: g.deep, whiteSpace: 'nowrap' }}>
+                          {it.mode === 'piece' ? '按件' : '按重'} ¥{it.price % 1 === 0 ? it.price : fmt(it.price)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* ② 称重 */}
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            <div style={{ fontSize: 14, fontWeight: 900, color: INK }}>② 称重算钱</div>
+            {!selected ? (
+              <div style={{
+                flex: 1, marginTop: 12, borderRadius: 20, border: '2px dashed #E4D8C2',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                color: '#6B5D4F', fontSize: 15, fontWeight: 600, textAlign: 'center', lineHeight: 1.7,
+              }}>先在左边点一个品类<br />纸皮、瓶子、旧空调都行</div>
+            ) : (
+              <div style={{ flex: 1, marginTop: 12, display: 'flex', flexDirection: 'column', animation: 'fadeUp .2s ease-out' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <CatTile group={selected.group} size={46} charSize={22} radius={14} />
+                  <div>
+                    <div style={{ fontSize: 22, fontWeight: 900, color: INK, letterSpacing: '-0.01em' }}>{selected.item.name}</div>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: '#6B5D4F', marginTop: 2 }}>
+                      {selected.item.mode === 'piece' ? '按件一口价' : '按重，单位公斤'}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'flex-end', gap: 28, marginTop: 18 }}>
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#6B5D4F' }}>今日单价（¥/{unit}）</div>
+                    <input
+                      value={price}
+                      onChange={e => setPrice(e.target.value.replace(/[^0-9.]/g, ''))}
+                      style={{
+                        marginTop: 4, width: 110, fontSize: 30, fontWeight: 900, color: INK,
+                        borderBottom: `3px solid ${AMBER}`, padding: '2px 0', letterSpacing: '-0.02em',
+                      }}
+                    />
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#6B5D4F' }}>{selected.item.mode === 'piece' ? '数量（台）' : '称重（kg）'}</div>
+                    <input
+                      value={qty}
+                      onChange={e => setQty(e.target.value.replace(/[^0-9.]/g, ''))}
+                      placeholder="0"
+                      style={{
+                        marginTop: 4, width: '100%', fontSize: 46, fontWeight: 900, color: INK,
+                        borderBottom: `3px solid ${INK}`, padding: '0 0 2px', letterSpacing: '-0.03em',
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                  {quick.map(q => (
+                    <button key={q} onClick={() => setQty(String((parseFloat(qty) || 0) + q))} style={{
+                      minWidth: 56, minHeight: 40, borderRadius: 999, border: '1.5px solid #E4D8C2',
+                      background: '#FBF7EF', color: INK, fontSize: 15, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit',
+                    }}>+{q}</button>
+                  ))}
+                  <button onClick={() => setQty('')} style={{
+                    minWidth: 56, minHeight: 40, borderRadius: 999, border: '1.5px solid #E4D8C2',
+                    background: 'transparent', color: '#6B5D4F', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+                  }}>清零</button>
+                </div>
+
+                <div style={{ marginTop: 'auto', paddingTop: 14 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#6B5D4F' }}>这一笔</div>
+                  <div className="num pop" key={amount} style={{ fontSize: 58, fontWeight: 900, color: INK, letterSpacing: '-0.03em', lineHeight: 1.05 }}>
+                    ¥{fmt(amount)}
+                  </div>
+                  <button onClick={addLine} disabled={qtyNum <= 0} style={{
+                    marginTop: 12, width: '100%', height: 54, border: 'none', borderRadius: 999,
+                    background: AMBER, color: INK, fontSize: 17, fontWeight: 900, fontFamily: 'inherit',
+                    cursor: qtyNum > 0 ? 'pointer' : 'default', opacity: qtyNum > 0 ? 1 : 0.4,
+                    boxShadow: '0 5px 0 rgba(43,29,14,0.18)',
+                  }}>加入本单</button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* ③ 本单明细 + 收款 */}
+          <div style={{ width: 330, flexShrink: 0, borderLeft: '1px solid #F1E9DA', paddingLeft: 18, display: 'flex', flexDirection: 'column' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
+              <div style={{ fontSize: 14, fontWeight: 900, color: INK }}>③ 本单明细</div>
+              <div style={{ fontSize: 12, fontWeight: 500, color: '#6B5D4F' }}>{lines.length} 行</div>
+            </div>
+
+            <div style={{ marginTop: 10, minHeight: 120, maxHeight: 190, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 7 }}>
+              {lines.length === 0 && (
+                <div style={{
+                  border: '2px dashed #E4D8C2', borderRadius: 16, padding: '22px 14px',
+                  textAlign: 'center', color: '#6B5D4F', fontSize: 13, fontWeight: 600, lineHeight: 1.7,
+                }}>还没有明细<br />选品类 → 称重 → 加入本单</div>
+              )}
+              {lines.map(l => (
+                <div key={l.id} style={{
+                  display: 'flex', alignItems: 'center', gap: 9, background: '#FBF7EF',
+                  borderRadius: 14, padding: '9px 10px', animation: 'fadeUp .2s ease-out',
+                }}>
+                  <CatTile group={l.group} size={28} charSize={13} radius={8} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 14, fontWeight: 800, color: INK }}>{l.name}</div>
+                    <div className="num" style={{ fontSize: 12, fontWeight: 600, color: '#6B5D4F' }}>{l.qty} {l.unit} × ¥{fmt(l.price)}</div>
+                  </div>
+                  <div className="num" style={{ fontSize: 17, fontWeight: 900, color: INK }}>¥{fmt(l.amount)}</div>
+                  <button onClick={() => setLines(ls => ls.filter(x => x.id !== l.id))} style={{
+                    width: 30, height: 30, borderRadius: 999, border: 'none', cursor: 'pointer',
+                    background: '#EFE5D2', color: '#6B5D4F', fontSize: 15, fontWeight: 800, fontFamily: 'inherit',
+                  }}>×</button>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ marginTop: 14 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#6B5D4F', marginBottom: 6 }}>客户</div>
+              <Segmented value={customer} onChange={setCustomer} options={[{ v: 'guest', t: '散客（不留信息）' }, { v: 'member', t: '会员' }]} />
+              {customer === 'member' && (
+                <input
+                  value={phone} onChange={e => setPhone(e.target.value.replace(/[^0-9]/g, ''))}
+                  placeholder="会员手机号"
+                  style={{
+                    marginTop: 8, width: '100%', height: 44, borderRadius: 14, background: '#FBF7EF',
+                    border: '1.5px solid #E4D8C2', padding: '0 14px', fontSize: 15, fontWeight: 700, color: INK,
+                  }}
+                />
+              )}
+            </div>
+
+            <div style={{ marginTop: 12 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#6B5D4F', marginBottom: 6 }}>结算方式（线下付，系统记账）</div>
+              <Segmented value={pay} onChange={setPay} options={[{ v: 'wechat', t: '微信转账' }, { v: 'cash', t: '现金' }]} />
+            </div>
+
+            <div style={{ marginTop: 'auto', paddingTop: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
+                <span style={{ fontSize: 14, fontWeight: 800, color: INK }}>合计</span>
+                <span className="num pop" key={total} style={{ fontSize: 34, fontWeight: 900, color: INK, letterSpacing: '-0.03em' }}>¥{fmt(total)}</span>
+              </div>
+              <button onClick={confirm} disabled={!lines.length} style={{
+                marginTop: 10, width: '100%', height: 58, border: 'none', borderRadius: 999,
+                background: AMBER, color: INK, fontSize: 18, fontWeight: 900, fontFamily: 'inherit',
+                cursor: lines.length ? 'pointer' : 'default', opacity: lines.length ? 1 : 0.4,
+                boxShadow: '0 5px 0 rgba(43,29,14,0.18)',
+              }}>确认收款</button>
+            </div>
+          </div>
+        </div>
+
+        {/* 已入账成功态 */}
+        {done && (
+          <div style={{
+            position: 'absolute', inset: 18, borderRadius: 28, background: 'rgba(43,29,14,0.42)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10,
+          }}>
+            <div style={{
+              background: '#FFFFFF', borderRadius: 30, padding: '36px 48px', textAlign: 'center',
+              animation: 'fadeUp .3s ease-out', boxShadow: '0 24px 60px rgba(0,0,0,0.3)',
+            }}>
+              <div style={{
+                width: 72, height: 72, borderRadius: 999, background: AMBER, margin: '0 auto',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: 36, fontWeight: 900, color: INK,
+              }}>✓</div>
+              <div style={{ marginTop: 16, fontSize: 28, fontWeight: 900, color: INK }}>已入账</div>
+              <div className="num" style={{ marginTop: 6, fontSize: 20, fontWeight: 800, color: INK }}>¥{fmt(done.total)}，{done.payLabel}</div>
+              <div style={{ marginTop: 4, fontSize: 13, fontWeight: 600, color: '#6B5D4F' }}>{done.custLabel}，已计入今日摘要</div>
+              <button onClick={nextOrder} style={{
+                marginTop: 20, height: 52, padding: '0 40px', border: 'none', borderRadius: 999,
+                background: AMBER, color: INK, fontSize: 16, fontWeight: 900, fontFamily: 'inherit', cursor: 'pointer',
+              }}>再开一单</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ================= 展示板 ================= */
+function Board() {
+  return (
+    <div style={{ minHeight: '100vh', padding: '34px 0 60px', display: 'flex', justifyContent: 'center' }}>
+      <div style={{
+        width: 1320, background: AMBER, borderRadius: 44, padding: '40px 44px 48px',
+        position: 'relative', boxShadow: '0 40px 100px rgba(0,0,0,0.45)',
+      }}>
+        {/* 标题区 */}
+        <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 800, color: INK, letterSpacing: '0.18em' }}>青山回收废品回收系统高保真原型 方向 2/3</div>
+            <h1 style={{ marginTop: 10, fontSize: 46, fontWeight: 900, color: INK, letterSpacing: '-0.02em', lineHeight: 1.1 }}>方向二 · 亲切金融</h1>
+            <p style={{ marginTop: 12, fontSize: 15, fontWeight: 600, color: INK, maxWidth: 560, lineHeight: 1.7 }}>
+              借 Monzo 的一条机制：品牌色顶区只放最重要的一个数和主操作，白色圆角面板像抽屉一样从底部抬起装列表。金额永远是大数字，文案说人话——居民关心的问题只有一个：我家这些东西今天值多少钱。
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', paddingBottom: 6 }}>
+            {priceGroups.map(g => (
+              <div key={g.name} title={g.name} style={{
+                width: 30, height: 30, borderRadius: 9, background: g.color,
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: 13, fontWeight: 900, color: g.deep,
+              }}>{g.char}</div>
+            ))}
+            <span style={{ fontSize: 12, fontWeight: 700, color: INK, marginLeft: 6 }}>品类粉彩</span>
+          </div>
+        </div>
+
+        {/* 设备舞台 */}
+        <div style={{ display: 'flex', alignItems: 'flex-end', marginTop: 36 }}>
+          {/* 小程序 */}
+          <div style={{ flexShrink: 0, transform: 'rotate(-2deg)', transformOrigin: 'bottom center' }}>
+            <div style={{ width: 356, height: 750, overflow: 'visible' }}>
+              <div style={{ transform: 'scale(0.9)', transformOrigin: 'top left' }}>
+                <MiniHome />
+              </div>
+            </div>
+            <div style={{ marginTop: 14, fontSize: 14, fontWeight: 800, color: INK, textAlign: 'center' }}>
+              微信小程序首页（点价目大类、卖废品、问一问试试）
+            </div>
+          </div>
+
+          {/* 结算台：从右侧探出板面边缘，像抽屉没关严 */}
+          <div style={{ flexShrink: 0, marginLeft: -8, marginRight: -120, transform: 'rotate(0.6deg) translate(90px, 6px)', zIndex: 2 }}>
+            <div style={{ width: 885, height: 606, overflow: 'visible' }}>
+              <div style={{ transform: 'scale(0.75)', transformOrigin: 'top left' }}>
+                <BrowserWindow title="称重结算台（青山回收站长端）" url="https://zhanggui.qingshan.internal/settle" width={1180} height={720}>
+                  <SettleDesk />
+                </BrowserWindow>
+              </div>
+            </div>
+            <div style={{ marginTop: 14, fontSize: 14, fontWeight: 800, color: INK, textAlign: 'center' }}>
+              Web 管理端称重结算台（选品类 → 输重量 → 加入本单 → 确认收款，整条链路真能点）
+            </div>
+          </div>
+        </div>
+
+        {/* 底部机制注脚 */}
+        <div style={{ display: 'flex', gap: 28, marginTop: 34, borderTop: '1.5px solid rgba(43,29,14,0.25)', paddingTop: 18 }}>
+          {[
+            ['一个数', '顶区只放最关键的一个数 + 主操作'],
+            ['抽屉面板', '白色 30px 大圆角面板从底部抬起，承载价目列表'],
+            ['大数字', '余额级数字 34px+ 粗体紧字距，金额永远一眼可见'],
+            ['说人话', '「纸皮今天一块二一公斤」，不写成 ¥1.20/kg 就完事'],
+          ].map(([t, d]) => (
+            <div key={t} style={{ flex: 1 }}>
+              <div style={{ fontSize: 14, fontWeight: 900, color: INK }}>{t}</div>
+              <div style={{ marginTop: 4, fontSize: 14, fontWeight: 600, color: INK, lineHeight: 1.6 }}>{d}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<Board />);
+</script>
+</body>
+</html>

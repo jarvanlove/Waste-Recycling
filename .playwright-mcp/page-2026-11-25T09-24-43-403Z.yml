@@ -1,0 +1,121 @@
+- generic [ref=f1e3]:
+  - generic [ref=f1e4]:
+    - generic [ref=f1e5]: 废品回收系统高保真原型 · 管理端
+    - generic [ref=f1e6]: 青山回收 · 站长端
+    - generic [ref=f1e7]: 方向一 · 留白信任 —— 订单看板、称重结算、价目、流水、设置，站长一天的全部操作收在这一个窗口里。界面数据为 11月25日 示例数据。
+  - generic [ref=f1e9]:
+    - generic [ref=f1e10]:
+      - generic [ref=f1e11]: 青山回收 · 站长端
+      - generic [ref=f1e20]:
+        - generic [ref=f1e21]:
+          - generic [ref=f1e22] [cursor=pointer]: ←
+          - generic [ref=f1e23] [cursor=pointer]: →
+          - generic [ref=f1e24] [cursor=pointer]: ↻
+        - generic [ref=f1e25]:
+          - generic [ref=f1e26]: 🔒
+          - generic [ref=f1e27]: https://qingshan.local/admin
+      - generic [ref=f1e29]:
+        - generic [ref=f1e30]:
+          - generic [ref=f1e31]:
+            - generic [ref=f1e32]: 青山回收
+            - generic [ref=f1e33]: 站长端
+          - generic [ref=f1e34]:
+            - generic [ref=f1e35] [cursor=pointer]: 订单看板
+            - generic [ref=f1e36] [cursor=pointer]: 称重结算台
+            - generic [ref=f1e37] [cursor=pointer]: 价目表
+            - generic [ref=f1e38] [cursor=pointer]: 流水账
+            - generic [ref=f1e39] [cursor=pointer]: 设置
+          - generic [ref=f1e40]: 11月25日界面数据为示例占位
+        - generic [ref=f1e43]:
+          - generic [ref=f1e44]:
+            - generic [ref=f1e45]: 订单看板
+            - generic [ref=f1e46]: 11月25日（示例数据）
+          - generic [ref=f1e47]:
+            - generic [ref=f1e48]: 待接单 2
+            - generic [ref=f1e49]: ·
+            - generic [ref=f1e50]: 今日已完成 3
+            - generic [ref=f1e51]: ·
+            - generic [ref=f1e52]:
+              - text: 已付
+              - generic [ref=f1e53]: ¥ 261.00
+          - generic [ref=f1e54]:
+            - generic [ref=f1e55]:
+              - generic [ref=f1e56]:
+                - generic [ref=f1e57]: 待接单
+                - generic [ref=f1e58]: 2 单
+              - generic [ref=f1e68]:
+                - generic [ref=f1e69]: 旧空调 1 台 + 洗衣机 1 台
+                - generic [ref=f1e70]:
+                  - generic [ref=f1e71]: 预约 明天上午
+                  - generic [ref=f1e72]: 预估 ¥ 200.00
+                - generic [ref=f1e73]: 梧桐里 12 号 301
+                - generic [ref=f1e74]:
+                  - button "接单" [ref=f1e75] [cursor=pointer]
+                  - button "取消" [ref=f1e76] [cursor=pointer]
+              - generic [ref=f1e77]:
+                - generic [ref=f1e78]: 杂塑 + PET 瓶约 8kg
+                - generic [ref=f1e79]:
+                  - generic [ref=f1e80]: 预约 今天晚上
+                  - generic [ref=f1e81]: 预估 ¥ 12.80
+                - generic [ref=f1e82]: 河畔雅苑 7 栋 1102
+                - generic [ref=f1e83]:
+                  - button "接单" [ref=f1e84] [cursor=pointer]
+                  - button "取消" [ref=f1e85] [cursor=pointer]
+            - generic [ref=f1e86]:
+              - generic [ref=f1e87]:
+                - generic [ref=f1e88]: 已接单
+                - generic [ref=f1e89]: 3 单
+              - generic [ref=f1e135]:
+                - generic [ref=f1e136]: 黄板纸（纸皮）约 15kg
+                - generic [ref=f1e137]:
+                  - generic [ref=f1e138]: 预约 今天下午
+                  - generic [ref=f1e139]: 预估 ¥ 18.00
+                - generic [ref=f1e140]: 翠湖苑 3 栋 502
+                - generic [ref=f1e141]:
+                  - button "完成" [ref=f1e142] [cursor=pointer]
+                  - button "改时间" [ref=f1e143] [cursor=pointer]
+              - generic [ref=f1e90]:
+                - generic [ref=f1e91]: 报纸 + 书本纸约 20kg
+                - generic [ref=f1e92]:
+                  - generic [ref=f1e93]: 预约 今天上午
+                  - generic [ref=f1e94]: 预估 ¥ 29.60
+                - generic [ref=f1e95]: 翠湖苑 8 栋 201
+                - generic [ref=f1e96]:
+                  - button "完成" [ref=f1e97] [cursor=pointer]
+                  - button "改时间" [ref=f1e98] [cursor=pointer]
+              - generic [ref=f1e99]:
+                - generic [ref=f1e100]: 旧冰箱 1 台
+                - generic [ref=f1e101]:
+                  - generic [ref=f1e102]: 预约 今天下午
+                  - generic [ref=f1e103]: 预估 ¥ 80.00
+                - generic [ref=f1e104]: 梧桐里 5 号 102
+                - generic [ref=f1e105]:
+                  - button "完成" [ref=f1e106] [cursor=pointer]
+                  - button "改时间" [ref=f1e107] [cursor=pointer]
+            - generic [ref=f1e108]:
+              - generic [ref=f1e109]:
+                - generic [ref=f1e110]: 已完成
+                - generic [ref=f1e111]: 3 单
+              - generic [ref=f1e112]:
+                - generic [ref=f1e113]: 黄板纸（纸皮）15.5kg
+                - generic [ref=f1e114]:
+                  - generic [ref=f1e115]: 今日已完成
+                  - generic [ref=f1e116]: 实付 ¥ 18.60
+                - generic [ref=f1e117]: 翠湖苑 3 栋 502
+                - generic [ref=f1e118]: 已入账 · 详见流水账
+              - generic [ref=f1e119]:
+                - generic [ref=f1e120]: 旧空调 1 台 + 洗衣机 1 台 + 电视机 1 台
+                - generic [ref=f1e121]:
+                  - generic [ref=f1e122]: 今日已完成
+                  - generic [ref=f1e123]: 实付 ¥ 230.00
+                - generic [ref=f1e124]: 梧桐里 9 号 202
+                - generic [ref=f1e125]: 已入账 · 详见流水账
+              - generic [ref=f1e126]:
+                - generic [ref=f1e127]: 杂塑 5.5kg + PET 瓶 4kg
+                - generic [ref=f1e128]:
+                  - generic [ref=f1e129]: 今日已完成
+                  - generic [ref=f1e130]: 实付 ¥ 12.40
+                - generic [ref=f1e131]: 河畔雅苑 2 栋 801
+                - generic [ref=f1e132]: 已入账 · 详见流水账
+    - generic [ref=f1e133]: 01管理端全模块（可点：左侧导航切换 · 看板接单/完成/改时间 · 价目调价与发布 · 结算台选品类→称重→收款 · 设置添加品类/改密码）
+  - generic [ref=f1e134]: "与「方向一 · 留白信任」同一套语言：纸白 #FAFAF7 / 墨黑 #1A1A18 / 松绿 #2F5D3A（只给价格、主按钮、选中态）；金额数字用衬线。昨日价为假设占位，涨跌按 4 涨 2 跌 7 平示例。"

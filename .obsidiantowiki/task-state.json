@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "task_id": "20261126T141127-initialize-the-first-evidence-8724e4ee",
+  "task": "Initialize the first evidence-backed project snapshot.",
+  "intent": "code_change",
+  "status": "investigating",
+  "risk": {
+    "level": "P2",
+    "reasons": [],
+    "confirmed_by": null
+  },
+  "baseline": {
+    "is_git_repository": false,
+    "branch": "",
+    "head": "",
+    "tracked_modified": [],
+    "untracked": [],
+    "path_hashes": {},
+    "captured_at": "2026-11-26T14:11:27+08:00"
+  },
+  "acceptance": [],
+  "scope": {
+    "allowed": [],
+    "changed": [],
+    "drift": []
+  },
+  "diagnosis": {
+    "reproduction": null,
+    "root_cause": null,
+    "minimal_fix": null
+  },
+  "verification": [],
+  "understanding": {},
+  "capability_recovery": {},
+  "knowledge_candidates": [
+    {
+      "kind": "milestone",
+      "stable_key": "initial-project-snapshot",
+      "summary": "Initial project snapshot: 8 governed control files are present.",
+      "evidence_refs": [
+        "git:uncommitted",
+        "control:PRODUCT_SPEC.md",
+        "control:ARCHITECTURE.md",
+        "control:TASKS.md",
+        "control:TESTING.md",
+        "control:SECURITY.md",
+        "control:DEPLOYMENT.md",
+        "control:OPERATIONS.md",
+        "control:CHANGELOG.md"
+      ],
+      "destination": "project"
+    }
+  ],
+  "timestamps": {
+    "created_at": "2026-11-26T14:11:27+08:00",
+    "updated_at": "2026-11-26T14:11:27+08:00",
+    "status_changed_at": "2026-11-26T14:11:27+08:00"
+  },
+  "history": [
+    {
+      "from": "detected",
+      "to": "investigating",
+      "reason": "task detected",
+      "at": "2026-11-26T14:11:27+08:00"
+    }
+  ],
+  "context_receipt": "C:\\Work\\note\\CursorWorkSpace\\Waste-Recycling\\.obsidiantowiki\\context-receipts\\20261126T141127-initialize-the-first-evidence-8724e4ee.json"
+}

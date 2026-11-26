@@ -1,0 +1,119 @@
+- generic [ref=f6e3]:
+  - generic [ref=f6e4]:
+    - generic [ref=f6e5]: 废品回收系统高保真原型 · 管理端
+    - generic [ref=f6e6]: 青山回收 · 站长端
+    - generic [ref=f6e7]: 方向一 · 留白信任 —— 订单看板、称重结算、价目、流水、设置，站长一天的全部操作收在这一个窗口里。界面数据为 11月25日 示例数据。
+  - generic [ref=f6e9]:
+    - generic [ref=f6e10]:
+      - generic [ref=f6e11]: 青山回收 · 站长端
+      - generic [ref=f6e20]:
+        - generic [ref=f6e21]:
+          - generic [ref=f6e22] [cursor=pointer]: ←
+          - generic [ref=f6e23] [cursor=pointer]: →
+          - generic [ref=f6e24] [cursor=pointer]: ↻
+        - generic [ref=f6e25]:
+          - generic [ref=f6e26]: 🔒
+          - generic [ref=f6e27]: https://qingshan.local/admin
+      - generic [ref=f6e29]:
+        - generic [ref=f6e30]:
+          - generic [ref=f6e31]:
+            - generic [ref=f6e32]: 青山回收
+            - generic [ref=f6e33]: 站长端
+          - generic [ref=f6e34]:
+            - generic [ref=f6e35] [cursor=pointer]: 订单看板
+            - generic [ref=f6e36] [cursor=pointer]: 称重结算台
+            - generic [ref=f6e37] [cursor=pointer]: 价目表
+            - generic [ref=f6e38] [cursor=pointer]: 流水账
+            - generic [ref=f6e39] [cursor=pointer]: 设置
+          - generic [ref=f6e40]: 11月25日界面数据为示例占位
+        - generic [ref=f6e152]:
+          - generic [ref=f6e153]:
+            - generic [ref=f6e154]: 设置
+            - generic [ref=f6e155]: 示例数据
+          - generic [ref=f6e156]: 品类管理
+          - generic [ref=f6e157]:
+            - generic [ref=f6e158]: 纸类
+            - generic [ref=f6e159]:
+              - generic [ref=f6e160]: 黄板纸（纸皮）
+              - generic [ref=f6e161]: 按重
+              - generic [ref=f6e163]: ¥1.20 / kg
+              - button "编辑" [ref=f6e165] [cursor=pointer]
+            - generic [ref=f6e166]:
+              - generic [ref=f6e167]: 报纸
+              - generic [ref=f6e168]: 按重
+              - generic [ref=f6e170]: ¥1.60 / kg
+              - button "编辑" [ref=f6e172] [cursor=pointer]
+            - generic [ref=f6e173]:
+              - generic [ref=f6e174]: 书本纸
+              - generic [ref=f6e175]: 按重
+              - generic [ref=f6e177]: ¥1.40 / kg
+              - button "编辑" [ref=f6e179] [cursor=pointer]
+          - generic [ref=f6e180]:
+            - generic [ref=f6e181]: 塑料
+            - generic [ref=f6e182]:
+              - generic [ref=f6e183]: PET 饮料瓶
+              - generic [ref=f6e184]: 按重
+              - generic [ref=f6e186]: ¥2 / kg
+              - button "编辑" [ref=f6e188] [cursor=pointer]
+            - generic [ref=f6e189]:
+              - generic [ref=f6e190]: 杂塑
+              - generic [ref=f6e191]: 按重
+              - generic [ref=f6e193]: ¥0.80 / kg
+              - button "编辑" [ref=f6e195] [cursor=pointer]
+          - generic [ref=f6e196]:
+            - generic [ref=f6e197]: 金属
+            - generic [ref=f6e198]:
+              - generic [ref=f6e199]: 废铁
+              - generic [ref=f6e200]: 按重
+              - generic [ref=f6e202]: ¥1.80 / kg
+              - button "编辑" [ref=f6e204] [cursor=pointer]
+            - generic [ref=f6e205]:
+              - generic [ref=f6e206]: 紫铜
+              - generic [ref=f6e207]: 按重
+              - generic [ref=f6e209]: ¥58 / kg
+              - button "编辑" [ref=f6e211] [cursor=pointer]
+            - generic [ref=f6e212]:
+              - generic [ref=f6e213]: 易拉罐（铝）
+              - generic [ref=f6e214]: 按重
+              - generic [ref=f6e216]: ¥9 / kg
+              - button "编辑" [ref=f6e218] [cursor=pointer]
+          - generic [ref=f6e219]:
+            - generic [ref=f6e220]: 家电
+            - generic [ref=f6e221]:
+              - generic [ref=f6e222]: 旧空调
+              - generic [ref=f6e223]: 按件
+              - generic [ref=f6e225]: ¥150 / 台
+              - button "编辑" [ref=f6e227] [cursor=pointer]
+            - generic [ref=f6e228]:
+              - generic [ref=f6e229]: 冰箱
+              - generic [ref=f6e230]: 按件
+              - generic [ref=f6e232]: ¥80 / 台
+              - button "编辑" [ref=f6e234] [cursor=pointer]
+            - generic [ref=f6e235]:
+              - generic [ref=f6e236]: 洗衣机
+              - generic [ref=f6e237]: 按件
+              - generic [ref=f6e239]: ¥50 / 台
+              - button "编辑" [ref=f6e241] [cursor=pointer]
+            - generic [ref=f6e242]:
+              - generic [ref=f6e243]: 电视机
+              - generic [ref=f6e244]: 按件
+              - generic [ref=f6e246]: ¥30 / 台
+              - button "编辑" [ref=f6e248] [cursor=pointer]
+          - generic [ref=f6e249]:
+            - generic [ref=f6e250]: 织物
+            - generic [ref=f6e251]:
+              - generic [ref=f6e252]: 旧衣物
+              - generic [ref=f6e253]: 按重
+              - generic [ref=f6e255]: ¥0.40 / kg
+              - button "编辑" [ref=f6e257] [cursor=pointer]
+          - button "添加品类" [ref=f6e258] [cursor=pointer]
+          - generic [ref=f6e259]: 站长账号
+          - generic [ref=f6e260]:
+            - generic [ref=f6e261]: 账号名
+            - generic [ref=f6e262]: qingshan-admin
+          - generic [ref=f6e263]:
+            - generic [ref=f6e264]: 登录密码
+            - button "修改密码" [ref=f6e265] [cursor=pointer]
+          - generic [ref=f6e276]: 密码已更新（示例）
+    - generic [ref=f6e133]: 01管理端全模块（可点：左侧导航切换 · 看板接单/完成/改时间 · 价目调价与发布 · 结算台选品类→称重→收款 · 设置添加品类/改密码）
+  - generic [ref=f6e134]: "与「方向一 · 留白信任」同一套语言：纸白 #FAFAF7 / 墨黑 #1A1A18 / 松绿 #2F5D3A（只给价格、主按钮、选中态）；金额数字用衬线。昨日价为假设占位，涨跌按 4 涨 2 跌 7 平示例。"
