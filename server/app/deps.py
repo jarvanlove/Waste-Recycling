@@ -1,5 +1,6 @@
 from fastapi import Depends, Header, HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
@@ -29,5 +30,11 @@ def get_current_user(
     if user is None:
         user = User(openid=x_openid)
         db.add(user)
-        db.flush()
+        try:
+            # 读请求也要把首访建档落库，否则生产上每次请求都重复插入
+            db.commit()
+        except IntegrityError:
+            # 并发首访撞唯一约束：回滚后读对方已提交的行
+            db.rollback()
+            user = db.scalar(select(User).where(User.openid == x_openid))
     return user

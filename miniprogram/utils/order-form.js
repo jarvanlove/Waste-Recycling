@@ -36,15 +36,41 @@ function buildItems(picked, priceMap) {
   return items;
 }
 
+// 与服务端一致：单价(分)×数量(百分位)整数运算，行级 half-up 到分，再求和
+function lineCents(price, qty) {
+  const priceCents = Math.round(Number(price) * 100);
+  const qtyH = Math.round(qty * 100);
+  const product = priceCents * qtyH; // 单位 1e-4 元
+  return Math.floor(product / 100) + (product % 100 >= 50 ? 1 : 0);
+}
+
+function lineAmountText(price, qty) {
+  return (lineCents(price, qty) / 100).toFixed(2);
+}
+
 function estimatedTotal(picked, priceMap) {
-  let total = 0;
+  let cents = 0;
   for (const name of Object.keys(picked)) {
     const qty = parseQty(picked[name]);
     const meta = priceMap[name];
     if (qty === null || !meta) continue;
-    total += qty * Number(meta.price);
+    cents += lineCents(meta.price, qty);
   }
-  return total.toFixed(2);
+  return (cents / 100).toFixed(2);
+}
+
+// 提交前本地闸门：返回错误文案，空串为通过（服务端 422 之前先拦下明显无效输入）
+function validateForSubmit(picked, priceMap) {
+  for (const name of Object.keys(picked)) {
+    const meta = priceMap[name];
+    if (!meta) continue;
+    const isUnit = meta.pricing_type === "unit";
+    const qty = parseQty(picked[name]);
+    if (qty === null) return `请填写「${name}」的${isUnit ? "数量" : "估重"}`;
+    if (isUnit && !Number.isInteger(qty)) return `「${name}」按件计价，数量需为整数`;
+    if (!isUnit && !/^\d+(\.\d{1,2})?$/.test(String(picked[name]).trim())) return `「${name}」估重最多两位小数`;
+  }
+  return "";
 }
 
 // 涨跌速览：涨幅最大与跌幅最大各一条（原型下单页顶部两行）
@@ -71,4 +97,4 @@ function topMovers(items) {
   return out;
 }
 
-module.exports = { togglePick, setQty, buildItems, estimatedTotal, topMovers };
+module.exports = { togglePick, setQty, buildItems, estimatedTotal, topMovers, lineAmountText, validateForSubmit };

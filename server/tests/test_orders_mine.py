@@ -124,3 +124,21 @@ def test_cancel_rejects_non_pending_and_others(client, db_connection):
     db_connection.flush()
     resp = client.post(f"/api/orders/{order['id']}/cancel", headers=ALICE)
     assert resp.status_code == 409
+
+
+def test_first_read_persists_user():
+    """首访 GET 也要把建档落库：否则生产上每个请求都重复插入，且与并发首单撞唯一约束。
+    夹具共用单连接无法表达跨请求持久化，故用两个独立真实会话直测依赖函数。"""
+    from app.database import engine
+    from app.deps import get_current_user
+
+    openid = "test-openid-persist"
+    try:
+        with Session(engine) as s1:
+            get_current_user(x_openid=openid, db=s1)
+        with Session(engine) as s2:
+            assert s2.scalar(select(User).where(User.openid == openid)) is not None, "首访建档未落库"
+    finally:
+        with Session(engine) as s3:
+            s3.execute(delete(User).where(User.openid == openid))
+            s3.commit()

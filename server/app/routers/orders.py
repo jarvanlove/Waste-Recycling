@@ -2,7 +2,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -78,6 +78,8 @@ def create_order(
                 raise HTTPException(status_code=422, detail=f"品类「{category.name}」按件计价，请填写数量")
             qty = Decimal(item_in.quantity)
         amount = (price_item.unit_price * qty).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        if amount > Decimal("99999999.99"):
+            raise HTTPException(status_code=422, detail=f"品类「{category.name}」金额超出可受理范围，请核对估重/数量")
         prepared.append((category, item_in.weight, item_in.quantity, price_item.unit_price, amount))
 
     order = Order(
@@ -133,6 +135,15 @@ def cancel_order(order_id: int, db: Session = Depends(get_db), user: User = Depe
         return _order_out(db, order)  # 重复取消幂等
     if order.status != "pending":
         raise HTTPException(status_code=409, detail="订单已接单，无法自行取消，请联系站长")
-    order.status = "cancelled"
+    # 条件更新：与接单（管理端切片）并发时，只有仍是 pending 才能改为 cancelled
+    result = db.execute(
+        update(Order).where(Order.id == order.id, Order.status == "pending").values(status="cancelled")
+    )
+    if result.rowcount == 0:
+        db.rollback()
+        order = _own_order(db, order_id, user)  # 重读并发后的真实状态
+        if order.status == "cancelled":
+            return _order_out(db, order)
+        raise HTTPException(status_code=409, detail="订单已接单，无法自行取消，请联系站长")
     db.commit()
     return _order_out(db, order)

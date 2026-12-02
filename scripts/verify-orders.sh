@@ -34,6 +34,7 @@ test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Openid: verify-other-user' 
 cd "$ROOT/server" && ./.venv/Scripts/python.exe -m pytest 2>&1 | tail -1
 cd "$ROOT/admin" && npm test 2>&1 | grep -E "Test Files.*passed"
 node "$ROOT/miniprogram/scripts/check-structure.mjs"
+node "$ROOT/miniprogram/scripts/test-auth.mjs"
 node "$ROOT/miniprogram/scripts/test-group-prices.mjs"
 node "$ROOT/miniprogram/scripts/test-home-seq.mjs"
 node "$ROOT/miniprogram/scripts/test-order-form.mjs"

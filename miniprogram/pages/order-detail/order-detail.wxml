@@ -48,7 +48,7 @@
     </view>
     <view class="kv-row">
       <text class="kv-key">结算状态</text>
-      <text class="kv-val">{{view.status === 'done' ? '已结算' : '待站长称重结算'}}</text>
+      <text class="kv-val">{{view.status === 'done' ? '已结算' : (view.status === 'cancelled' ? '已取消 · 无需结算' : '待站长称重结算')}}</text>
     </view>
 
     <view wx:if="{{view.status === 'pending'}}" class="cancel-row">

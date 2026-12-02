@@ -1,6 +1,6 @@
 const { request } = require("../../utils/request.js");
 const { groupPrices } = require("../../utils/group-prices.js");
-const { togglePick, setQty, buildItems, estimatedTotal, topMovers } = require("../../utils/order-form.js");
+const { togglePick, setQty, buildItems, estimatedTotal, topMovers, lineAmountText, validateForSubmit } = require("../../utils/order-form.js");
 const config = require("../../config.js");
 
 Page({
@@ -77,7 +77,7 @@ Page({
           on,
           qty: on ? qty : "",
           qtyLabel: it.pricing_type === "unit" ? "数量" : "估重",
-          sub: on && Number.isFinite(n) && n > 0 ? `约 ¥${(n * Number(it.unit_price)).toFixed(2)}` : "",
+          sub: on && Number.isFinite(n) && n > 0 ? `约 ¥${lineAmountText(it.unit_price, n)}` : "",
         });
       }),
     }));
@@ -117,6 +117,11 @@ Page({
     const items = buildItems(picked, this._priceMap || {});
     if (items.length === 0) {
       this.setData({ msg: "先勾选品类，并填写估重 / 数量" });
+      return;
+    }
+    const invalid = validateForSubmit(picked, this._priceMap || {});
+    if (invalid) {
+      this.setData({ msg: invalid });
       return;
     }
     if (this.data.mode === "home" && !this.data.address.trim()) {

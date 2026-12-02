@@ -56,3 +56,26 @@ assert.equal(movers[1].chgUp, false);
 assert.deepEqual(topMovers([{ category_name: "报纸", unit_price: "1.00", prev_price: "1.00" }]), [], "全平无速览");
 
 console.log("OK: order-form 断言通过");
+
+// ---- 行级舍入与提交校验（与服务端 half-up 行级舍入一致）----
+const { lineAmountText, validateForSubmit } = require("../utils/order-form.js");
+
+assert.equal(lineAmountText("0.50", 0.01), "0.01", "0.50×0.01=0.005 → half-up 0.01");
+const ROUND_MAP = {
+  纸板: { category_id: 1, price: "0.50", unit: "kg", pricing_type: "weight" },
+  报纸: { category_id: 3, price: "0.50", unit: "kg", pricing_type: "weight" },
+};
+assert.equal(
+  estimatedTotal({ 纸板: "0.01", 报纸: "0.01" }, ROUND_MAP),
+  "0.02",
+  "合计 = 行级舍入后求和（与服务端一致），不是先加总再舍入"
+);
+assert.equal(estimatedTotal({ 纸板: "12.5", 旧空调: "1" }, PRICE_MAP), "160.00", "常规金额不变");
+
+// validateForSubmit：返回错误文案，空串为通过
+assert.equal(validateForSubmit({ 旧空调: "1.9" }, PRICE_MAP), "「旧空调」按件计价，数量需为整数");
+assert.equal(validateForSubmit({ 旧空调: "0.5" }, PRICE_MAP), "「旧空调」按件计价，数量需为整数");
+assert.equal(validateForSubmit({ 纸板: "1.234" }, PRICE_MAP), "「纸板」估重最多两位小数");
+assert.equal(validateForSubmit({ 纸板: "" }, PRICE_MAP), "请填写「纸板」的估重");
+assert.equal(validateForSubmit({ 旧空调: "0" }, PRICE_MAP), "请填写「旧空调」的数量");
+assert.equal(validateForSubmit({ 纸板: "12.5", 旧空调: "1" }, PRICE_MAP), "", "合法输入通过");

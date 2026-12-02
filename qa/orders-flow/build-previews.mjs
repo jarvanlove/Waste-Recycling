@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const require = createRequire(import.meta.url);
 const { groupPrices } = require("../../miniprogram/utils/group-prices.js");
-const { togglePick, setQty, estimatedTotal, topMovers } = require("../../miniprogram/utils/order-form.js");
+const { togglePick, setQty, estimatedTotal, topMovers, lineAmountText } = require("../../miniprogram/utils/order-form.js");
 const { groupByStatus, summaryLine, methodLine, statusMeta, timeText } = require("../../miniprogram/utils/order-view.js");
 const config = require("../../miniprogram/config.js");
 
@@ -47,7 +47,7 @@ const sellRows = groups.map((g) => `
     const on = picked[it.category_name] !== undefined;
     const qty = picked[it.category_name] || "";
     const n = parseFloat(qty);
-    const sub = on && Number.isFinite(n) && n > 0 ? `约 ¥${(n * Number(it.unit_price)).toFixed(2)}` : "";
+    const sub = on && Number.isFinite(n) && n > 0 ? `约 ¥${lineAmountText(it.unit_price, n)}` : "";
     return `
     <div class="row">
       <div class="row-left">
@@ -72,7 +72,7 @@ const sellRows = groups.map((g) => `
 const sellBody = `
   <div class="section-head">
     <div class="head-left"><span class="section-title">今日价目</span><span class="section-note">选品类 · 填估重</span></div>
-    <div class="head-right"><span class="head-date">${eff ? `${eff.getMonth() + 1}月${eff.getDate()}日` : ""}</span><span class="head-badge">今日已更新</span></div>
+    <div class="head-right"><span class="head-date">${eff ? `${eff.getMonth() + 1}月${eff.getDate()}日` : ""}</span><span class="head-badge">${prices.effective_date && prices.effective_date === prices.date ? "今日已更新" : "沿用昨日价目"}</span></div>
   </div>
   <div class="movers">${movers.map((m) => `<span class="mover">${esc(m.category_name)} <span class="${m.chgUp ? "mover-up" : "mover-down"}">${esc(m.chgText)}</span></span>`).join("")}</div>
   ${sellRows}

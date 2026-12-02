@@ -1,4 +1,5 @@
 const config = require("./config.js");
+const { ensureLogin } = require("./utils/auth.js");
 
 App({
   globalData: {
@@ -6,6 +7,10 @@ App({
     openid: "",
   },
   onLaunch() {
-    // 骨架阶段不自动登录；页面按需调用 utils/auth.js login()
+    try {
+      this.globalData.openid = ensureLogin();
+    } catch (err) {
+      console.warn("登录初始化失败：", err && err.message);
+    }
   },
 });

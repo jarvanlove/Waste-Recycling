@@ -11,6 +11,7 @@
 - `miniprogram/utils/order-form.js`（勾选/估重/合计/涨跌速览）与 `order-view.js`（状态文案/摘要/分组/时间）纯函数，node 断言覆盖
 - request.js 非 2xx 统一 reject `{statusCode, data}`，页面直接透出服务端 422 文案
 - 验收脚本 `scripts/verify-orders.sh`（下单→我的→详情→取消→401/404 回环 + 三端测试套件）；UI 治理 U1 证据 qa/orders-flow/（impl/proto 并排截图 + visual-qa + accessibility）
+- 终审加固（对抗审查修复轮）：小程序启动即生成并持久化**每装机唯一**的 mock 身份（原 login() 无调用方，新装机 401）；预估金额与服务端行级 half-up 舍入对齐，提交前本地校验（按件必须整数、估重两位小数）；行金额超 Numeric(10,2) 返回 422 而非 500；取消改条件更新（与未来接单并发安全）；首访建档随读请求落库（原每请求重复 INSERT）；空白地址/时段 422；已取消订单详情不再显示"待称重结算"，列表金额一律标"预估"不冒充实付
 
 ### 设计原理
 - 先校验后落库：所有订单行校验通过才创建 Order，失败请求不留半截数据（Test 抓出 Order 计数泄漏后重构）

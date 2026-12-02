@@ -84,7 +84,7 @@ def test_create_pickup_order_snapshots_today_price(client, db_connection):
     })
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert re.match(r"^R\d{8}-\d{4}$", body["order_no"])
+    assert re.match(r"^R\d{8}-\d{4,}$", body["order_no"])  # :04d 是最小宽度，id≥10000 时为 5 位
     assert body["type"] == "pickup"
     assert body["status"] == "pending"
     assert body["time_slot"] == "今天下午 14:00–17:00"
@@ -197,3 +197,28 @@ def test_requires_openid(client, db_connection):
         "items": [{"category_id": paper.id, "weight": "1"}],
     })
     assert resp.status_code == 401
+
+
+def test_amount_overflow_rejected(client, db_connection):
+    """行金额超出 Numeric(10,2) 时返回 422，而不是数据库溢出 500。"""
+    _clear(db_connection)
+    copper = _make_priced_category(db_connection, "溢出测试铜", "40.00")
+    resp = client.post("/api/orders", headers=H, json={
+        "type": "dropoff",
+        "items": [{"category_id": copper.id, "weight": "9999999.99"}],
+    })
+    assert resp.status_code == 422, resp.text
+    assert db_connection.scalar(select(func.count(Order.id))) == 0
+
+
+def test_pickup_blank_address_rejected(client, db_connection):
+    """纯空白地址/时段视为未填写。"""
+    _clear(db_connection)
+    paper = _make_priced_category(db_connection, "空白地址纸", "0.80")
+    resp = client.post("/api/orders", headers=H, json={
+        "type": "pickup",
+        "address": "   ",
+        "time_slot": "今天下午 14:00–17:00",
+        "items": [{"category_id": paper.id, "weight": "1"}],
+    })
+    assert resp.status_code == 422, resp.text

@@ -35,7 +35,8 @@ Page({
                 summary: summaryLine(o),
                 method: methodLine(o, config.SITE.name),
                 total: o.total_estimated,
-                amountLabel: o.status === "done" ? "实付" : "预估",
+                // 结算切片落地前一律标"预估"，不把快照金额冒充实付
+                amountLabel: "预估",
               };
             }),
           })

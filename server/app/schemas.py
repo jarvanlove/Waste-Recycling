@@ -97,8 +97,12 @@ class OrderCreateIn(BaseModel):
         ids = [item.category_id for item in self.items]
         if len(ids) != len(set(ids)):
             raise ValueError("同一品类不允许重复")
-        if self.type == "pickup" and (not self.address or not self.time_slot):
-            raise ValueError("上门单必须填写地址与预约时段")
+        if self.type == "pickup":
+            addr = (self.address or "").strip()
+            slot = (self.time_slot or "").strip()
+            if not addr or not slot:
+                raise ValueError("上门单必须填写地址与预约时段")
+            self.address, self.time_slot = addr, slot
         return self
 
 
