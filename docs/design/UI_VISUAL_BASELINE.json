@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-02T15:10:00+08:00",
+  "status": "approved",
+  "approved_at": "2026-11-25",
+  "direction": {
+    "id": "dir-1-liubai-trust",
+    "name": "留白信任",
+    "approval_note": "用户三方向盲选选定，见 design-demos/direction-approved.md",
+    "source": "design-demos/direction-approved.md（2026-11-25 用户三方向盲选选定）",
+    "primary": { "name": "松绿", "hex": "#2F5D3A" },
+    "background": { "name": "冷纸白", "hex": "#FAFAF7" },
+    "surface": { "name": "板面", "hex": "#F4F4F1" },
+    "text": { "name": "墨黑", "hex": "#1A1A18" },
+    "radius": { "R0": "0", "R1": "3px", "R2": "6px", "R3": "999px" },
+    "typography": {
+      "titles": "Noto Sans SC thin",
+      "amounts": "Noto Serif SC（仅金额数字）"
+    }
+  }
+}

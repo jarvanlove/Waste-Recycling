@@ -1,0 +1,58 @@
+schema_version: 1
+id: prices-admin-u1
+title: 管理端价目表页
+ui_level: U1
+stage: verification
+created_at: '2026-12-02T15:07:56+08:00'
+updated_at: '2026-12-02T15:12:27+08:00'
+scope:
+  routes: []
+  states:
+  - default
+  - loading
+  - empty
+  - error
+  viewports:
+  - 1440x900
+  - 390x844
+design_authority:
+  owner: 用户本人
+  sources:
+  - design-demos/dir-1-admin.src.html
+  approved_direction: dir-1-liubai-trust
+visual_direction:
+  id: dir-1-liubai-trust
+  name: 留白信任
+  tier: default
+  selection: project_baseline
+  selection_note: 2026-11-25 用户三方向盲选选定，见 design-demos/direction-approved.md
+  baseline_change: false
+skill_governance:
+  requested_skill: ''
+  automatic_skills:
+  - project-ui-rules
+  - ui-visual-direction-registry
+  - ui-accessibility-check
+  - ui-screenshot-check
+  explicit_skills: []
+constraints:
+  allow_new_dependencies: false
+  baseline_update_requires_approval: true
+approvals:
+  visual_direction: not_required
+  design_rfc: not_required
+  release: pending
+evidence:
+  screenshots:
+  - docs/design/qa/prices-admin-u1/prices-page.png
+  visual_qa_report: docs/design/qa/prices-admin-u1/visual-qa.md
+  accessibility_reports:
+  - docs/design/qa/prices-admin-u1/accessibility.md
+  notes:
+  - at: '2026-12-02T15:12:27+08:00'
+    note: vitest 2 例 + build 通过
+requirements:
+  requires_ui_contract: true
+  requires_direction_approval: false
+  requires_visual_evidence: true
+  description: Local UI change within the approved design system.
