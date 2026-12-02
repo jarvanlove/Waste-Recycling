@@ -1,10 +1,11 @@
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.deps import require_admin
 from app.models.entities import Category, PriceChangeLog, PriceItem, PriceList
 from app.schemas import (
     CategoriesOut,
@@ -89,18 +90,33 @@ def _category_rows(db: Session) -> list[CategoryPriceRow]:
 
 
 @router.get("/categories")
-def list_categories(db: Session = Depends(get_db)) -> CategoriesOut:
+def list_categories(db: Session = Depends(get_db), _: None = Depends(require_admin)) -> CategoriesOut:
     return CategoriesOut(items=_category_rows(db))
 
 
 @router.put("/today")
-def update_today_prices(payload: PriceUpdateIn, db: Session = Depends(get_db)) -> CategoriesOut:
-    today = date.today().isoformat()
-    price_list = db.scalar(select(PriceList).where(PriceList.effective_date == today))
+def update_today_prices(payload: PriceUpdateIn, db: Session = Depends(get_db), _: None = Depends(require_admin)) -> CategoriesOut:
+    if not payload.items:
+        # 空提交不创建当天价目，避免屏蔽历史回退
+        return CategoriesOut(items=_category_rows(db))
+
+    today = date.today()
+    price_list = db.scalar(select(PriceList).where(PriceList.effective_date == today.isoformat()))
     if price_list is None:
-        price_list = PriceList(effective_date=today)
+        # 跨天首次调价：先把最近历史价目物化为当天完整副本，再应用改动
+        price_list = PriceList(effective_date=today.isoformat())
         db.add(price_list)
         db.flush()
+        source = _latest_price_list(db, today - timedelta(days=1))
+        if source is not None:
+            for old_item in db.scalars(select(PriceItem).where(PriceItem.price_list_id == source.id)):
+                db.add(PriceItem(
+                    price_list_id=price_list.id,
+                    category_id=old_item.category_id,
+                    unit_price=old_item.unit_price,
+                    unit=old_item.unit,
+                ))
+            db.flush()
 
     for update in payload.items:
         category = db.get(Category, update.category_id)
@@ -131,7 +147,7 @@ def update_today_prices(payload: PriceUpdateIn, db: Session = Depends(get_db)) -
 
 
 @router.get("/changes")
-def list_price_changes(category_id: int, db: Session = Depends(get_db)) -> PriceChangesOut:
+def list_price_changes(category_id: int, db: Session = Depends(get_db), _: None = Depends(require_admin)) -> PriceChangesOut:
     rows = db.scalars(
         select(PriceChangeLog)
         .join(PriceItem, PriceChangeLog.price_item_id == PriceItem.id)

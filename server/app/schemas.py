@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from pydantic import BaseModel, field_serializer
+from pydantic import BaseModel, Field, field_serializer, model_validator
 
 
 class PriceItemOut(BaseModel):
@@ -40,11 +40,19 @@ class CategoriesOut(BaseModel):
 
 class PriceUpdateItem(BaseModel):
     category_id: int
-    unit_price: Decimal
+    # 只允许正的、两位小数、Numeric(10,2) 范围内的金额，入口处拒绝而非依赖 DB 舍入
+    unit_price: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
 
 
 class PriceUpdateIn(BaseModel):
     items: list[PriceUpdateItem]
+
+    @model_validator(mode="after")
+    def _no_duplicate_categories(self) -> "PriceUpdateIn":
+        ids = [item.category_id for item in self.items]
+        if len(ids) != len(set(ids)):
+            raise ValueError("同一批次不允许重复的 category_id")
+        return self
 
 
 class PriceChangeOut(BaseModel):

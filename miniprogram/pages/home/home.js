@@ -11,12 +11,16 @@ Page({
     this.loadPrices();
   },
   loadPrices() {
+    // 递增序号：只有最新一次请求允许更新页面，旧请求的结果一律丢弃
+    const seq = (this._reqSeq = (this._reqSeq || 0) + 1);
     this.setData({ loading: true, loadFailed: false });
     request({ url: "/api/prices/today" })
       .then((data) => {
-        this.setData({ groups: groupPrices(data.items || []), loading: false });
+        if (seq !== this._reqSeq) return;
+        this.setData({ groups: groupPrices(data.items || []), loading: false, loadFailed: false });
       })
       .catch(() => {
+        if (seq !== this._reqSeq) return;
         this.setData({ groups: [], loading: false, loadFailed: true });
       });
   },

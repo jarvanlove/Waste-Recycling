@@ -13,10 +13,12 @@ import {
 const rows = ref<CategoryPriceRow[]>([]);
 const edits = reactive<Record<number, number | undefined>>({});
 const loading = ref(false);
+const saving = ref(false);
 const loadError = ref(false);
 const drawerVisible = ref(false);
 const drawerTitle = ref("");
 const changes = ref<PriceChange[]>([]);
+let drawerSeq = 0;
 
 async function load() {
   loading.value = true;
@@ -46,19 +48,34 @@ async function onSave() {
     ElMessage.info("没有改动");
     return;
   }
-  await saveTodayPrices(items);
-  for (const key of Object.keys(edits)) delete edits[Number(key)];
-  ElMessage.success("调价已保存，即时生效");
-  await load();
+  saving.value = true;
+  try {
+    await saveTodayPrices(items);
+    // 只清理本次已提交的草稿；保存期间新输入的行保留
+    for (const item of items) delete edits[item.category_id];
+    ElMessage.success("调价已保存，即时生效");
+    await load();
+  } catch {
+    ElMessage.error("保存失败，请稍后重试");
+  } finally {
+    saving.value = false;
+  }
 }
 
 async function openChanges(row: CategoryPriceRow) {
+  const seq = ++drawerSeq;
   drawerTitle.value = `${row.name} · 调价记录`;
-  changes.value = await fetchChanges(row.category_id);
+  changes.value = [];
   drawerVisible.value = true;
+  try {
+    const data = await fetchChanges(row.category_id);
+    if (seq === drawerSeq) changes.value = data;
+  } catch {
+    if (seq === drawerSeq) ElMessage.error("调价记录加载失败");
+  }
 }
 
-defineExpose({ edits });
+defineExpose({ edits, changes, drawerTitle, saving });
 
 onMounted(load);
 </script>
@@ -67,7 +84,7 @@ onMounted(load);
   <div class="prices-page">
     <div class="page-head">
       <h2 class="page-title">价目表</h2>
-      <el-button type="primary" @click="onSave">保存调价</el-button>
+      <el-button type="primary" :loading="saving" :disabled="saving" @click="onSave">保存调价</el-button>
     </div>
 
     <el-alert
@@ -97,6 +114,7 @@ onMounted(load);
             :min="0"
             :precision="2"
             :placeholder="row.unit_price ?? '定价'"
+            :disabled="saving"
             size="small"
           />
         </template>

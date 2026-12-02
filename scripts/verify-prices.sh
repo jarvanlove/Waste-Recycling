@@ -21,14 +21,14 @@ for i in $(seq 1 20); do curl -sf http://localhost:8000/health > /dev/null 2>&1 
 curl -s http://localhost:8000/api/prices/today | grep -q '"unit_price"'
 
 # 调价 → 回读反映新价 → 日志有记录（用最后一个品类演示，改回原值保持幂等）
-CID=$(curl -s http://localhost:8000/api/prices/categories | "$ROOT/server/.venv/Scripts/python.exe" -c "import sys,json;rows=json.load(sys.stdin)['items'];print(rows[-1]['category_id'])")
-OLD=$(curl -s http://localhost:8000/api/prices/categories | "$ROOT/server/.venv/Scripts/python.exe" -c "import sys,json;rows=json.load(sys.stdin)['items'];print(rows[-1]['unit_price'])")
+CID=$(curl -s -H "X-Admin-Token: dev-admin-token" http://localhost:8000/api/prices/categories | "$ROOT/server/.venv/Scripts/python.exe" -c "import sys,json;rows=json.load(sys.stdin)['items'];print(rows[-1]['category_id'])")
+OLD=$(curl -s -H "X-Admin-Token: dev-admin-token" http://localhost:8000/api/prices/categories | "$ROOT/server/.venv/Scripts/python.exe" -c "import sys,json;rows=json.load(sys.stdin)['items'];print(rows[-1]['unit_price'])")
 NEW=$(echo "$OLD" | awk '{printf "%.2f", $1 + 0.10}')
-curl -s -X PUT http://localhost:8000/api/prices/today -H "Content-Type: application/json" \
+curl -s -X PUT -H "X-Admin-Token: dev-admin-token" http://localhost:8000/api/prices/today -H "Content-Type: application/json" \
   -d "{\"items\":[{\"category_id\":$CID,\"unit_price\":\"$NEW\"}]}" | grep -q "\"$NEW\""
-curl -s "http://localhost:8000/api/prices/changes?category_id=$CID" | grep -q "\"new_price\":\"$NEW\""
+curl -s -H "X-Admin-Token: dev-admin-token" "http://localhost:8000/api/prices/changes?category_id=$CID" | grep -q "\"new_price\":\"$NEW\""
 # 改回原价
-curl -s -X PUT http://localhost:8000/api/prices/today -H "Content-Type: application/json" \
+curl -s -X PUT -H "X-Admin-Token: dev-admin-token" http://localhost:8000/api/prices/today -H "Content-Type: application/json" \
   -d "{\"items\":[{\"category_id\":$CID,\"unit_price\":\"$OLD\"}]}" > /dev/null
 
 # 管理端 dev 服务器 + 代理

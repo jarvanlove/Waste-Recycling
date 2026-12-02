@@ -6,9 +6,19 @@ from app.database import engine, get_db
 from app.main import app
 
 
+TEST_ADMIN_TOKEN = "test-admin-token"
+
+
 @pytest.fixture()
 def client():
-    return TestClient(app)
+    from app.config import Settings, get_settings
+
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        database_url="postgresql+psycopg://waste:waste@localhost:5432/waste_recycling",
+        admin_token=TEST_ADMIN_TOKEN,
+    )
+    yield TestClient(app)
+    app.dependency_overrides.pop(get_settings, None)
 
 
 @pytest.fixture()
