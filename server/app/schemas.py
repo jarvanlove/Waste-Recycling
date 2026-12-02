@@ -1,4 +1,6 @@
+from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_serializer, model_validator
 
@@ -73,3 +75,63 @@ class PriceChangeOut(BaseModel):
 
 class PriceChangesOut(BaseModel):
     items: list[PriceChangeOut]
+
+
+class OrderItemIn(BaseModel):
+    category_id: int
+    # 按重品类必填（正、两位小数内）；按件品类必填正整数 —— 与品类计价方式的匹配在路由校验
+    weight: Decimal | None = Field(default=None, gt=0, max_digits=10, decimal_places=2)
+    quantity: int | None = Field(default=None, gt=0, le=9999)
+
+
+class OrderCreateIn(BaseModel):
+    type: Literal["pickup", "dropoff"]
+    time_slot: str | None = None
+    address: str | None = None
+    items: list[OrderItemIn]
+
+    @model_validator(mode="after")
+    def _check(self) -> "OrderCreateIn":
+        if not self.items:
+            raise ValueError("订单至少需要一条明细")
+        ids = [item.category_id for item in self.items]
+        if len(ids) != len(set(ids)):
+            raise ValueError("同一品类不允许重复")
+        if self.type == "pickup" and (not self.address or not self.time_slot):
+            raise ValueError("上门单必须填写地址与预约时段")
+        return self
+
+
+class OrderItemOut(BaseModel):
+    category_id: int
+    category_name: str
+    pricing_type: str
+    weight: Decimal | None
+    quantity: int | None
+    unit_price: Decimal
+    amount: Decimal
+    unit: str
+
+    @field_serializer("weight", "unit_price", "amount")
+    def _serialize_decimal(self, value: Decimal | None) -> str | None:
+        return str(value) if value is not None else None
+
+
+class OrderOut(BaseModel):
+    id: int
+    order_no: str
+    type: str
+    status: str
+    time_slot: str | None
+    address: str | None
+    created_at: datetime
+    items: list[OrderItemOut]
+    total_estimated: Decimal
+
+    @field_serializer("created_at")
+    def _serialize_created_at(self, value: datetime) -> str:
+        return value.isoformat()
+
+    @field_serializer("total_estimated")
+    def _serialize_total(self, value: Decimal) -> str:
+        return str(value)

@@ -67,7 +67,7 @@ class OrderItem(Base):
     order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"))
     category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"))
     pricing_type: Mapped[str]  # "weight" | "unit"
-    weight: Mapped[float | None] = mapped_column(Numeric(10, 2))
+    weight: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
     quantity: Mapped[int | None]
     unit_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
