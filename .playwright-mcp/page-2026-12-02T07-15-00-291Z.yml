@@ -1,9 +1,0 @@
-- generic [ref=f2e3]:
-  - complementary [ref=f2e4]:
-    - menubar [ref=f2e5]:
-      - menuitem "订单看板" [ref=f2e6] [cursor=pointer]
-      - menuitem "称重结算台" [ref=f2e7] [cursor=pointer]
-      - menuitem "价目表" [ref=f2e8] [cursor=pointer]
-      - menuitem "流水账" [ref=f2e9] [cursor=pointer]
-      - menuitem "设置" [ref=f2e10] [cursor=pointer]
-  - main [ref=f2e11]

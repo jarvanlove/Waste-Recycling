@@ -8,3 +8,4 @@ dist/
 # 原型打磨截图可再生，不入库
 design-demos/polish/
 *.egg-info/
+.playwright-mcp/

@@ -1,9 +1,0 @@
-- generic [ref=e3]:
-  - complementary [ref=e4]:
-    - menubar [ref=e5]:
-      - menuitem "订单看板" [ref=e6] [cursor=pointer]
-      - menuitem "称重结算台" [ref=e7] [cursor=pointer]
-      - menuitem "价目表" [ref=e8] [cursor=pointer]
-      - menuitem "流水账" [ref=e9] [cursor=pointer]
-      - menuitem "设置" [ref=e10] [cursor=pointer]
-  - main [ref=e11]
