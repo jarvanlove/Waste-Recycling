@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+<style>body { margin: 0; font-family: "Noto Sans SC", -apple-system, "PingFang SC", sans-serif; }
+/* 与原型 03 订单详情一致（dir-1-mp-pages detailStyles） */
+
+body {
+  background: #fafaf7;
+  min-height: 100vh;
+  padding-bottom: 20px;
+}
+
+.state {
+  padding: 48px 0;
+  text-align: center;
+  color: #55534c;
+  font-size: 14px;
+}
+
+.head-block {
+  padding: 20px 20px 0;
+}
+
+.status-big {
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+}
+
+.st-pending {
+  color: #2f5d3a;
+}
+
+.st-accepted {
+  color: #1a1a18;
+}
+
+.st-done,
+.st-cancelled {
+  color: #55534c;
+}
+
+.head-meta {
+  font-size: 14px;
+  color: #55534c;
+  margin-top: 8px;
+  line-height: 1.8;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 进度：细线圆点 + 连接线 */
+.tl-wrap {
+  padding: 18px 20px 4px;
+}
+
+.tl-row {
+  display: flex;
+  gap: 12px;
+}
+
+.tl-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 12px;
+  flex-shrink: 0;
+}
+
+.tl-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 499.5px;
+  flex-shrink: 0;
+  margin-top: 4px;
+  box-sizing: border-box;
+}
+
+.tl-dot-done {
+  background: #2f5d3a;
+}
+
+.tl-dot-todo {
+  border: 1px solid rgba(26, 26, 24, 0.16);
+}
+
+.tl-line {
+  width: 1px;
+  flex: 1;
+  min-height: 20px;
+  background: rgba(26, 26, 24, 0.1);
+  margin: 3px 0;
+}
+
+.tl-body {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex: 1;
+  padding-bottom: 14px;
+}
+
+.tl-label {
+  font-size: 14px;
+  color: #1a1a18;
+}
+
+.tl-label-todo {
+  color: #55534c;
+}
+
+.tl-time {
+  font-size: 12px;
+  color: #55534c;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 节头 */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 14px 20px 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #1a1a18;
+}
+
+.section-title {
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  color: #1a1a18;
+}
+
+.section-note {
+  font-size: 12px;
+  color: #55534c;
+  letter-spacing: 0.05em;
+}
+
+/* 明细行 */
+.item-row {
+  display: flex;
+  align-items: baseline;
+  padding: 11px 20px;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+  gap: 10px;
+}
+
+.item-name {
+  font-size: 14px;
+  color: #1a1a18;
+  flex: 1;
+}
+
+.item-qty {
+  font-size: 12px;
+  color: #55534c;
+  font-variant-numeric: tabular-nums;
+}
+
+.item-amount {
+  font-family: "Noto Serif SC", serif;
+  font-size: 15px;
+  color: #2f5d3a;
+  font-variant-numeric: tabular-nums;
+  min-width: 80px;
+  text-align: right;
+}
+
+.total-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 12px 20px;
+}
+
+.total-label {
+  font-size: 14px;
+  color: #55534c;
+  letter-spacing: 0.1em;
+}
+
+.total-num {
+  font-family: "Noto Serif SC", serif;
+  font-size: 22px;
+  font-weight: 600;
+  color: #2f5d3a;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 结算信息 */
+.kv-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 11px 20px;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+}
+
+.kv-key {
+  font-size: 14px;
+  color: #55534c;
+}
+
+.kv-val {
+  font-size: 14px;
+  color: #1a1a18;
+}
+
+.cancel-row {
+  padding: 16px 20px 0;
+}
+
+.cancel-btn {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #1a1a18;
+  border-radius: 3px;
+  color: #1a1a18;
+  font-size: 15px;
+  letter-spacing: 0.2em;
+  transition: color 40ms ease-out, background-color 100ms ease-out;
+}
+
+.cancel-btn:active {
+  background: #1a1a18;
+  color: #fafaf7;
+}
+
+.cancel-btn-off {
+  opacity: 0.5;
+}
+
+.footnote {
+  font-size: 14px;
+  color: #55534c;
+  padding: 18px 20px 8px;
+  line-height: 1.7;
+}
+</style></head><body>
+  <div class="head-block">
+    <div class="status-big st-pending">待接单</div>
+    <div class="head-meta">
+      <div>单号 R20261202-0078</div>
+      <div>送到站 · 青山回收站</div>
+      
+    </div>
+  </div>
+  <div class="tl-wrap">
+    
+    <div class="tl-row">
+      <div class="tl-left"><div class="tl-dot tl-dot-done"></div><div class="tl-line"></div></div>
+      <div class="tl-body"><span class="tl-label ">已下单</span><span class="tl-time">12-02 17:07</span></div>
+    </div>
+    <div class="tl-row">
+      <div class="tl-left"><div class="tl-dot tl-dot-todo"></div><div class="tl-line"></div></div>
+      <div class="tl-body"><span class="tl-label tl-label-todo">到站确认</span><span class="tl-time"></span></div>
+    </div>
+    <div class="tl-row">
+      <div class="tl-left"><div class="tl-dot tl-dot-todo"></div></div>
+      <div class="tl-body"><span class="tl-label tl-label-todo">已完成</span><span class="tl-time"></span></div>
+    </div>
+  </div>
+  <div class="section-head"><span class="section-title">明细</span><span class="section-note">按今日价预估</span></div>
+  
+  <div class="item-row">
+    <span class="item-name">纸板</span>
+    <span class="item-qty">6kg × ¥1.00</span>
+    <span class="item-amount">约 ¥6.00</span>
+  </div>
+  <div class="total-row"><span class="total-label">预估合计</span><span class="total-num">¥6.00</span></div>
+  <div class="section-head"><span class="section-title">结算信息</span></div>
+  <div class="kv-row"><span class="kv-key">结算状态</span><span class="kv-val">待站长称重结算</span></div>
+  <div class="cancel-row"><div class="cancel-btn">取消订单</div></div>
+  <div class="footnote">页面金额为按今日价目的预估，最终按实际称重日价目结算。</div></body></html>

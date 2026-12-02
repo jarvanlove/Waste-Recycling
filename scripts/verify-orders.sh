@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# 下单链路全链路验收：需要 PostgreSQL 在线；脚本自起 uvicorn（8010 避开开发端口），结束时回收。
+set -euo pipefail
+ROOT="$(git rev-parse --show-toplevel)" || exit 1
+export PATH="/c/Work/application/NodeJs:$PATH"
+export PGPASSWORD=waste PGCLIENTENCODING=UTF8
+PG_BIN="/c/Work/application/PostgreSQL/16/bin"
+PY="$ROOT/server/.venv/Scripts/python.exe"
+BASE="http://localhost:8010"
+
+"$PG_BIN/pg_isready.exe" -h 127.0.0.1 -U waste > /dev/null
+cd "$ROOT/server"
+./.venv/Scripts/alembic.exe current 2>/dev/null | grep -q "(head)"
+./.venv/Scripts/python.exe scripts/seed_categories.py --with-demo-prices > /dev/null
+
+./.venv/Scripts/python.exe -m uvicorn app.main:app --port 8010 > /tmp/verify-orders-uvicorn.log 2>&1 &
+UV_PID=$!
+trap 'kill ${UV_PID:-} 2>/dev/null || true' EXIT
+for i in $(seq 1 20); do curl -sf "$BASE/health" > /dev/null 2>&1 && break; sleep 0.5; done
+
+# 下单 → 我的订单 → 详情 → 取消 回环
+CID=$(curl -s "$BASE/api/prices/today" | "$PY" -c "import sys,json;items=json.load(sys.stdin)['items'];print(next(i['category_id'] for i in items if i['pricing_type']=='weight'))")
+OID=$(curl -s -X POST -H "X-Openid: verify-smoke-user" -H "Content-Type: application/json" "$BASE/api/orders" \
+  -d "{\"type\":\"dropoff\",\"items\":[{\"category_id\":$CID,\"weight\":\"2.5\"}]}" \
+  | "$PY" -c "import sys,json;b=json.load(sys.stdin);assert b['status']=='pending' and b['order_no'].startswith('R');print(b['id'])")
+curl -s -H "X-Openid: verify-smoke-user" "$BASE/api/orders/mine" | grep -q "\"id\":$OID"
+curl -s -H "X-Openid: verify-smoke-user" "$BASE/api/orders/$OID" | grep -q '"weight":"2.50"'
+curl -s -X POST -H "X-Openid: verify-smoke-user" "$BASE/api/orders/$OID/cancel" | grep -q '"status":"cancelled"'
+# 无 openid 401；他人详情 404
+test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/orders/mine")" = "401"
+test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Openid: verify-other-user' "$BASE/api/orders/$OID")" = "404"
+
+# 测试套件
+cd "$ROOT/server" && ./.venv/Scripts/python.exe -m pytest 2>&1 | tail -1
+cd "$ROOT/admin" && npm test 2>&1 | grep -E "Test Files.*passed"
+node "$ROOT/miniprogram/scripts/check-structure.mjs"
+node "$ROOT/miniprogram/scripts/test-group-prices.mjs"
+node "$ROOT/miniprogram/scripts/test-home-seq.mjs"
+node "$ROOT/miniprogram/scripts/test-order-form.mjs"
+node "$ROOT/miniprogram/scripts/test-order-view.mjs"
+
+echo "ORDERS SLICE VERIFICATION PASSED"

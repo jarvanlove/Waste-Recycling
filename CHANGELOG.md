@@ -1,5 +1,30 @@
 # CHANGELOG
 
+## [0.3.0-orders] - 2026-12-02
+
+### 功能
+- 小程序下单链路闭环：卖废品页（选品类/估重或数量 → 上门收/送到站 → 时段+地址 → 提交）、我的订单（按状态分组、取消）、订单详情（进度时间线、明细、预估合计、取消）
+- 订单 API：`POST /api/orders`（创建即快照价格）、`GET /api/orders/mine`、`GET /api/orders/{id}`、`POST /api/orders/{id}/cancel`
+- 小程序用户身份：X-Openid 请求头，首次访问自动建档（User get-or-create）；无 openid 一律 401
+- 价格快照：下单时把当时价目写进订单行（unit_price + 预估金额），跨日改价不影响已下订单；无当日价目回退最近历史价目
+- 单号格式 `R{yyyymmdd}-{id:04d}`；预估金额 = Σ(单价×数量) 两位小数
+- `miniprogram/utils/order-form.js`（勾选/估重/合计/涨跌速览）与 `order-view.js`（状态文案/摘要/分组/时间）纯函数，node 断言覆盖
+- request.js 非 2xx 统一 reject `{statusCode, data}`，页面直接透出服务端 422 文案
+- 验收脚本 `scripts/verify-orders.sh`（下单→我的→详情→取消→401/404 回环 + 三端测试套件）；UI 治理 U1 证据 qa/orders-flow/（impl/proto 并排截图 + visual-qa + accessibility）
+
+### 设计原理
+- 先校验后落库：所有订单行校验通过才创建 Order，失败请求不留半截数据（Test 抓出 Order 计数泄漏后重构）
+- 归属校验返回 404 而非 403：不暴露他人订单是否存在
+- 取消幂等：已取消重复取消返回 200；已接单/已完成 409
+- 称重日价规则贯穿文案：页面一律标"以实际称重日价为准"，预估≠结算
+- 原型裁定差异（计划内已批）：地址簿单选→手输一行（地址簿属"我的"模块）；导航前往→复制地址（无坐标）；无手写便签；结算区只显示"待站长称重结算"（无结算数据不伪造）；已取消订单按原型从列表隐藏
+
+### 注意事项
+- 订单状态机 pending→accepted→done/cancelled；accepted/done 由管理端订单看板切片实现（下单链路只产生 pending）
+- 时段/站点信息为 config.js 客户端常量（SLOTS/SITE），暂无后端配置
+- sell 页单位计价数量 Math.floor 后传整数，0.5 之类的输入会变 0 被服务端 422 拦下（提示文案由 422 detail 透出）
+- 小程序截图证据由 qa/orders-flow/build-previews.mjs 托架生成（真实 API+真实 wxss+真实 utils），运行时逻辑由 node 断言覆盖
+
 ## [0.2.1-prototype-fidelity] - 2026-12-02
 
 ### 功能

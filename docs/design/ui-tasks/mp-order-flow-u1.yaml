@@ -1,0 +1,55 @@
+schema_version: 1
+id: mp-order-flow-u1
+title: 小程序下单页/订单列表/订单详情按已批准 dir-1 原型实现
+ui_level: U1
+stage: verification
+created_at: '2026-12-02T17:07:03+08:00'
+updated_at: '2026-12-02T17:11:01+08:00'
+scope:
+  routes: []
+  states:
+  - default
+  - loading
+  - empty
+  - error
+  viewports:
+  - 1440x900
+  - 390x844
+design_authority:
+  owner: TODO
+  sources: []
+  approved_direction: ''
+visual_direction:
+  id: dir-1-liubai-trust
+  name: 留白信任
+  tier: approved-baseline
+  selection: project_baseline
+  selection_note: ''
+  baseline_change: false
+skill_governance:
+  requested_skill: ''
+  automatic_skills:
+  - project-ui-rules
+  - ui-visual-direction-registry
+  - ui-accessibility-check
+  - ui-screenshot-check
+  explicit_skills: []
+constraints:
+  allow_new_dependencies: false
+  baseline_update_requires_approval: true
+approvals:
+  visual_direction: not_required
+  design_rfc: not_required
+  release: pending
+evidence:
+  screenshots:
+  - qa/orders-flow/impl-sell.png
+  visual_qa_report: qa/orders-flow/visual-qa.md
+  accessibility_reports:
+  - qa/orders-flow/accessibility.md
+  notes: []
+requirements:
+  requires_ui_contract: true
+  requires_direction_approval: false
+  requires_visual_evidence: true
+  description: Local UI change within the approved design system.
