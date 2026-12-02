@@ -9,7 +9,7 @@ from app.database import get_db
 from app.deps import get_current_user
 from app.models.entities import Category, Order, OrderItem, PriceItem, User
 from app.routers.prices import _latest_price_list
-from app.schemas import OrderCreateIn, OrderItemOut, OrderOut
+from app.schemas import OrderCreateIn, OrderItemOut, OrderOut, OrdersOut
 
 router = APIRouter()
 
@@ -105,6 +105,34 @@ def create_order(
     return _order_out(db, order)
 
 
-@router.get("")
-def list_orders():
-    raise HTTPException(status_code=501, detail="not implemented")
+def _own_order(db: Session, order_id: int, user: User) -> Order:
+    """本人订单；他人/不存在一律 404，不泄露存在性。"""
+    order = db.get(Order, order_id)
+    if order is None or order.user_id != user.id:
+        raise HTTPException(status_code=404, detail="订单不存在")
+    return order
+
+
+@router.get("/mine")
+def list_my_orders(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> OrdersOut:
+    orders = db.scalars(
+        select(Order).where(Order.user_id == user.id).order_by(Order.created_at.desc(), Order.id.desc())
+    ).all()
+    return OrdersOut(items=[_order_out(db, order) for order in orders])
+
+
+@router.get("/{order_id}")
+def get_order(order_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> OrderOut:
+    return _order_out(db, _own_order(db, order_id, user))
+
+
+@router.post("/{order_id}/cancel")
+def cancel_order(order_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> OrderOut:
+    order = _own_order(db, order_id, user)
+    if order.status == "cancelled":
+        return _order_out(db, order)  # 重复取消幂等
+    if order.status != "pending":
+        raise HTTPException(status_code=409, detail="订单已接单，无法自行取消，请联系站长")
+    order.status = "cancelled"
+    db.commit()
+    return _order_out(db, order)

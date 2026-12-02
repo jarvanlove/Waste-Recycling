@@ -135,3 +135,7 @@ class OrderOut(BaseModel):
     @field_serializer("total_estimated")
     def _serialize_total(self, value: Decimal) -> str:
         return str(value)
+
+
+class OrdersOut(BaseModel):
+    items: list[OrderOut]
