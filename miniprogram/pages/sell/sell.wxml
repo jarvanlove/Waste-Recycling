@@ -1,1 +1,128 @@
-<view class="page">卖废品（骨架）</view>
+<view class="page">
+  <!-- 节头：今日价目 · 选品类填估重（原型 01 下单页） -->
+  <view class="section-head">
+    <view class="head-left">
+      <text class="section-title">今日价目</text>
+      <text class="section-note">选品类 · 填估重</text>
+    </view>
+    <view class="head-right">
+      <text class="head-date">{{dateText}}</text>
+      <text class="head-badge">{{badgeText}}</text>
+    </view>
+  </view>
+
+  <!-- 涨跌速览：真实计算的最大涨/跌各一条 -->
+  <view wx:if="{{movers.length}}" class="movers">
+    <text wx:for="{{movers}}" wx:key="category_name" class="mover">
+      {{item.category_name}} <text class="{{item.chgUp ? 'mover-up' : 'mover-down'}}">{{item.chgText}}</text>
+    </text>
+  </view>
+
+  <view wx:if="{{loading}}" class="state">加载中…</view>
+  <view wx:elif="{{loadFailed || groups.length === 0}}" class="state">今日价目暂未更新，请稍后再来</view>
+
+  <block wx:else>
+    <!-- 品类勾选 + 估重/数量 -->
+    <view wx:for="{{groups}}" wx:key="parent_name">
+      <view class="cat-label">{{item.parent_name}}</view>
+      <view wx:for="{{item.items}}" wx:for-item="p" wx:key="category_id">
+        <view class="row" data-name="{{p.category_name}}" bindtap="onToggle">
+          <view class="row-left">
+            <view class="check {{p.on ? 'check-on' : ''}}">
+              <text wx:if="{{p.on}}" class="check-mark">✓</text>
+            </view>
+            <text class="row-name {{p.on ? 'row-name-on' : ''}}">{{p.category_name}}</text>
+          </view>
+          <view class="row-price-wrap">
+            <text class="row-price">¥{{p.priceText}}</text>
+            <text class="row-unit">/{{p.unit}}</text>
+          </view>
+        </view>
+        <view wx:if="{{p.on}}" class="qty-row">
+          <text class="qty-label">{{p.qtyLabel}}</text>
+          <view class="qty-right">
+            <input
+              class="qty-input"
+              type="digit"
+              value="{{p.qty}}"
+              placeholder="0"
+              data-name="{{p.category_name}}"
+              bindinput="onQtyInput"
+            />
+            <text class="qty-unit">{{p.unit}}</text>
+            <text class="qty-sub">{{p.sub}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 回收方式 -->
+    <view class="section-head">
+      <text class="section-title">回收方式</text>
+      <text class="section-note">两种方式，价格一样</text>
+    </view>
+    <view class="mode-tabs">
+      <view class="mode-tab {{mode === 'home' ? 'mode-tab-on' : ''}}" data-mode="home" bindtap="onMode">
+        上门收
+        <view class="mode-underline" style="transform: scaleX({{mode === 'home' ? 1 : 0}})"></view>
+      </view>
+      <view class="mode-tab {{mode === 'station' ? 'mode-tab-on' : ''}}" data-mode="station" bindtap="onMode">
+        送到站
+        <view class="mode-underline" style="transform: scaleX({{mode === 'station' ? 1 : 0}})"></view>
+      </view>
+    </view>
+
+    <!-- 上门：时段 + 手输地址 -->
+    <block wx:if="{{mode === 'home'}}">
+      <view class="slot-row">
+        <view
+          wx:for="{{slots}}"
+          wx:key="label"
+          class="slot-chip {{slot === item.label ? 'slot-chip-on' : ''}}"
+          data-slot="{{item.label}}"
+          bindtap="onSlot"
+        >
+          <text>{{item.day}}</text>
+          <text class="slot-time">{{item.time}}</text>
+        </view>
+      </view>
+      <view class="addr-row">
+        <text class="addr-tag">上门</text>
+        <input
+          class="addr-input"
+          value="{{address}}"
+          placeholder="小区楼栋门牌 + 联系人与电话"
+          bindinput="onAddressInput"
+        />
+      </view>
+    </block>
+
+    <!-- 送到站：站点卡片 -->
+    <block wx:else>
+      <view class="station-box">
+        <view class="station-name">{{site.name}}</view>
+        <view class="station-addr">{{site.addr}}
+营业 {{site.hours}} · 到站报手机尾号即可</view>
+        <view class="nav-btn" bindtap="onCopyAddr">复制地址去导航</view>
+        <view class="nav-hint">{{hint}}</view>
+      </view>
+    </block>
+
+    <view class="footnote">估重只是预估，最终按师傅现场称重、按称重当日价目结算。</view>
+  </block>
+
+  <!-- 底部：预估金额 + 提交 -->
+  <view class="footer-box">
+    <view class="footer-row">
+      <view>
+        <view class="est-label">预估金额</view>
+        <view class="est-num">¥{{total}}</view>
+        <view class="est-note">以实际称重日价为准</view>
+      </view>
+      <view class="submit-btn {{canSubmit && !submitting ? '' : 'submit-btn-off'}}" bindtap="onSubmit">
+        {{submitting ? "提交中…" : "提交订单"}}
+      </view>
+    </view>
+    <view class="form-msg">{{msg}}</view>
+  </view>
+</view>

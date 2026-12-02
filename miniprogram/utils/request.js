@@ -10,7 +10,11 @@ function request({ url, method = "GET", data }) {
         "Content-Type": "application/json",
         "X-Openid": wx.getStorageSync("openid") || "",
       },
-      success: (res) => resolve(res.data),
+      success: (res) => {
+        // 4xx/5xx 走 reject，页面能拿到服务端 detail（如 422 校验文案）
+        if (res.statusCode >= 400) reject({ statusCode: res.statusCode, data: res.data });
+        else resolve(res.data);
+      },
       fail: reject,
     });
   });
