@@ -1,3 +1,88 @@
 .page {
   padding: 32rpx;
 }
+
+.hero {
+  padding: 24rpx 8rpx 32rpx;
+}
+
+.hero-title {
+  font-size: 48rpx;
+  font-weight: 300;
+  color: #1a1a18;
+}
+
+.hero-sub {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: #8a8a85;
+}
+
+.state {
+  padding: 96rpx 0;
+  text-align: center;
+  color: #8a8a85;
+  font-size: 28rpx;
+}
+
+.group {
+  margin-bottom: 32rpx;
+}
+
+.group-title {
+  font-size: 26rpx;
+  color: #8a8a85;
+  margin: 0 8rpx 12rpx;
+}
+
+.group-card {
+  background: #f4f4f1;
+  border-radius: 6rpx;
+  padding: 8rpx 24rpx;
+}
+
+.price-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid #e8e8e3;
+}
+
+.price-row:last-child {
+  border-bottom: none;
+}
+
+.price-name {
+  font-size: 30rpx;
+  color: #1a1a18;
+}
+
+.price-value {
+  font-size: 30rpx;
+  color: #2f5d3a;
+  font-family: "Noto Serif SC", serif;
+}
+
+.actions {
+  display: flex;
+  gap: 24rpx;
+  margin-top: 40rpx;
+}
+
+.btn-primary {
+  flex: 1;
+  background: #2f5d3a;
+  color: #fafaf7;
+  border-radius: 6rpx;
+  font-size: 30rpx;
+}
+
+.btn-plain {
+  flex: 1;
+  background: transparent;
+  color: #2f5d3a;
+  border: 1rpx solid #2f5d3a;
+  border-radius: 6rpx;
+  font-size: 30rpx;
+}

@@ -1,1 +1,28 @@
-<view class="page">首页（骨架）</view>
+<view class="page">
+  <view class="hero">
+    <view class="hero-title">今日价目</view>
+    <view class="hero-sub">价格以实际称重当日为准</view>
+  </view>
+
+  <view wx:if="{{loading}}" class="state">加载中…</view>
+  <view wx:elif="{{loadFailed || groups.length === 0}}" class="state">
+    今日价目暂未更新，请稍后再来
+  </view>
+
+  <view wx:else>
+    <view wx:for="{{groups}}" wx:key="parent_name" class="group">
+      <view class="group-title">{{item.parent_name}}</view>
+      <view class="group-card">
+        <view wx:for="{{item.items}}" wx:for-item="p" wx:key="category_id" class="price-row">
+          <text class="price-name">{{p.category_name}}</text>
+          <text class="price-value">{{p.unit_price}} 元/{{p.unit}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="actions">
+    <button class="btn-primary" bindtap="goSell">卖废品</button>
+    <button class="btn-plain" bindtap="goAsk">问价助手</button>
+  </view>
+</view>
