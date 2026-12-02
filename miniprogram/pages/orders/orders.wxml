@@ -1,1 +1,54 @@
-<view class="page">订单（骨架）</view>
+<view class="page">
+  <view class="section-head">
+    <text class="section-title">我的订单</text>
+    <text class="section-note">报价以实际称重日为准</text>
+  </view>
+
+  <view wx:if="{{loading}}" class="state">加载中…</view>
+  <view wx:elif="{{loadFailed}}" class="state">订单加载失败，请稍后重试</view>
+
+  <block wx:elif="{{!empty}}">
+    <view wx:for="{{groups}}" wx:key="status">
+      <view class="group-label">{{item.label}} · {{item.orders.length}}</view>
+      <view
+        wx:for="{{item.orders}}"
+        wx:for-item="o"
+        wx:key="id"
+        class="card"
+        data-id="{{o.id}}"
+        bindtap="onOpen"
+      >
+        <view class="card-top">
+          <text class="card-status {{o.statusCls}}">{{o.statusLabel}}</text>
+          <text class="card-no">{{o.no}} · {{o.time}}</text>
+        </view>
+        <view class="card-summary">{{o.summary}}</view>
+        <view class="card-bottom">
+          <text class="card-meta">{{o.method}}</text>
+          <view class="card-right">
+            <text class="card-amount">
+              <text class="amount-label">{{o.amountLabel}}</text>¥{{o.total}}
+            </text>
+            <view
+              wx:if="{{o.status === 'pending'}}"
+              class="cancel-btn"
+              data-id="{{o.id}}"
+              catchtap="onCancel"
+            >取消</view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <view wx:else class="empty">
+    <view class="empty-icon">
+      <view class="empty-line"></view>
+      <view class="empty-line"></view>
+    </view>
+    <view>还没有订单</view>
+    <view class="empty-link" bindtap="goSell">去首页「卖废品」下一单</view>
+  </view>
+
+  <view class="footnote">订单按状态分组，待接单可随时取消。</view>
+</view>

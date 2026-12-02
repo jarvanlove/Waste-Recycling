@@ -1,1 +1,62 @@
-<view class="page">订单详情（骨架）</view>
+<view class="page">
+  <view wx:if="{{loading}}" class="state">加载中…</view>
+  <view wx:elif="{{loadFailed || !view}}" class="state">订单加载失败，请稍后重试</view>
+
+  <block wx:else>
+    <!-- 状态大字 + 单号/方式/地址 -->
+    <view class="head-block">
+      <view class="status-big {{view.statusCls}}">{{view.statusLabel}}</view>
+      <view class="head-meta">
+        <view>单号 {{view.no}}</view>
+        <view>{{view.method}}</view>
+        <view wx:if="{{view.address}}">{{view.address}}</view>
+      </view>
+    </view>
+
+    <!-- 进度（已取消不显示） -->
+    <view wx:if="{{!view.cancelled}}" class="tl-wrap">
+      <view wx:for="{{view.steps}}" wx:key="label" class="tl-row">
+        <view class="tl-left">
+          <view class="tl-dot {{item.done ? 'tl-dot-done' : 'tl-dot-todo'}}"></view>
+          <view wx:if="{{index < view.steps.length - 1}}" class="tl-line"></view>
+        </view>
+        <view class="tl-body">
+          <text class="tl-label {{item.done ? '' : 'tl-label-todo'}}">{{item.label}}</text>
+          <text class="tl-time">{{item.time}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 明细 -->
+    <view class="section-head">
+      <text class="section-title">明细</text>
+      <text class="section-note">按今日价预估</text>
+    </view>
+    <view wx:for="{{view.items}}" wx:key="category_name" class="item-row">
+      <text class="item-name">{{item.category_name}}</text>
+      <text class="item-qty">{{item.qtyText}} × ¥{{item.priceText}}</text>
+      <text class="item-amount">约 ¥{{item.amount}}</text>
+    </view>
+    <view class="total-row">
+      <text class="total-label">预估合计</text>
+      <text class="total-num">¥{{view.total}}</text>
+    </view>
+
+    <!-- 结算信息 -->
+    <view class="section-head">
+      <text class="section-title">结算信息</text>
+    </view>
+    <view class="kv-row">
+      <text class="kv-key">结算状态</text>
+      <text class="kv-val">{{view.status === 'done' ? '已结算' : '待站长称重结算'}}</text>
+    </view>
+
+    <view wx:if="{{view.status === 'pending'}}" class="cancel-row">
+      <view class="cancel-btn {{cancelling ? 'cancel-btn-off' : ''}}" bindtap="onCancel">
+        {{cancelling ? "取消中…" : "取消订单"}}
+      </view>
+    </view>
+
+    <view class="footnote">页面金额为按今日价目的预估，最终按实际称重日价目结算。</view>
+  </block>
+</view>
