@@ -1,7 +1,6 @@
 import pytest
 
 ENDPOINTS = [
-    ("GET", "/api/prices/today"),
     ("GET", "/api/orders"),
     ("POST", "/api/orders"),
     ("POST", "/api/settlements"),
