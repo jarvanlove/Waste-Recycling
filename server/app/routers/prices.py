@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -30,7 +31,18 @@ def _latest_price_list(db: Session, on_or_before: date) -> PriceList | None:
     )
 
 
-def _items_of(db: Session, price_list: PriceList) -> list[PriceItemOut]:
+def _prev_prices(db: Session, today: date) -> dict[int, Decimal]:
+    """昨日（或更早最近一份）价目：涨跌对比基准。今日未发布时与现价同源，涨跌自然为平。"""
+    prev_list = _latest_price_list(db, today - timedelta(days=1))
+    if prev_list is None:
+        return {}
+    return {
+        item.category_id: item.unit_price
+        for item in db.scalars(select(PriceItem).where(PriceItem.price_list_id == prev_list.id))
+    }
+
+
+def _items_of(db: Session, price_list: PriceList, prev: dict[int, Decimal]) -> list[PriceItemOut]:
     parent = Category.__table__.alias("parent")
     rows = db.execute(
         select(PriceItem, Category, parent.c.name)
@@ -46,6 +58,7 @@ def _items_of(db: Session, price_list: PriceList) -> list[PriceItemOut]:
             parent_name=parent_name,
             pricing_type=category.pricing_type,
             unit_price=item.unit_price,
+            prev_price=prev.get(category.id, item.unit_price),
             unit=item.unit,
         )
         for item, category, parent_name in rows
@@ -56,14 +69,20 @@ def _items_of(db: Session, price_list: PriceList) -> list[PriceItemOut]:
 def get_today_prices(db: Session = Depends(get_db)) -> TodayPricesOut:
     today = date.today()
     price_list = _latest_price_list(db, today)
-    items = _items_of(db, price_list) if price_list else []
-    return TodayPricesOut(date=today.isoformat(), items=items)
+    prev = _prev_prices(db, today)
+    items = _items_of(db, price_list, prev) if price_list else []
+    return TodayPricesOut(
+        date=today.isoformat(),
+        effective_date=price_list.effective_date if price_list else None,
+        items=items,
+    )
 
 
 def _category_rows(db: Session) -> list[CategoryPriceRow]:
     """全部叶子品类 + 当日（或最近）价目；未定价 unit_price 为 null。"""
     today = date.today()
     price_list = _latest_price_list(db, today)
+    prev = _prev_prices(db, today)
     prices: dict[int, PriceItem] = {}
     if price_list:
         for item in db.scalars(select(PriceItem).where(PriceItem.price_list_id == price_list.id)):
@@ -83,40 +102,67 @@ def _category_rows(db: Session) -> list[CategoryPriceRow]:
             parent_name=parent_name,
             pricing_type=category.pricing_type,
             unit_price=prices[category.id].unit_price if category.id in prices else None,
+            prev_price=prev.get(category.id),
             unit=prices[category.id].unit if category.id in prices else None,
         )
         for category, parent_name in rows
     ]
 
 
+def _today_list(db: Session) -> PriceList | None:
+    return db.scalar(select(PriceList).where(PriceList.effective_date == date.today().isoformat()))
+
+
+def _categories_out(db: Session) -> CategoriesOut:
+    return CategoriesOut(
+        date=date.today().isoformat(),
+        published=_today_list(db) is not None,
+        items=_category_rows(db),
+    )
+
+
+def _materialize_today(db: Session) -> PriceList:
+    """确保当天价目存在：把最近历史价目整体复制为当天副本（不写调价日志，发布/跨天首调共用）。"""
+    price_list = _today_list(db)
+    if price_list is not None:
+        return price_list
+    price_list = PriceList(effective_date=date.today().isoformat())
+    db.add(price_list)
+    db.flush()
+    source = _latest_price_list(db, date.today() - timedelta(days=1))
+    if source is not None:
+        for old_item in db.scalars(select(PriceItem).where(PriceItem.price_list_id == source.id)):
+            db.add(PriceItem(
+                price_list_id=price_list.id,
+                category_id=old_item.category_id,
+                unit_price=old_item.unit_price,
+                unit=old_item.unit,
+            ))
+        db.flush()
+    return price_list
+
+
 @router.get("/categories")
 def list_categories(db: Session = Depends(get_db), _: None = Depends(require_admin)) -> CategoriesOut:
-    return CategoriesOut(items=_category_rows(db))
+    return _categories_out(db)
+
+
+@router.post("/today/publish")
+def publish_today(db: Session = Depends(get_db), _: None = Depends(require_admin)) -> CategoriesOut:
+    """发布今日价目：物化当天完整价目，幂等；发布本身不产生调价记录。"""
+    _materialize_today(db)
+    db.commit()
+    return _categories_out(db)
 
 
 @router.put("/today")
 def update_today_prices(payload: PriceUpdateIn, db: Session = Depends(get_db), _: None = Depends(require_admin)) -> CategoriesOut:
     if not payload.items:
         # 空提交不创建当天价目，避免屏蔽历史回退
-        return CategoriesOut(items=_category_rows(db))
+        return _categories_out(db)
 
-    today = date.today()
-    price_list = db.scalar(select(PriceList).where(PriceList.effective_date == today.isoformat()))
-    if price_list is None:
-        # 跨天首次调价：先把最近历史价目物化为当天完整副本，再应用改动
-        price_list = PriceList(effective_date=today.isoformat())
-        db.add(price_list)
-        db.flush()
-        source = _latest_price_list(db, today - timedelta(days=1))
-        if source is not None:
-            for old_item in db.scalars(select(PriceItem).where(PriceItem.price_list_id == source.id)):
-                db.add(PriceItem(
-                    price_list_id=price_list.id,
-                    category_id=old_item.category_id,
-                    unit_price=old_item.unit_price,
-                    unit=old_item.unit,
-                ))
-            db.flush()
+    # 跨天首次调价：先把最近历史价目物化为当天完整副本，再应用改动
+    price_list = _materialize_today(db)
 
     for update in payload.items:
         category = db.get(Category, update.category_id)
@@ -143,22 +189,33 @@ def update_today_prices(payload: PriceUpdateIn, db: Session = Depends(get_db), _
             ))
             item.unit_price = update.unit_price
     db.commit()
-    return CategoriesOut(items=_category_rows(db))
+    return _categories_out(db)
 
 
 @router.get("/changes")
-def list_price_changes(category_id: int, db: Session = Depends(get_db), _: None = Depends(require_admin)) -> PriceChangesOut:
-    rows = db.scalars(
-        select(PriceChangeLog)
+def list_price_changes(
+    category_id: int | None = None,
+    db: Session = Depends(get_db),
+    _: None = Depends(require_admin),
+) -> PriceChangesOut:
+    stmt = (
+        select(PriceChangeLog, Category.name)
         .join(PriceItem, PriceChangeLog.price_item_id == PriceItem.id)
-        .where(PriceItem.category_id == category_id)
+        .join(Category, PriceItem.category_id == Category.id)
         .order_by(PriceChangeLog.changed_at.desc(), PriceChangeLog.id.desc())
-    ).all()
+    )
+    if category_id is not None:
+        stmt = stmt.where(PriceItem.category_id == category_id)
+    else:
+        # 全品类记录供页面底部"调价记录"区使用，限量防全表拉取
+        stmt = stmt.limit(100)
+    rows = db.execute(stmt).all()
     return PriceChangesOut(items=[
         PriceChangeOut(
+            category_name=category_name,
             old_price=log.old_price,
             new_price=log.new_price,
             changed_at=log.changed_at.isoformat(),
         )
-        for log in rows
+        for log, category_name in rows
     ])

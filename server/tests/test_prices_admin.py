@@ -180,6 +180,98 @@ def test_price_item_unique_per_list_and_category(db_connection):
         db_connection.flush()
 
 
+def test_categories_carry_prev_price_and_publish_state(client, db_connection):
+    """categories 返回昨日价与发布状态：今日价目存在则 published=true，prev_price 取昨日（或更早最近）价。"""
+    from datetime import timedelta
+
+    _clear_prices(db_connection)
+    paper = _make_category(db_connection, "测试黄板纸")
+    iron = _make_category(db_connection, "测试废铁3")
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    today = date.today().isoformat()
+    _make_price_list_on(db_connection, yesterday, [(paper, "1.10"), (iron, "1.70")])
+    _make_price_list_on(db_connection, today, [(paper, "1.20"), (iron, "1.70")])
+
+    resp = client.get("/api/prices/categories", headers=H)
+    body = resp.json()
+    assert body["published"] is True
+    assert body["date"] == today
+    rows = {r["category_id"]: r for r in body["items"]}
+    assert rows[paper.id]["unit_price"] == "1.20"
+    assert rows[paper.id]["prev_price"] == "1.10"
+    assert rows[iron.id]["prev_price"] == "1.70"
+
+
+def test_categories_unpublished_when_no_today_list(client, db_connection):
+    """今日价目未发布：published=false，unit_price 回退昨日且 prev_price 相同（涨跌为平）。"""
+    from datetime import timedelta
+
+    _clear_prices(db_connection)
+    category = _make_category(db_connection, "测试书本纸")
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    _make_price_list_on(db_connection, yesterday, [(category, "1.40")])
+
+    body = client.get("/api/prices/categories", headers=H).json()
+    assert body["published"] is False
+    rows = {r["category_id"]: r for r in body["items"]}
+    assert rows[category.id]["unit_price"] == "1.40"
+    assert rows[category.id]["prev_price"] == "1.40"
+
+
+def test_publish_materializes_today_idempotently(client, db_connection):
+    """发布把最近历史价目物化为今日完整副本；重复发布幂等；发布后 published=true。"""
+    from datetime import timedelta
+
+    _clear_prices(db_connection)
+    paper = _make_category(db_connection, "测试报纸4")
+    copper = _make_category(db_connection, "测试紫铜")
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    _make_price_list_on(db_connection, yesterday, [(paper, "1.60"), (copper, "58.00")])
+
+    assert client.get("/api/prices/categories", headers=H).json()["published"] is False
+    resp = client.post("/api/prices/today/publish", headers=H)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["published"] is True
+    rows = {r["category_id"]: r for r in body["items"]}
+    assert rows[paper.id]["unit_price"] == "1.60"
+    assert rows[copper.id]["unit_price"] == "58.00"
+
+    # 幂等：再次发布不新建价目、不产生调价日志
+    assert client.post("/api/prices/today/publish", headers=H).status_code == 200
+    today_lists = db_connection.scalar(
+        select(func.count()).select_from(PriceList).where(PriceList.effective_date == date.today().isoformat())
+    )
+    assert today_lists == 1
+    assert db_connection.scalar(select(func.count()).select_from(PriceChangeLog)) == 0
+    # 发布本身不是调价，不得伪造调价记录
+    assert client.get("/api/prices/changes", headers=H).json()["items"] == []
+
+
+def test_publish_requires_token(client):
+    assert client.post("/api/prices/today/publish").status_code == 401
+
+
+def test_changes_without_category_lists_all_with_names(client, db_connection):
+    """调价记录不带 category_id 时返回全部品类最近记录（新→旧），带品类名。"""
+    _clear_prices(db_connection)
+    paper = _make_category(db_connection, "测试纸板5")
+    copper = _make_category(db_connection, "测试铜5")
+    client.put("/api/prices/today", json={"items": [{"category_id": paper.id, "unit_price": "1.00"}]}, headers=H)
+    client.put("/api/prices/today", json={"items": [{"category_id": paper.id, "unit_price": "1.20"}]}, headers=H)
+    client.put("/api/prices/today", json={"items": [{"category_id": copper.id, "unit_price": "58.00"}]}, headers=H)
+    client.put("/api/prices/today", json={"items": [{"category_id": copper.id, "unit_price": "60.00"}]}, headers=H)
+
+    resp = client.get("/api/prices/changes", headers=H)
+    assert resp.status_code == 200
+    items = resp.json()["items"]
+    assert len(items) == 2
+    assert items[0]["category_name"] == "测试铜5"
+    assert items[0]["old_price"] == "58.00"
+    assert items[0]["new_price"] == "60.00"
+    assert items[1]["category_name"] == "测试纸板5"
+
+
 def test_admin_endpoints_require_token(client, db_connection):
     _clear_prices(db_connection)
     category = _make_category(db_connection, "测试报纸3")

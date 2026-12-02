@@ -9,15 +9,17 @@ class PriceItemOut(BaseModel):
     parent_name: str | None
     pricing_type: str
     unit_price: Decimal
+    prev_price: Decimal | None
     unit: str
 
-    @field_serializer("unit_price")
-    def _serialize_price(self, value: Decimal) -> str:
-        return str(value)
+    @field_serializer("unit_price", "prev_price")
+    def _serialize_price(self, value: Decimal | None) -> str | None:
+        return str(value) if value is not None else None
 
 
 class TodayPricesOut(BaseModel):
     date: str
+    effective_date: str | None
     items: list[PriceItemOut]
 
 
@@ -27,14 +29,17 @@ class CategoryPriceRow(BaseModel):
     parent_name: str | None
     pricing_type: str
     unit_price: Decimal | None
+    prev_price: Decimal | None
     unit: str | None
 
-    @field_serializer("unit_price")
+    @field_serializer("unit_price", "prev_price")
     def _serialize_price(self, value: Decimal | None) -> str | None:
         return str(value) if value is not None else None
 
 
 class CategoriesOut(BaseModel):
+    date: str
+    published: bool
     items: list[CategoryPriceRow]
 
 
@@ -56,6 +61,7 @@ class PriceUpdateIn(BaseModel):
 
 
 class PriceChangeOut(BaseModel):
+    category_name: str
     old_price: Decimal
     new_price: Decimal
     changed_at: str
