@@ -6,19 +6,109 @@ const menus = [
   { path: "/ledger", label: "流水账" },
   { path: "/settings", label: "设置" },
 ];
+
+const now = new Date();
+const today = `${now.getMonth() + 1}月${now.getDate()}日`;
 </script>
 
 <template>
-  <el-container style="min-height: 100vh">
-    <el-aside width="200px">
-      <el-menu router :default-active="$route.path">
-        <el-menu-item v-for="m in menus" :key="m.path" :index="m.path">
+  <!-- 外壳与原型 dir-1-admin 一致：品牌头 + 绿线选中导航 + 日期页脚 -->
+  <div class="shell">
+    <aside class="side">
+      <div class="brand">
+        <div class="brand-name">青山回收</div>
+        <div class="brand-sub">站长端</div>
+      </div>
+      <nav class="nav">
+        <router-link
+          v-for="m in menus"
+          :key="m.path"
+          :to="m.path"
+          class="nav-item"
+          :class="{ 'nav-item-on': $route.path === m.path }"
+        >
           {{ m.label }}
-        </el-menu-item>
-      </el-menu>
-    </el-aside>
-    <el-main>
+        </router-link>
+      </nav>
+      <div class="side-foot">{{ today }}</div>
+    </aside>
+    <main class="main">
       <router-view />
-    </el-main>
-  </el-container>
+    </main>
+  </div>
 </template>
+
+<style scoped>
+.shell {
+  display: flex;
+  min-height: 100vh;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.side {
+  width: 208px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  padding: 26px 0 22px;
+  box-sizing: border-box;
+}
+
+.brand {
+  padding: 0 24px 18px;
+  border-bottom: 1px solid var(--ink);
+}
+
+.brand-name {
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+}
+
+.brand-sub {
+  font-size: 12px;
+  color: var(--ink-soft);
+  letter-spacing: 0.25em;
+  margin-top: 6px;
+}
+
+.nav {
+  margin-top: 14px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 24px;
+  font-size: 14px;
+  color: var(--ink-soft);
+  border-left: 2px solid transparent;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  transition: color 40ms ease-out;
+}
+
+.nav-item-on {
+  color: var(--pine);
+  border-left: 2px solid var(--pine);
+}
+
+.side-foot {
+  padding: 16px 24px 0;
+  border-top: 1px solid var(--hairline-soft);
+  font-size: 12px;
+  color: var(--ink-soft);
+  line-height: 1.9;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+}
+</style>

@@ -2,14 +2,27 @@
   --paper: #fafaf7;
   --board: #f4f4f1;
   --ink: #1a1a18;
+  --ink-soft: #55534c;
+  --hairline: rgba(26, 26, 24, 0.16);
+  --hairline-soft: rgba(26, 26, 24, 0.1);
   --pine: #2f5d3a;
   --radius-control: 3px;
   --radius-panel: 6px;
   --radius-pill: 999px;
+  --sans: "Noto Sans SC", -apple-system, "PingFang SC", sans-serif;
+  --serif: "Noto Serif SC", serif;
 }
 
 body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
+  font-family: var(--sans);
+}
+
+/* 衬线金额：与原型 .serif-amt 一致 */
+.serif-amt {
+  font-family: var(--serif);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.015em;
 }

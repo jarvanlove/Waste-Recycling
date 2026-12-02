@@ -2,101 +2,123 @@ import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// jsdom 无 ResizeObserver，el-table 依赖它
-globalThis.ResizeObserver = class {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-} as unknown as typeof ResizeObserver;
-
 function mountView() {
   return mount(PricesView, { global: { plugins: [ElementPlus] } });
 }
 
-vi.mock("../../api/prices", () => ({
-  fetchCategories: vi.fn().mockResolvedValue([
-    { category_id: 1, name: "纸板", parent_name: "纸类", pricing_type: "weight", unit_price: "0.80", unit: "kg" },
-    { category_id: 2, name: "铜", parent_name: "金属", pricing_type: "weight", unit_price: null, unit: null },
-  ]),
-  saveTodayPrices: vi.fn().mockResolvedValue([]),
-  fetchChanges: vi.fn().mockResolvedValue([]),
+const CATEGORIES = vi.hoisted(() => ({
+  date: "2026-12-02",
+  published: false,
+  items: [
+    { category_id: 1, name: "纸板", parent_name: "纸类", pricing_type: "weight", unit_price: "0.80", prev_price: "0.70", unit: "kg" },
+    { category_id: 2, name: "铜", parent_name: "金属", pricing_type: "weight", unit_price: null, prev_price: null, unit: null },
+  ],
 }));
 
-import { saveTodayPrices } from "../../api/prices";
+vi.mock("../../api/prices", () => ({
+  fetchCategories: vi.fn().mockResolvedValue(CATEGORIES),
+  saveTodayPrices: vi.fn().mockResolvedValue({ ...CATEGORIES, published: true }),
+  publishToday: vi.fn().mockResolvedValue({ ...CATEGORIES, published: true }),
+  fetchChanges: vi.fn().mockResolvedValue([
+    { category_name: "纸板", old_price: "0.70", new_price: "0.80", changed_at: "2026-12-02T08:30:00" },
+  ]),
+}));
+
+import { fetchChanges, publishToday, saveTodayPrices } from "../../api/prices";
 import PricesView from "../PricesView.vue";
 
-describe("PricesView", () => {
+describe("PricesView 原型结构", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    (fetchChanges as ReturnType<typeof vi.fn>).mockResolvedValue([
+      { category_name: "纸板", old_price: "0.70", new_price: "0.80", changed_at: "2026-12-02T08:30:00" },
+    ]);
   });
 
-  it("renders category rows and marks unpriced ones", async () => {
+  it("renders masthead, grouped rows, delta column and records per prototype", async () => {
     const wrapper = mountView();
     await flushPromises();
-    expect(wrapper.text()).toContain("纸板");
-    expect(wrapper.text()).toContain("铜");
-    expect(wrapper.text()).toContain("未定价");
+    const text = wrapper.text();
+    // 报头 + 徽记 + 发布行
+    expect(text).toContain("今日价目");
+    expect(text).toContain("待发布");
+    expect(text).toContain("发布今日价目");
+    // 分组标签 + 行
+    expect(text).toContain("纸类");
+    expect(text).toContain("金属");
+    expect(text).toContain("纸板");
+    expect(text).toContain("未定价");
+    // 涨跌列：0.80 vs 0.70 → ▲ +0.10
+    expect(text).toContain("▲ +0.10");
+    // 底部调价记录（全局，带品类名）
+    expect(text).toContain("调价记录");
+    expect(text).toContain("¥0.70 → ¥0.80");
+    // 记录区不带 category_id
+    expect(fetchChanges).toHaveBeenCalledWith();
   });
 
-  it("saves only changed rows on save click", async () => {
+  it("adjusts a single row through the modal and saves only that row", async () => {
     const wrapper = mountView();
     await flushPromises();
-    (wrapper.vm as unknown as { edits: Record<number, number | undefined> }).edits[1] = 0.9;
+    const adjustButtons = wrapper.findAll("button").filter((b) => b.text() === "调价");
+    expect(adjustButtons.length).toBe(1); // 未定价行显示"定价"
+    await adjustButtons[0].trigger("click");
+
+    const input = wrapper.find("input.price-input");
+    expect(input.exists()).toBe(true);
+    await input.setValue("0.90");
+    const confirm = wrapper.findAll("button").find((b) => b.text() === "确认调价")!;
+    await confirm.trigger("click");
     await flushPromises();
-    const saveButton = wrapper.findAll("button").find((b) => b.text().includes("保存调价"));
-    expect(saveButton).toBeDefined();
-    await saveButton!.trigger("click");
-    await flushPromises();
+
     expect(saveTodayPrices).toHaveBeenCalledTimes(1);
     expect(saveTodayPrices).toHaveBeenCalledWith([{ category_id: 1, unit_price: "0.90" }]);
-  });
-});
-
-describe("PricesView 保存与抽屉的竞态", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+    // 保存后弹窗关闭、调价记录刷新
+    expect(wrapper.find("input.price-input").exists()).toBe(false);
+    expect(fetchChanges).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps drafts typed while a slow save is pending and only clears submitted rows", async () => {
-    const { saveTodayPrices } = await import("../../api/prices");
+  it("rejects invalid modal prices without calling the API", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.findAll("button").filter((b) => b.text() === "调价")[0].trigger("click");
+    const input = wrapper.find("input.price-input");
+    const confirm = wrapper.findAll("button").find((b) => b.text() === "确认调价")!;
+
+    for (const bad of ["", "-1", "abc", "1.234"]) {
+      await input.setValue(bad);
+      await confirm.trigger("click");
+      await flushPromises();
+    }
+    expect(saveTodayPrices).not.toHaveBeenCalled();
+  });
+
+  it("disables confirm while a slow save is pending", async () => {
     let resolveSave!: (v: unknown) => void;
     (saveTodayPrices as ReturnType<typeof vi.fn>).mockImplementation(
       () => new Promise((resolve) => { resolveSave = resolve; }),
     );
     const wrapper = mountView();
     await flushPromises();
-    const vm = wrapper.vm as unknown as { edits: Record<number, number | undefined> };
-    vm.edits[1] = 0.9;
+    await wrapper.findAll("button").filter((b) => b.text() === "调价")[0].trigger("click");
+    await wrapper.find("input.price-input").setValue("0.90");
+    const confirm = wrapper.findAll("button").find((b) => b.text() === "确认调价")!;
+    await confirm.trigger("click");
     await flushPromises();
-    const saveButton = wrapper.findAll("button").find((b) => b.text().includes("保存调价"))!;
-    await saveButton.trigger("click");
+    expect(confirm.attributes("disabled")).toBeDefined();
+    resolveSave({ ...CATEGORIES, published: true });
     await flushPromises();
-    // 保存请求未返回时又输入了另一行草稿
-    vm.edits[2] = 5;
-    expect(saveButton.attributes("disabled")).toBeDefined();
-    resolveSave([]);
-    await flushPromises();
-    expect(vm.edits[1]).toBeUndefined();
-    expect(vm.edits[2]).toBe(5);
+    expect(wrapper.find("input.price-input").exists()).toBe(false);
   });
 
-  it("shows the last-clicked category's changes even when responses arrive out of order", async () => {
-    const { fetchChanges } = await import("../../api/prices");
-    const pending = new Map<number, (v: unknown) => void>();
-    (fetchChanges as ReturnType<typeof vi.fn>).mockImplementation(
-      (id: number) => new Promise((resolve) => pending.set(id, resolve)),
-    );
+  it("publishes today's list and shows the published state", async () => {
     const wrapper = mountView();
     await flushPromises();
-    const recordButtons = wrapper.findAll("button").filter((b) => b.text() === "记录");
-    await recordButtons[0].trigger("click"); // 纸板 id=1
-    await recordButtons[1].trigger("click"); // 铜 id=2
-    pending.get(2)!([{ old_price: "20.00", new_price: "21.00", changed_at: "t2" }]);
+    const publishButton = wrapper.findAll("button").find((b) => b.text() === "发布今日价目")!;
+    await publishButton.trigger("click");
     await flushPromises();
-    pending.get(1)!([{ old_price: "0.80", new_price: "0.90", changed_at: "t1" }]);
-    await flushPromises();
-    const vm = wrapper.vm as unknown as { changes: { new_price: string }[]; drawerTitle: string };
-    expect(vm.drawerTitle).toContain("铜");
-    expect(vm.changes).toEqual([{ old_price: "20.00", new_price: "21.00", changed_at: "t2" }]);
+    expect(publishToday).toHaveBeenCalledTimes(1);
+    expect(wrapper.text()).toContain("已发布");
+    expect(wrapper.findAll("button").some((b) => b.text() === "发布今日价目")).toBe(false);
   });
 });

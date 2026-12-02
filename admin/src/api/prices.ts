@@ -6,30 +6,43 @@ export interface CategoryPriceRow {
   parent_name: string | null;
   pricing_type: string;
   unit_price: string | null;
+  prev_price: string | null;
   unit: string | null;
 }
 
+export interface CategoriesResponse {
+  date: string;
+  published: boolean;
+  items: CategoryPriceRow[];
+}
+
 export interface PriceChange {
+  category_name: string;
   old_price: string;
   new_price: string;
   changed_at: string;
 }
 
-export async function fetchCategories(): Promise<CategoryPriceRow[]> {
-  const resp = await http.get<{ items: CategoryPriceRow[] }>("/prices/categories");
-  return resp.data.items;
+export async function fetchCategories(): Promise<CategoriesResponse> {
+  const resp = await http.get<CategoriesResponse>("/prices/categories");
+  return resp.data;
 }
 
 export async function saveTodayPrices(
   items: { category_id: number; unit_price: string }[],
-): Promise<CategoryPriceRow[]> {
-  const resp = await http.put<{ items: CategoryPriceRow[] }>("/prices/today", { items });
-  return resp.data.items;
+): Promise<CategoriesResponse> {
+  const resp = await http.put<CategoriesResponse>("/prices/today", { items });
+  return resp.data;
 }
 
-export async function fetchChanges(categoryId: number): Promise<PriceChange[]> {
+export async function publishToday(): Promise<CategoriesResponse> {
+  const resp = await http.post<CategoriesResponse>("/prices/today/publish");
+  return resp.data;
+}
+
+export async function fetchChanges(categoryId?: number): Promise<PriceChange[]> {
   const resp = await http.get<{ items: PriceChange[] }>("/prices/changes", {
-    params: { category_id: categoryId },
+    params: categoryId === undefined ? {} : { category_id: categoryId },
   });
   return resp.data.items;
 }
