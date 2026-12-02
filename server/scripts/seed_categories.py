@@ -19,10 +19,11 @@ from app.database import engine
 from app.models.entities import Category, PriceItem, PriceList
 
 # (大类, [(细分, pricing_type)])；pricing_type: weight=按重, unit=按件
+# 顺序与原型 dir-1 五大类一致：纸类 / 塑料 / 金属 / 家电 / 其他
 CATEGORIES: list[tuple[str, list[tuple[str, str]]]] = [
     ("纸类", [("纸板", "weight"), ("报纸", "weight"), ("书本杂志", "weight")]),
-    ("金属", [("废铁", "weight"), ("铜", "weight"), ("铝", "weight"), ("不锈钢", "weight")]),
     ("塑料", [("塑料瓶", "weight"), ("硬塑料", "weight"), ("塑料膜", "weight")]),
+    ("金属", [("废铁", "weight"), ("铜", "weight"), ("铝", "weight"), ("不锈钢", "weight")]),
     ("家电", [("旧空调", "unit"), ("旧冰箱", "unit"), ("旧洗衣机", "unit"), ("旧电视", "unit")]),
     ("其他", [("废玻璃", "weight"), ("旧衣物", "weight")]),
 ]
@@ -45,6 +46,10 @@ def _upsert_category(db: Session, name: str, parent_id: int | None, pricing_type
         category = Category(name=name, parent_id=parent_id, pricing_type=pricing_type, sort=sort)
         db.add(category)
         db.flush()
+    elif category.sort != sort or category.pricing_type != pricing_type:
+        # 幂等 upsert 同步顺序与计价方式，重排 CATEGORIES 后重跑即可生效
+        category.sort = sort
+        category.pricing_type = pricing_type
     return category
 
 

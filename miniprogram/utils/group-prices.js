@@ -1,4 +1,26 @@
-// 今日价目按大类分组；parent_name 为 null 归入"其他"
+// 今日价目按大类分组；parent_name 为 null 归入"其他"。
+// 每条附加展示字段：priceText（整数不带小数，原型 fmtPrice）、chgText/chgUp（涨跌，平或无昨日价不显示）。
+function fmtPrice(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  return Number.isInteger(n) ? String(n) : n.toFixed(2);
+}
+
+function withDisplay(item) {
+  const out = Object.assign({}, item, { priceText: fmtPrice(item.unit_price) });
+  const cur = Number(item.unit_price);
+  const prev = item.prev_price === null || item.prev_price === undefined ? NaN : Number(item.prev_price);
+  const d = Math.round((cur - prev) * 100) / 100;
+  if (!Number.isFinite(d) || d === 0) {
+    out.chgText = "";
+    out.chgUp = false;
+  } else {
+    out.chgText = `${d > 0 ? "▲" : "▼"} 较昨日 ${d > 0 ? "+" : "-"}${Math.abs(d).toFixed(2)}`;
+    out.chgUp = d > 0;
+  }
+  return out;
+}
+
 function groupPrices(items) {
   const order = [];
   const byParent = {};
@@ -8,7 +30,7 @@ function groupPrices(items) {
       byParent[parent] = [];
       order.push(parent);
     }
-    byParent[parent].push(item);
+    byParent[parent].push(withDisplay(item));
   }
   return order.map((parent_name) => ({ parent_name, items: byParent[parent_name] }));
 }

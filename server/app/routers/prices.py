@@ -49,7 +49,7 @@ def _items_of(db: Session, price_list: PriceList, prev: dict[int, Decimal]) -> l
         .join(Category, PriceItem.category_id == Category.id)
         .outerjoin(parent, Category.parent_id == parent.c.id)
         .where(PriceItem.price_list_id == price_list.id)
-        .order_by(Category.sort)
+        .order_by(parent.c.sort, Category.sort)
     ).all()
     return [
         PriceItemOut(
@@ -93,7 +93,7 @@ def _category_rows(db: Session) -> list[CategoryPriceRow]:
         select(Category, parent.c.name)
         .outerjoin(parent, Category.parent_id == parent.c.id)
         .where(Category.parent_id.is_not(None))
-        .order_by(Category.parent_id, Category.sort)
+        .order_by(parent.c.sort, Category.sort)
     ).all()
     return [
         CategoryPriceRow(

@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8" />
+<style>
+body { margin: 0; font-family: "Noto Sans SC", -apple-system, "PingFang SC", sans-serif; }
+/* 与原型 dir-1 首页一致：纸白 #FAFAF7 / 墨黑 #1A1A18 / 松绿 #2F5D3A（只给价格、主按钮、选中态）；金额衬线 */
+
+body {
+  background: #fafaf7;
+  min-height: 100vh;
+  padding-bottom: 130px;
+}
+
+/* 首屏照片 + 标语 */
+.hero-wrap {
+  padding: 14px 20px 0;
+  overflow: hidden;
+}
+
+.hero-img {
+  width: 100%;
+  height: 150px;
+  display: block;
+}
+
+.tagline {
+  font-size: 21px;
+  font-weight: 300;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  color: #1a1a18;
+}
+
+.tagline:first-of-type {
+  margin-top: 16px;
+}
+
+.date-line {
+  font-size: 14px;
+  color: #55534c;
+  margin-top: 8px;
+  letter-spacing: 0.06em;
+}
+
+/* 节头：标题 + 居中日期 + 徽记，下接墨线 */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  margin: 22px 20px 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #1a1a18;
+}
+
+.section-title {
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+}
+
+.section-date {
+  font-size: 13px;
+  color: #55534c;
+  letter-spacing: 0.12em;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.section-badge {
+  font-size: 12px;
+  color: #55534c;
+  letter-spacing: 0.2em;
+  border: 1px solid rgba(26, 26, 24, 0.16);
+  padding: 3px 10px;
+  border-radius: 499.5px;
+}
+
+/* 大类 tabs：选中松绿 + 下划线 */
+.tabs {
+  display: flex;
+  padding: 0 12px;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.16);
+}
+
+.tab {
+  flex: 1;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  color: #55534c;
+  position: relative;
+  transition: color 150ms ease-out;
+}
+
+.tab-on {
+  color: #2f5d3a;
+  font-weight: 500;
+}
+
+.tab-underline {
+  position: absolute;
+  bottom: -1px;
+  left: 22%;
+  right: 22%;
+  height: 2px;
+  background: #2f5d3a;
+}
+
+.state {
+  padding: 48px 0;
+  text-align: center;
+  color: #55534c;
+  font-size: 14px;
+}
+
+/* 分组标签 + 价格行 */
+.cat-label {
+  font-size: 12px;
+  color: #55534c;
+  letter-spacing: 0.2em;
+  padding: 18px 20px 6px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 20px;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+}
+
+.row-name {
+  font-size: 15px;
+  font-weight: 400;
+  color: #1a1a18;
+}
+
+.row-price-wrap {
+  display: flex;
+  align-items: baseline;
+}
+
+.row-price {
+  font-family: "Noto Serif SC", serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: #2f5d3a;
+  min-width: 52px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+.row-unit {
+  font-size: 12px;
+  color: #55534c;
+  margin-left: 3px;
+}
+
+.row-chg {
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  margin-left: 10px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.chg-up {
+  color: #2f5d3a;
+}
+
+.chg-down {
+  color: #55534c;
+}
+
+.footnote {
+  font-size: 14px;
+  color: #55534c;
+  padding: 14px 20px 20px;
+  line-height: 1.7;
+}
+
+/* 底部固定操作区 */
+.footer-box {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #fafaf7;
+  border-top: 1px solid rgba(26, 26, 24, 0.16);
+  padding: 12px 20px calc(10px + env(safe-area-inset-bottom));
+}
+
+.btn-row {
+  display: flex;
+  gap: 12px;
+}
+
+.btn-base {
+  flex: 1;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  letter-spacing: 0.15em;
+  background: transparent;
+  border-radius: 3px;
+  box-sizing: border-box;
+  transition: color 40ms ease-out, background-color 100ms ease-out, border-color 40ms ease-out;
+}
+
+.btn-primary {
+  border: 1px solid #2f5d3a;
+  color: #2f5d3a;
+}
+
+.btn-primary:active {
+  background: #2f5d3a;
+  color: #fafaf7;
+}
+
+.btn-ghost {
+  border: 1px solid #1a1a18;
+  color: #1a1a18;
+}
+
+.btn-ghost:active {
+  background: #1a1a18;
+  color: #fafaf7;
+}
+
+.agent-line {
+  margin-top: 12px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  color: #55534c;
+}
+
+.agent-link {
+  color: #2f5d3a;
+}
+
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+</head><body>
+  <div class="hero-wrap">
+    <img class="hero-img" src="../../miniprogram/assets/hero.jpg" style="object-fit:cover" />
+    <div class="tagline">家里的废品，</div>
+    <div class="tagline">今天值多少钱？</div>
+    <div class="date-line">今日价 12月2日</div>
+  </div>
+  <div class="section-head">
+    <span class="section-title">今日价目</span>
+    <span class="section-date">12月2日（周三）</span>
+    <span class="section-badge">今日已更新</span>
+  </div>
+  <div class="tabs">
+    <div class="tab tab-on">全部<div class="tab-underline"></div></div><div class="tab ">纸类</div><div class="tab ">塑料</div><div class="tab ">金属</div><div class="tab ">家电</div><div class="tab ">其他</div>
+  </div>
+  
+  <div class="cat-label">纸类</div>
+  
+  <div class="row">
+    <span class="row-name">纸板</span>
+    <div class="row-price-wrap">
+      <span class="row-price">¥1</span>
+      <span class="row-unit">/kg</span>
+      <span class="row-chg chg-up">▲ 较昨日 +0.10</span>
+    </div>
+  </div>
+  <div class="row">
+    <span class="row-name">报纸</span>
+    <div class="row-price-wrap">
+      <span class="row-price">¥1</span>
+      <span class="row-unit">/kg</span>
+      
+    </div>
+  </div>
+  <div class="row">
+    <span class="row-name">书本杂志</span>
+    <div class="row-price-wrap">
+      <span class="row-price">¥0.60</span>
+      <span class="row-unit">/kg</span>
+      
+    </div>
+  </div>
+
+  <div class="cat-label">塑料</div>
+  
+  <div class="row">
+    <span class="row-name">塑料瓶</span>
+    <div class="row-price-wrap">
+      <span class="row-price">¥2</span>
+      <span class="row-unit">/kg</span>
+      
+    </div>
+  </div>
+  <div class="row">
+    <span class="row-name">硬塑料</span>
+    <div class="row-price-wrap">
+      <span class="row-price">¥1.20</span>
+      <span class="row-unit">/kg</span>
+      
+    </div>
+  </div>
+  <div class="row">
+    <span class="row-name">塑料膜</span>
+    <div class="row-price-wrap">
+      <span class="row-price">¥0.50</span>
+      <span class="row-unit">/kg</span>
+      
+    </div>
+  </div>
+
+  <div class="cat-label">金属</div>
+  
+  <div class="row">
+    <span class="row-name">废铁</span>
+    <div class="row-price-wrap">
+      <span class="row-price">¥1.50</span>
+      <span class="row-unit">/kg</span>
+      
+    </div>
+  </div>
+  <div class="row">
+    <span class="row-name">铜</span>
+    <div class="row-price-wrap">
+      <span class="row-price">¥40</span>
+      <span class="row-unit">/kg</span>
+      
+    </div>
+  </div>
+  <div class="row">
+    <span class="row-name">铝</span>
+    <div class="row-price-wrap">
+      <span class="row-price">¥12</span>
+      <span class="row-unit">/kg</span>
+      
+    </div>
+  </div>
+  <div class="row">
+    <span class="row-name">不锈钢</span>
+    <div class="row-price-wrap">
+      <span class="row-price">¥5</span>
+      <span class="row-unit">/kg</span>
+      
+    </div>
+  </div>
+
+  <div class="cat-label">家电</div>
+  
+  <div class="row">
+    <span class="row-name">旧空调</span>
+    <div class="row-price-wrap">
+      <span class="row-price">¥150</span>
+      <span class="row-unit">/台</span>
+      
+    </div>
+  </div>
+  <div class="row">
+    <span class="row-name">旧冰箱</span>
+    <div class="row-price-wrap">
+      <span class="row-price">¥80</span>
+      <span class="row-unit">/台</span>
+      
+    </div>
+  </div>
+  <div class="row">
+    <span class="row-name">旧洗衣机</span>
+    <div class="row-price-wrap">
+      <span class="row-price">¥50</span>
+      <span class="row-unit">/台</span>
+      
+    </div>
+  </div>
+  <div class="row">
+    <span class="row-name">旧电视</span>
+    <div class="row-price-wrap">
+      <span class="row-price">¥30</span>
+      <span class="row-unit">/台</span>
+      
+    </div>
+  </div>
+
+  <div class="cat-label">其他</div>
+  
+  <div class="row">
+    <span class="row-name">废玻璃</span>
+    <div class="row-price-wrap">
+      <span class="row-price">¥0.20</span>
+      <span class="row-unit">/kg</span>
+      
+    </div>
+  </div>
+  <div class="row">
+    <span class="row-name">旧衣物</span>
+    <div class="row-price-wrap">
+      <span class="row-price">¥0.40</span>
+      <span class="row-unit">/kg</span>
+      
+    </div>
+  </div>
+
+  <div class="footnote">
+    <div>价格每日更新，报价以实际称重日为准。</div>
+    <div>家电按台一口价，其余按公斤计。</div>
+  </div>
+  <div class="footer-box">
+    <div class="btn-row">
+      <div class="btn-base btn-primary">上门收</div>
+      <div class="btn-base btn-ghost">送到站</div>
+    </div>
+    <div class="agent-line"><span>不知道值多少？</span><span class="agent-link">问一问 →</span></div>
+  </div>
+</body></html>

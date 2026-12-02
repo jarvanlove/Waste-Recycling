@@ -1,7 +1,29 @@
 <view class="page">
-  <view class="hero">
-    <view class="hero-title">今日价目</view>
-    <view class="hero-sub">价格以实际称重当日为准</view>
+  <!-- 首屏：照片 + 标语 + 日期行（原型 MpHomeScreen） -->
+  <view class="hero-wrap">
+    <image class="hero-img" src="/assets/hero.jpg" mode="aspectFill" />
+    <view class="tagline">家里的废品，</view>
+    <view class="tagline">今天值多少钱？</view>
+    <view class="date-line">{{dateText}}</view>
+  </view>
+
+  <view class="section-head">
+    <text class="section-title">今日价目</text>
+    <text class="section-date">{{sectionDate}}</text>
+    <text class="section-badge">{{badgeText}}</text>
+  </view>
+
+  <view wx:if="{{tabs.length > 1}}" class="tabs">
+    <view
+      wx:for="{{tabs}}"
+      wx:key="*this"
+      class="tab {{activeTab === item ? 'tab-on' : ''}}"
+      data-tab="{{item}}"
+      bindtap="onTab"
+    >
+      {{item}}
+      <view wx:if="{{activeTab === item}}" class="tab-underline"></view>
+    </view>
   </view>
 
   <view wx:if="{{loading}}" class="state">加载中…</view>
@@ -10,19 +32,32 @@
   </view>
 
   <view wx:else>
-    <view wx:for="{{groups}}" wx:key="parent_name" class="group">
-      <view class="group-title">{{item.parent_name}}</view>
-      <view class="group-card">
-        <view wx:for="{{item.items}}" wx:for-item="p" wx:key="category_id" class="price-row">
-          <text class="price-name">{{p.category_name}}</text>
-          <text class="price-value">{{p.unit_price}} 元/{{p.unit}}</text>
+    <view wx:for="{{groups}}" wx:key="parent_name">
+      <view class="cat-label">{{item.parent_name}}</view>
+      <view wx:for="{{item.items}}" wx:for-item="p" wx:key="category_id" class="row">
+        <text class="row-name">{{p.category_name}}</text>
+        <view class="row-price-wrap">
+          <text class="row-price">¥{{p.priceText}}</text>
+          <text class="row-unit">/{{p.unit}}</text>
+          <text wx:if="{{p.chgText}}" class="row-chg {{p.chgUp ? 'chg-up' : 'chg-down'}}">{{p.chgText}}</text>
         </view>
       </view>
     </view>
+    <view class="footnote">
+      <view>价格每日更新，报价以实际称重日为准。</view>
+      <view>家电按台一口价，其余按公斤计。</view>
+    </view>
   </view>
 
-  <view class="actions">
-    <button class="btn-primary" bindtap="goSell">卖废品</button>
-    <button class="btn-plain" bindtap="goAsk">问价助手</button>
+  <!-- 底部固定操作区：上门收 / 送到站 / 问一问 -->
+  <view class="footer-box">
+    <view class="btn-row">
+      <view class="btn-base btn-primary" bindtap="goSellDoor">上门收</view>
+      <view class="btn-base btn-ghost" bindtap="goSellStation">送到站</view>
+    </view>
+    <view class="agent-line" bindtap="goAsk">
+      <text>不知道值多少？</text>
+      <text class="agent-link">问一问 →</text>
+    </view>
   </view>
 </view>

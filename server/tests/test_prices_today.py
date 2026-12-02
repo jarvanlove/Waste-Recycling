@@ -63,6 +63,31 @@ def test_today_prefers_todays_list(client, db_connection):
     assert body["items"][0]["category_name"].endswith(today)
 
 
+def test_today_items_grouped_by_parent_sort(client, db_connection):
+    """今日价目按大类 sort 排序输出，同大类内按品类 sort —— 小程序分组顺序依赖它。"""
+    _clear_prices(db_connection)
+    late = Category(name="测试后大类", pricing_type="weight", sort=9)
+    early = Category(name="测试前大类", pricing_type="weight", sort=1)
+    db_connection.add_all([late, early])
+    db_connection.flush()
+    child_late = Category(name="测试后品类", parent_id=late.id, pricing_type="weight", sort=0)
+    child_early = Category(name="测试前品类", parent_id=early.id, pricing_type="weight", sort=5)
+    db_connection.add_all([child_late, child_early])
+    db_connection.flush()
+    price_list = PriceList(effective_date=date.today().isoformat())
+    db_connection.add(price_list)
+    db_connection.flush()
+    for category in (child_late, child_early):
+        db_connection.add(PriceItem(
+            price_list_id=price_list.id, category_id=category.id,
+            unit_price=Decimal("1.00"), unit="kg",
+        ))
+    db_connection.flush()
+
+    names = [i["category_name"] for i in client.get("/api/prices/today").json()["items"]]
+    assert names.index("测试前品类") < names.index("测试后品类")
+
+
 def test_today_items_carry_prev_price_and_effective_date(client, db_connection):
     """今日价目条目带昨日价与价目生效日：今日已发布时 prev=昨日价，未发布时 prev=现价（涨跌为平）。"""
     _clear_prices(db_connection)

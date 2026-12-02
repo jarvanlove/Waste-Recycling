@@ -18,7 +18,7 @@
     "missing_policy": "block_for_p1_p0"
   },
   "l0": {
-    "git_head": "7eef7e75b679494096b2eee68ae886110ffc5385"
+    "git_head": "14293a42ee2650df56b6ebb57de2767988dd7fd0"
   },
   "l1_files": [
     {
@@ -58,6 +58,6 @@
   "excluded": [],
   "dropped": [],
   "degradation": "missing",
-  "generated_at": "2026-11-30T06:33:38.786280+00:00",
-  "content_hash": "00ad761e86f3cb174c5efa8823692f4be7357bee157c2e6db51c5e70a5a43751"
+  "generated_at": "2026-12-02T07:58:06.535511+00:00",
+  "content_hash": "c719040410dba4443f9d358817cd9f72cda519c0304a6fc5c46817c9844fc931"
 }

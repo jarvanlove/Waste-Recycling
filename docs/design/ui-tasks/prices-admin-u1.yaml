@@ -4,7 +4,7 @@ title: 管理端价目表页
 ui_level: U1
 stage: verification
 created_at: '2026-12-02T15:07:56+08:00'
-updated_at: '2026-12-02T15:12:27+08:00'
+updated_at: '2026-12-02T16:16:48+08:00'
 scope:
   routes: []
   states:
@@ -45,9 +45,11 @@ approvals:
 evidence:
   screenshots:
   - docs/design/qa/prices-admin-u1/prices-page.png
-  visual_qa_report: docs/design/qa/prices-admin-u1/visual-qa.md
+  - qa/prices-rework/impl-admin-prices.png
+  visual_qa_report: qa/prices-rework/visual-qa.md
   accessibility_reports:
   - docs/design/qa/prices-admin-u1/accessibility.md
+  - qa/prices-rework/accessibility.md
   notes:
   - at: '2026-12-02T15:12:27+08:00'
     note: vitest 2 例 + build 通过
