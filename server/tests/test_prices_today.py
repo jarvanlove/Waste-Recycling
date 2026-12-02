@@ -1,34 +1,10 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
-import pytest
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
-from app.database import Base, engine, get_db
-from app.main import app
 from app.models.entities import Category, PriceItem, PriceList
-
-
-@pytest.fixture()
-def db_connection():
-    """单事务：端点与测试共用同一连接，结束回滚，不污染开发库。"""
-    conn = engine.connect()
-    transaction = conn.begin()
-    session_factory = lambda: Session(bind=conn)  # noqa: E731
-
-    def override_get_db():
-        db = session_factory()
-        try:
-            yield db
-        finally:
-            db.close()
-
-    app.dependency_overrides[get_db] = override_get_db
-    yield session_factory()
-    app.dependency_overrides.pop(get_db, None)
-    transaction.rollback()
-    conn.close()
 
 
 def _clear_prices(db: Session) -> None:
