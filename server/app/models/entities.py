@@ -109,3 +109,13 @@ class AgentMessage(Base):
     role: Mapped[str]  # "user" | "assistant" | "tool"
     content: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class PriceChangeLog(Base):
+    __tablename__ = "price_change_logs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    price_item_id: Mapped[int] = mapped_column(ForeignKey("price_items.id"))
+    old_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    new_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    changed_at: Mapped[datetime] = mapped_column(server_default=func.now())

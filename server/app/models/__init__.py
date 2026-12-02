@@ -1,4 +1,5 @@
 from app.models.entities import (
+    PriceChangeLog,
     AgentMessage,
     AgentSession,
     Category,
@@ -18,6 +19,7 @@ __all__ = [
     "InventoryFlow",
     "Order",
     "OrderItem",
+    "PriceChangeLog",
     "PriceItem",
     "PriceList",
     "Settlement",
