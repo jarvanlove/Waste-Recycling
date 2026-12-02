@@ -4,10 +4,11 @@ from decimal import Decimal
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
-from app.models.entities import Category, PriceItem, PriceList
+from app.models.entities import Category, PriceChangeLog, PriceItem, PriceList
 
 
 def _clear_prices(db: Session) -> None:
+    db.execute(delete(PriceChangeLog))
     db.execute(delete(PriceItem))
     db.execute(delete(PriceList))
     db.flush()
