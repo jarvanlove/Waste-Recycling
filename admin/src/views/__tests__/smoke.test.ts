@@ -1,11 +1,11 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 
-import LedgerView from "../LedgerView.vue";
+import SettingsView from "../SettingsView.vue";
 
-describe("LedgerView", () => {
+describe("SettingsView", () => {
   it("shows skeleton placeholder text", () => {
-    const wrapper = mount(LedgerView);
+    const wrapper = mount(SettingsView);
     expect(wrapper.text()).toContain("骨架");
   });
 });
