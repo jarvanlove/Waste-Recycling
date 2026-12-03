@@ -47,6 +47,16 @@ curl -s -X POST -H "$AH" -H "Content-Type: application/json" "$BASE/api/settleme
   -d "{\"items\":[{\"category_id\":$CID,\"weight\":\"1.5\"}],\"method\":\"wechat_transfer\"}" | grep -q '"order_no":"R'
 curl -s -H "$AH" "$BASE/api/settlements/today" | grep -q '"count"'
 
+# 卖货登记 + 流水账回环（中文 body 走文件，避免 Git Bash 参数编码问题）
+SALE_JSON=$(mktemp)
+printf '%s' '{"amount":"1850.00","memo":"卖给下游打包站（黄板纸 1.2 吨）","method":"wechat_transfer"}' > "$SALE_JSON"
+curl -s -X POST -H "$AH" -H "Content-Type: application/json" --data-binary @"$SALE_JSON" "$BASE/api/sales" | grep -q '"amount":"1850.00"'
+rm -f "$SALE_JSON"
+curl -s -H "$AH" "$BASE/api/ledger" | grep -q '"today_income"'
+curl -s -H "$AH" "$BASE/api/ledger" | grep -q "卖给下游"
+test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/ledger")" = "401"
+test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$AH" -H 'Content-Type: application/json' "$BASE/api/sales" -d '{"amount":"0","memo":"x","method":"cash"}')" = "422"
+
 # 测试套件
 cd "$ROOT/server" && ./.venv/Scripts/python.exe -m pytest 2>&1 | tail -1
 cd "$ROOT/admin" && npm test 2>&1 | grep -E "Test Files.*passed"
