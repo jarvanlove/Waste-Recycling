@@ -120,6 +120,21 @@ describe("OrdersView 原型结构", () => {
     expect(cancelOrder).toHaveBeenCalledWith(11);
   });
 
+  it("accepted card can also be cancelled after confirm (spec: 现场拒收)", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const acceptedCard = wrapper.findAll(".card").find((c) => c.text().includes("旧空调"));
+    const cancelBtn = acceptedCard!.findAll("button").find((b) => b.text() === "取消");
+    expect(cancelBtn, "accepted 卡须有取消出口").toBeTruthy();
+    await cancelBtn!.trigger("click");
+    await flushPromises();
+    expect(cancelOrder).not.toHaveBeenCalled();
+    const confirmBtn = wrapper.findAll("button").find((b) => b.text() === "确认取消");
+    await confirmBtn!.trigger("click");
+    await flushPromises();
+    expect(cancelOrder).toHaveBeenCalledWith(12);
+  });
+
   it("cycles to the next slot on 改时间", async () => {
     const wrapper = mountView();
     await flushPromises();

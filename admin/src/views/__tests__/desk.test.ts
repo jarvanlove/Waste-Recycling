@@ -14,9 +14,10 @@ const TODAY = vi.hoisted(() => ({
 const PRELOAD_ORDER = vi.hoisted(() => ({
   id: 12, order_no: "R20261203-0012", type: "pickup", status: "accepted",
   time_slot: "明天上午 9:00–12:00", address: "梧桐里 12 号 301",
-  created_at: "2026-12-03T08:00:00", summary: "旧空调 ×1", total_estimated: "150.00",
+  created_at: "2026-12-03T08:00:00", summary: "旧空调 ×1", total_estimated: "140.00",
   settled_amount: null,
-  items: [{ category_id: 2, category_name: "旧空调", pricing_type: "unit", weight: null, quantity: 1, unit_price: "150.00", amount: "150.00", unit: "台" }],
+  // 下单时快照价 140.00，今日价目已调到 150.00 —— 结算必须按称重日价
+  items: [{ category_id: 2, category_name: "旧空调", pricing_type: "unit", weight: null, quantity: 1, unit_price: "140.00", amount: "140.00", unit: "台" }],
 }));
 
 vi.mock("../../api/prices", () => ({
@@ -34,10 +35,12 @@ vi.mock("../../api/orders", () => ({
   fetchAdminOrder: vi.fn().mockResolvedValue(PRELOAD_ORDER),
 }));
 
-const routeQuery = vi.hoisted(() => ({ value: {} as Record<string, string> }));
-vi.mock("vue-router", () => ({
-  useRoute: () => ({ query: routeQuery.value }),
-}));
+const routeState = vi.hoisted(() => ({ obj: null as unknown as { query: Record<string, string> } }));
+vi.mock("vue-router", async () => {
+  const { reactive } = await import("vue");
+  routeState.obj = reactive({ query: {} as Record<string, string> });
+  return { useRoute: () => routeState.obj };
+});
 
 import { fetchAdminOrder } from "../../api/orders";
 import { createSettlement, fetchTodaySummary } from "../../api/settlements";
@@ -50,11 +53,12 @@ function mountView() {
 describe("DeskView 原型结构", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    routeQuery.value = {};
+    routeState.obj.query = {};
     (createSettlement as ReturnType<typeof vi.fn>).mockResolvedValue({
       order_id: 99, order_no: "R20261203-0099", amount: "4.44", method: "wechat_transfer",
     });
     (fetchTodaySummary as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 3, total: "261.00" });
+    (fetchAdminOrder as ReturnType<typeof vi.fn>).mockResolvedValue(PRELOAD_ORDER);
   });
 
   it("renders category tree, weigh column, bill and today summary per prototype", async () => {
@@ -90,7 +94,7 @@ describe("DeskView 原型结构", () => {
     await flushPromises();
     expect(createSettlement).toHaveBeenCalledWith({
       order_id: null,
-      items: [{ category_id: 1, weight: "5.55", unit_price: "0.80" }],
+      items: [{ category_id: 1, weight: "5.55" }], // 未手改单价不带 override，服务端取称重日价
       method: "wechat_transfer",
     });
     // 已入账盒
@@ -134,14 +138,15 @@ describe("DeskView 原型结构", () => {
     });
   });
 
-  it("preloads an accepted order from ?order= and completes it with order_id", async () => {
-    routeQuery.value = { order: "12" };
+  it("preloads an accepted order from ?order= priced at today's list, pays without override", async () => {
+    routeState.obj.query = { order: "12" };
     const wrapper = mountView();
     await flushPromises();
     expect(fetchAdminOrder).toHaveBeenCalledWith(12);
     const text = wrapper.text();
     expect(text).toContain("R20261203-0012");
     expect(text).toContain("旧空调");
+    expect(text).not.toContain("140.00"); // 快照昨价不得入账（称重日价）
     expect(text).toContain("150.00");
 
     const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
@@ -149,8 +154,74 @@ describe("DeskView 原型结构", () => {
     await flushPromises();
     expect(createSettlement).toHaveBeenCalledWith({
       order_id: 12,
-      items: [{ category_id: 2, quantity: 1, unit_price: "150.00" }],
+      items: [{ category_id: 2, quantity: 1 }], // 未手改不带 unit_price，服务端按今日价目
       method: "wechat_transfer",
     });
+  });
+
+  it("blocks payment when the ?order= preload fails instead of degrading to walk-in", async () => {
+    routeState.obj.query = { order: "12" };
+    (fetchAdminOrder as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("boom"));
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.text()).toContain("订单加载失败");
+
+    // 加一行明细后收款仍被拦截：不得静默开散客单
+    await wrapper.find(".big-input").setValue("2");
+    const addBtn = wrapper.findAll("button").find((b) => b.text() === "加入明细");
+    await addBtn!.trigger("click");
+    const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
+    await payBtn!.trigger("click");
+    await flushPromises();
+    expect(createSettlement).not.toHaveBeenCalled();
+  });
+
+  it("summary failure does not block order preload", async () => {
+    routeState.obj.query = { order: "12" };
+    (fetchTodaySummary as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("boom"));
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.text()).toContain("R20261203-0012");
+    expect(wrapper.text()).not.toContain("加载失败，请刷新重试");
+  });
+
+  it("reloads the target order when the route query changes", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.text()).toContain("还没有明细");
+    routeState.obj.query = { order: "12" };
+    await flushPromises();
+    expect(fetchAdminOrder).toHaveBeenCalledWith(12);
+    expect(wrapper.text()).toContain("R20261203-0012");
+  });
+
+  it("replaces an existing line of the same category instead of duplicating it", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find(".big-input").setValue("5.55");
+    await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
+    await wrapper.find(".big-input").setValue("2");
+    await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
+    expect(wrapper.findAll(".bill-row").length).toBe(1);
+    expect(wrapper.text()).toContain("1.60"); // 0.80×2 覆盖旧行
+
+    const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
+    await payBtn!.trigger("click");
+    await flushPromises();
+    expect(createSettlement).toHaveBeenCalledWith({
+      order_id: null,
+      items: [{ category_id: 1, weight: "2" }],
+      method: "wechat_transfer",
+    });
+  });
+
+  it("rejects an overridden price with more than two decimals", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find(".price-input").setValue("0.755");
+    await wrapper.find(".big-input").setValue("10");
+    await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
+    expect(wrapper.text()).toContain("单价最多两位小数");
+    expect(wrapper.text()).toContain("还没有明细");
   });
 });

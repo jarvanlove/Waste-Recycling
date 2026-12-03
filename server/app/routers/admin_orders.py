@@ -44,11 +44,6 @@ def _board_order(db: Session, order: Order) -> BoardOrderOut:
 
 @router.get("/board")
 def board(db: Session = Depends(get_db)) -> BoardOut:
-    live = db.scalars(
-        select(Order)
-        .where(Order.status.in_(["pending", "accepted"]))
-        .order_by(Order.created_at.desc(), Order.id.desc())
-    ).all()
     today_start = datetime.combine(date.today(), time.min)
     settled = db.execute(
         select(Order, Settlement.amount)
@@ -63,9 +58,15 @@ def board(db: Session = Depends(get_db)) -> BoardOut:
             continue
         seen.add(order.id)
         done_today.append(_board_order(db, order))
+    # live 列排除今日已结算单：两次查询之间结算提交的竞态下同一单不得两列同现
+    live = db.scalars(
+        select(Order)
+        .where(Order.status.in_(["pending", "accepted"]))
+        .order_by(Order.created_at.desc(), Order.id.desc())
+    ).all()
     return BoardOut(
-        pending=[_board_order(db, o) for o in live if o.status == "pending"],
-        accepted=[_board_order(db, o) for o in live if o.status == "accepted"],
+        pending=[_board_order(db, o) for o in live if o.status == "pending" and o.id not in seen],
+        accepted=[_board_order(db, o) for o in live if o.status == "accepted" and o.id not in seen],
         done_today=done_today,
         today_settled_count=len(settled),
         today_settled_total=sum((amount for _, amount in settled), Decimal("0")).quantize(Decimal("0.01")),
@@ -105,7 +106,22 @@ def accept_order(order_id: int, db: Session = Depends(get_db)) -> OrderOut:
 
 @router.post("/{order_id}/cancel")
 def cancel_order(order_id: int, db: Session = Depends(get_db)) -> OrderOut:
-    return _transition(db, order_id, "pending", "cancelled", "订单已接单，无法取消")
+    """spec L74：现场拒收发生在接单后，pending 与 accepted 都可取消。"""
+    order = db.get(Order, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="订单不存在")
+    if order.status not in ("pending", "accepted"):
+        raise HTTPException(status_code=409, detail="订单已完结，无法取消")
+    result = db.execute(
+        update(Order)
+        .where(Order.id == order_id, Order.status.in_(["pending", "accepted"]))
+        .values(status="cancelled")
+    )
+    if result.rowcount == 0:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="订单已完结，无法取消")
+    db.commit()
+    return _order_out(db, db.get(Order, order_id))
 
 
 @router.put("/{order_id}/slot")

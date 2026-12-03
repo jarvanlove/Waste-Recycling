@@ -35,7 +35,7 @@
     <view wx:for="{{view.items}}" wx:key="category_name" class="item-row">
       <text class="item-name">{{item.category_name}}</text>
       <text class="item-qty">{{item.qtyText}} × ¥{{item.priceText}}</text>
-      <text class="item-amount">约 ¥{{item.amount}}</text>
+      <text class="item-amount">{{view.settled ? '' : '约 '}}¥{{item.amount}}</text>
     </view>
     <view class="total-row">
       <text class="total-label">{{view.settled ? '实付合计' : '预估合计'}}</text>
@@ -61,6 +61,6 @@
       </view>
     </view>
 
-    <view class="footnote">页面金额为按今日价目的预估，最终按实际称重日价目结算。</view>
+    <view class="footnote">{{view.settled ? '金额已按称重日价目结算入账。' : '页面金额为按今日价目的预估，最终按实际称重日价目结算。'}}</view>
   </block>
 </view>

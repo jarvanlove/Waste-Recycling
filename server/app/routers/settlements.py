@@ -61,6 +61,8 @@ def create_settlement(payload: SettlementCreateIn, db: Session = Depends(get_db)
 
     prepared = _prepare_items(db, payload.items, prices)
     total = sum((amount for *_, amount in prepared), Decimal("0")).quantize(Decimal("0.01"))
+    if total > Decimal("99999999.99"):
+        raise HTTPException(status_code=422, detail="合计金额超出可受理范围，请核对明细")
 
     if order is None:
         # 到店散客：一单到底，无状态流转（spec）

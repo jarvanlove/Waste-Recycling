@@ -121,6 +121,7 @@ const fmt = (v: string) => Number(v).toFixed(2);
           <div v-else-if="o.status === 'accepted'" class="card-btns">
             <button class="card-btn btn-accept" :disabled="busy" @click="onDone(o)">完成</button>
             <button class="card-btn btn-line" :disabled="busy" @click="onReslot(o)">改时间</button>
+            <button class="card-btn btn-line" :disabled="busy" @click="askCancel(o)">取消</button>
           </div>
           <div v-else class="card-done-tag">已入账 · 详见流水账</div>
         </div>

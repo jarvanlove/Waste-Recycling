@@ -209,6 +209,23 @@ def test_unit_price_override_and_guards(client, db_connection):
     }).status_code == 422
 
 
+def test_settlement_total_overflow_rejected(client, db_connection):
+    """各行均未超上限但合计超出 Numeric(10,2) 时返回 422，而不是 commit 时 500。"""
+    _clear(db_connection)
+    copper = _make_priced_category(db_connection, "合计溢出铜", "40.00")
+    iron = _make_priced_category(db_connection, "合计溢出铁", "2.00")
+    resp = client.post("/api/settlements", headers=ADMIN, json={
+        "items": [
+            {"category_id": copper.id, "weight": "10", "unit_price": "9999999.99"},  # 99,999,999.90
+            {"category_id": iron.id, "weight": "10", "unit_price": "9999999.99"},    # 99,999,999.90
+        ],
+        "method": "cash",
+    })
+    assert resp.status_code == 422, resp.text
+    assert db_connection.scalar(select(func.count(Settlement.id))) == 0
+    assert db_connection.scalar(select(func.count(Order.id))) == 0
+
+
 def test_today_summary_excludes_yesterday(client, db_connection):
     _clear(db_connection)
     paper = _make_priced_category(db_connection, "摘要纸板", "0.80")

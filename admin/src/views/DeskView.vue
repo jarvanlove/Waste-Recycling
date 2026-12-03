@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { fetchTodayPrices, type TodayPriceItem } from "../api/prices";
 import { fetchAdminOrder } from "../api/orders";
@@ -19,6 +19,7 @@ interface BillLine {
   pricingType: string;
   price: string;
   amount: string; // 行级 half-up 后两位
+  edited: boolean; // 站长手改过单价才作为 override 发送（否则服务端取称重日价）
 }
 
 const route = useRoute();
@@ -99,6 +100,19 @@ function addLine() {
     msg.value = "称重最多两位小数";
     return;
   }
+  const priceText = String(priceEdit.value).trim();
+  if (priceText !== "") {
+    if (!/^\d+(\.\d{1,2})?$/.test(priceText)) {
+      msg.value = "单价最多两位小数";
+      return;
+    }
+    if (Number(priceText) <= 0) {
+      msg.value = "单价需大于 0";
+      return;
+    }
+  }
+  // 同品类加入即替换旧行（修正预载称重的自然操作），避免结算时重复品类 422
+  bill.value = bill.value.filter((l) => l.category_id !== selected.value!.category_id);
   bill.value.push({
     key: ++lineKey,
     category_id: selected.value.category_id,
@@ -108,6 +122,7 @@ function addLine() {
     pricingType: selected.value.pricing_type,
     price: unitPrice.value.toFixed(2),
     amount: lineAmount.value,
+    edited: priceText !== "",
   });
   qty.value = "";
   priceEdit.value = "";
@@ -121,15 +136,31 @@ async function reloadSummary() {
   summary.value = await fetchTodaySummary();
 }
 
+// ?order= 模式：预载未成功前禁止收款，绝不静默降级为散客开单
+const routeOrderId = computed(() => {
+  const n = Number(route.query.order);
+  return Number.isInteger(n) && n > 0 ? n : null;
+});
+const preloadReady = computed(
+  () => routeOrderId.value === null || completingOrder.value?.id === routeOrderId.value,
+);
+
 async function confirmPay() {
   if (bill.value.length === 0 || paying.value || paid.value) return;
+  if (!preloadReady.value) {
+    msg.value = "订单尚未加载成功，无法结算该单";
+    return;
+  }
   paying.value = true;
   msg.value = "";
-  const items: SettleItemIn[] = bill.value.map((l) =>
-    l.pricingType === "unit"
-      ? { category_id: l.category_id, quantity: l.qty, unit_price: l.price }
-      : { category_id: l.category_id, weight: String(l.qty), unit_price: l.price },
-  );
+  const items: SettleItemIn[] = bill.value.map((l) => {
+    const base: SettleItemIn =
+      l.pricingType === "unit"
+        ? { category_id: l.category_id, quantity: l.qty }
+        : { category_id: l.category_id, weight: String(l.qty) };
+    if (l.edited) base.unit_price = l.price; // 仅手改单价才发 override
+    return base;
+  });
   try {
     const result = await createSettlement({
       order_id: completingOrder.value ? completingOrder.value.id : null,
@@ -159,30 +190,56 @@ function resetOrder() {
   completingOrder.value = null;
 }
 
+async function loadOrder(orderId: number) {
+  try {
+    const order = await fetchAdminOrder(orderId);
+    if (routeOrderId.value !== orderId) return; // 路由已切换，丢弃过期预载
+    completingOrder.value = { id: order.id, orderNo: order.order_no };
+    // 预载品类与数量，价格取今日价目（称重日价）；无今日价的品类才回退快照价作 override
+    bill.value = order.items.map((it) => {
+      const listItem = priceItems.value.find((p) => p.category_id === it.category_id);
+      const qty = it.pricing_type === "unit" ? (it.quantity ?? 0) : Number(it.weight);
+      const price = listItem ? Number(listItem.unit_price) : Number(it.unit_price);
+      return {
+        key: ++lineKey,
+        category_id: it.category_id,
+        name: it.category_name,
+        qty,
+        unit: it.unit,
+        pricingType: it.pricing_type,
+        price: price.toFixed(2),
+        amount: (lineCents(price, qty) / 100).toFixed(2),
+        edited: !listItem,
+      };
+    });
+  } catch {
+    completingOrder.value = null;
+    bill.value = [];
+    msg.value = "订单加载失败，无法完成该单，请刷新重试";
+  }
+}
+
+watch(
+  () => route.query.order,
+  (val, old) => {
+    if (val === old) return;
+    resetOrder();
+    if (routeOrderId.value !== null) void loadOrder(routeOrderId.value);
+  },
+);
+
 onMounted(async () => {
   try {
     const today = await fetchTodayPrices();
     priceItems.value = today.items;
     if (today.items.length > 0) selected.value = today.items[0];
-    await reloadSummary();
-    const orderId = Number(route.query.order);
-    if (Number.isInteger(orderId) && orderId > 0) {
-      const order = await fetchAdminOrder(orderId);
-      completingOrder.value = { id: order.id, orderNo: order.order_no };
-      bill.value = order.items.map((it) => ({
-        key: ++lineKey,
-        category_id: it.category_id,
-        name: it.category_name,
-        qty: it.pricing_type === "unit" ? (it.quantity ?? 0) : Number(it.weight),
-        unit: it.unit,
-        pricingType: it.pricing_type,
-        price: it.unit_price,
-        amount: it.amount,
-      }));
-    }
   } catch {
     msg.value = "加载失败，请刷新重试";
+    return;
   }
+  // 今日摘要独立加载：失败不阻塞开单
+  reloadSummary().catch(() => {});
+  if (routeOrderId.value !== null) await loadOrder(routeOrderId.value);
 });
 
 const fmt = (v: string | number) => Number(v).toFixed(2);

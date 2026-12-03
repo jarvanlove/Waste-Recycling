@@ -161,7 +161,23 @@ def test_accept_pending_then_conflict(client, db_connection):
     assert client.post("/api/admin/orders/999999/accept", headers=ADMIN).status_code == 404
 
 
-def test_admin_cancel_pending_only(client, db_connection):
+def test_board_excludes_settled_from_live_columns(client, db_connection):
+    """看板查询竞态：live 读取后结算才提交时，同一单不得同时出现在 live 列与 done 列。"""
+    _clear(db_connection)
+    paper = _make_priced_category(db_connection, "竞态纸板", "0.80")
+    order = _create_order(client, paper.id)
+    _set_status(db_connection, order["id"], "accepted")
+    # 模拟竞态终态：状态尚为 accepted 但今日已有结算行
+    db_connection.add(Settlement(order_id=order["id"], method="cash", amount=Decimal("4.00")))
+    db_connection.flush()
+
+    body = client.get("/api/admin/orders/board", headers=ADMIN).json()
+    assert order["id"] not in [o["id"] for o in body["accepted"]]
+    assert order["id"] in [o["id"] for o in body["done_today"]]
+
+
+def test_admin_cancel_pending_and_accepted(client, db_connection):
+    """spec L74：现场拒收发生在接单后，取消须覆盖 pending 与 accepted；已完结 409。"""
     _clear(db_connection)
     paper = _make_priced_category(db_connection, "取消纸板", "0.80")
     order = _create_order(client, paper.id)
@@ -171,7 +187,14 @@ def test_admin_cancel_pending_only(client, db_connection):
 
     accepted = _create_order(client, paper.id)
     _set_status(db_connection, accepted["id"], "accepted")
-    assert client.post(f"/api/admin/orders/{accepted['id']}/cancel", headers=ADMIN).status_code == 409
+    resp = client.post(f"/api/admin/orders/{accepted['id']}/cancel", headers=ADMIN)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["status"] == "cancelled"
+
+    done = _create_order(client, paper.id)
+    _set_status(db_connection, done["id"], "done")
+    assert client.post(f"/api/admin/orders/{done['id']}/cancel", headers=ADMIN).status_code == 409
+    assert client.post(f"/api/admin/orders/{order['id']}/cancel", headers=ADMIN).status_code == 409
 
 
 def test_reslot_updates_and_rejects_done(client, db_connection):
