@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.deps import require_admin
-from app.routers import admin_orders, agent, orders, prices, sales, settlements
+from app.routers import admin_orders, agent, ledger, orders, prices, sales, settlements
 
 app = FastAPI(title="waste-recycling")
 
@@ -28,6 +28,12 @@ app.include_router(
     sales.router,
     prefix="/api/sales",
     tags=["sales"],
+    dependencies=[Depends(require_admin)],
+)
+app.include_router(
+    ledger.router,
+    prefix="/api/ledger",
+    tags=["ledger"],
     dependencies=[Depends(require_admin)],
 )
 app.include_router(agent.router, prefix="/api/agent", tags=["agent"])

@@ -227,6 +227,44 @@ class SettlementOut(BaseModel):
         return str(value)
 
 
+class LedgerRow(BaseModel):
+    created_at: datetime
+    kind: Literal["expense", "income"]
+    memo: str
+    amount: Decimal  # 恒正，方向由 kind 表达
+    method: str
+
+    @field_serializer("created_at")
+    def _serialize_created_at(self, value: datetime) -> str:
+        return value.isoformat()
+
+    @field_serializer("amount")
+    def _serialize_amount(self, value: Decimal) -> str:
+        return str(value)
+
+
+class WeekPoint(BaseModel):
+    label: str  # 周一..周六 / 今天
+    expense: Decimal
+    income: Decimal
+
+    @field_serializer("expense", "income")
+    def _serialize_amount(self, value: Decimal) -> str:
+        return str(value)
+
+
+class LedgerOut(BaseModel):
+    today_expense: Decimal
+    today_income: Decimal
+    month_net: Decimal  # 本月收入 − 支出，可为负
+    rows: list[LedgerRow]
+    week: list[WeekPoint]
+
+    @field_serializer("today_expense", "today_income", "month_net")
+    def _serialize_amount(self, value: Decimal) -> str:
+        return str(value)
+
+
 class SaleCreateIn(BaseModel):
     amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
     memo: str
