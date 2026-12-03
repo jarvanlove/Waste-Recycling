@@ -122,4 +122,53 @@ describe("LedgerView 原型结构", () => {
     expect(createSale).not.toHaveBeenCalled();
     expect(wrapper.text()).toContain("请填写摘要");
   });
+
+  it("rejects an amount with more than two decimals before float conversion", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.findAll("button").find((b) => b.text().includes("记一笔卖货"))!.trigger("click");
+    await wrapper.find(".sale-amount-input").setValue("99999999.990000001");
+    await wrapper.find(".sale-memo-input").setValue("卖货");
+    await wrapper.findAll("button").find((b) => b.text() === "确认入账")!.trigger("click");
+    await flushPromises();
+    expect(createSale).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("金额最多两位小数");
+  });
+
+  it("shows paid notice even when the post-sale refresh fails", async () => {
+    (fetchLedger as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce(LEDGER)
+      .mockRejectedValueOnce(new Error("boom"));
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.findAll("button").find((b) => b.text().includes("记一笔卖货"))!.trigger("click");
+    await wrapper.find(".sale-amount-input").setValue("500");
+    await wrapper.find(".sale-memo-input").setValue("卖给打包站");
+    await wrapper.findAll("button").find((b) => b.text() === "确认入账")!.trigger("click");
+    await flushPromises();
+    expect(createSale).toHaveBeenCalled();
+    expect(wrapper.text()).toContain("已入账"); // 入账回执不依赖刷新成功
+    expect(wrapper.text()).toContain("刷新失败"); // 页级可见错误，不是写进已关闭弹窗
+    expect(wrapper.find(".modal").exists()).toBe(false);
+  });
+
+  it("ignores a stale ledger response that resolves after a newer one", async () => {
+    let resolveFirst!: (v: unknown) => void;
+    const first = new Promise((res) => { resolveFirst = res; });
+    (fetchLedger as ReturnType<typeof vi.fn>)
+      .mockReturnValueOnce(first) // 首屏 GET 挂起
+      .mockResolvedValue({ ...LEDGER, today_income: "9999.00", month_net: "5555.00" }); // 入账后刷新
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.findAll("button").find((b) => b.text().includes("记一笔卖货"))!.trigger("click");
+    await wrapper.find(".sale-amount-input").setValue("500");
+    await wrapper.find(".sale-memo-input").setValue("卖给打包站");
+    await wrapper.findAll("button").find((b) => b.text() === "确认入账")!.trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("9,999.00");
+    resolveFirst(LEDGER); // 旧响应迟到
+    await flushPromises();
+    expect(wrapper.text()).toContain("9,999.00");
+    expect(wrapper.text()).toContain("5,555.00"); // 新响应的净额未被旧响应盖回
+  });
 });

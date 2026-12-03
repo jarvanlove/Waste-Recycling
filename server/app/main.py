@@ -1,11 +1,32 @@
 from fastapi import Depends, FastAPI
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import get_settings
 from app.deps import require_admin
 from app.routers import admin_orders, agent, ledger, orders, prices, sales, settlements
 
 app = FastAPI(title="waste-recycling")
+
+
+def _json_safe(value):
+    """422 错误体里的非有限浮点（如 1e400→inf）不可 JSON 序列化，替换为字符串。"""
+    import math
+
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, dict):
+        return {k: _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    return value
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_handler(request, exc: RequestValidationError) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(_json_safe(exc.errors()))})
 
 settings = get_settings()
 app.add_middleware(

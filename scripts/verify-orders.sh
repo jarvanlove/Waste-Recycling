@@ -47,13 +47,21 @@ curl -s -X POST -H "$AH" -H "Content-Type: application/json" "$BASE/api/settleme
   -d "{\"items\":[{\"category_id\":$CID,\"weight\":\"1.5\"}],\"method\":\"wechat_transfer\"}" | grep -q '"order_no":"R'
 curl -s -H "$AH" "$BASE/api/settlements/today" | grep -q '"count"'
 
-# 卖货登记 + 流水账回环（中文 body 走文件，避免 Git Bash 参数编码问题）
+# 卖货登记 + 流水账回环（中文 body 走文件避免 Git Bash 参数编码；每轮唯一摘要防止旧记录冒充成功）
+SALE_MARK="回环$(date +%s)"
 SALE_JSON=$(mktemp)
-printf '%s' '{"amount":"1850.00","memo":"卖给下游打包站（黄板纸 1.2 吨）","method":"wechat_transfer"}' > "$SALE_JSON"
-curl -s -X POST -H "$AH" -H "Content-Type: application/json" --data-binary @"$SALE_JSON" "$BASE/api/sales" | grep -q '"amount":"1850.00"'
+printf '%s' "{\"amount\":\"1850.00\",\"memo\":\"卖给下游打包站（${SALE_MARK}）\",\"method\":\"wechat_transfer\"}" > "$SALE_JSON"
+curl -s -X POST -H "$AH" -H "Content-Type: application/json" --data-binary @"$SALE_JSON" "$BASE/api/sales" | grep -q "\"memo\":\"卖给下游打包站（${SALE_MARK}）\""
 rm -f "$SALE_JSON"
-curl -s -H "$AH" "$BASE/api/ledger" | grep -q '"today_income"'
-curl -s -H "$AH" "$BASE/api/ledger" | grep -q "卖给下游"
+export SALE_MARK
+curl -s -H "$AH" "$BASE/api/ledger" | "$PY" -c "
+import os, sys, json
+mark = os.environ['SALE_MARK']
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))  # Windows stdin 默认 GBK，须显式 UTF-8
+assert 'today_income' in body and 'week' in body
+hit = [r for r in body['rows'] if mark in r['memo']]
+assert hit and hit[0]['kind'] == 'income' and hit[0]['amount'] == '1850.00', '本轮卖货必须出现在流水行'
+"
 test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/ledger")" = "401"
 test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$AH" -H 'Content-Type: application/json' "$BASE/api/sales" -d '{"amount":"0","memo":"x","method":"cash"}')" = "422"
 

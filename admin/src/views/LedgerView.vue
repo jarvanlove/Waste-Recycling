@@ -4,7 +4,7 @@ import { createSale, fetchLedger, type Ledger } from "../api/ledger";
 
 const ledger = ref<Ledger | null>(null);
 const errorMsg = ref("");
-const grown = ref(false); // 周图入场生长（原型 520ms scaleY 逐柱 stagger）
+const paidNotice = ref(""); // 入账回执：页级提示，不依赖刷新成功
 
 // 卖货登记弹窗（有意差异：原型为静态示例数据无录入入口）
 const saleOpen = ref(false);
@@ -17,16 +17,16 @@ const saving = ref(false);
 const now = new Date();
 const dateNote = `${now.getMonth() + 1}月${now.getDate()}日`;
 
+let reloadSeq = 0; // 只允许最新一轮 GET 更新页面（防旧响应盖新）
 async function reload() {
-  ledger.value = await fetchLedger();
+  const my = ++reloadSeq;
+  const data = await fetchLedger();
+  if (my === reloadSeq) ledger.value = data;
 }
 onMounted(() => {
   reload().catch(() => {
     errorMsg.value = "流水账加载失败，请刷新重试";
   });
-  setTimeout(() => {
-    grown.value = true;
-  }, 120);
 });
 
 const fmtMoney = (v: string | number) =>
@@ -86,7 +86,13 @@ async function submitSale() {
       method: saleMethod.value,
     });
     saleOpen.value = false;
-    await reload();
+    paidNotice.value = `已入账 ¥ ${fmtMoney(amount)}（${methodText(saleMethod.value)}）`;
+    errorMsg.value = "";
+    try {
+      await reload();
+    } catch {
+      errorMsg.value = "刷新失败，入账已生效，请刷新页面查看最新流水";
+    }
   } catch (err: unknown) {
     const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
     saleMsg.value = typeof detail === "string" ? detail : "入账失败，请重试";
@@ -107,6 +113,7 @@ async function submitSale() {
     </div>
 
     <div v-if="errorMsg" class="error-line">{{ errorMsg }}</div>
+    <div v-if="paidNotice" class="paid-notice">{{ paidNotice }}</div>
 
     <template v-if="ledger">
       <!-- 汇总三格 -->
@@ -155,8 +162,7 @@ async function submitSale() {
           v-for="(w, i) in chart.week"
           :key="w.label"
           class="bar-group"
-          :class="{ grown }"
-          :style="{ transitionDelay: i * 70 + 'ms' }"
+          :style="{ animationDelay: i * 70 + 'ms' }"
         >
           <rect
             :x="46 + i * 84"
@@ -185,7 +191,7 @@ async function submitSale() {
       <div class="modal">
         <div class="modal-title">记一笔卖货</div>
         <div class="field-label">金额 ¥</div>
-        <input v-model="saleAmount" class="sale-amount-input" type="number" min="0" step="0.01" placeholder="0.00" />
+        <input v-model="saleAmount" class="sale-amount-input" type="text" inputmode="decimal" placeholder="0.00" />
         <div class="field-label">摘要</div>
         <input v-model="saleMemo" class="sale-memo-input" type="text" placeholder="卖给下游打包站（黄板纸 1.2 吨）" />
         <div class="field-label">结算方式</div>
@@ -420,15 +426,26 @@ async function submitSale() {
   margin-top: 8px;
 }
 
+/* 入场生长：柱组首次渲染即播（CSS animation，不依赖接口返回时序） */
 .bar-group {
   transform-box: fill-box;
   transform-origin: bottom;
-  transform: scaleY(0);
-  transition: transform 520ms ease-out;
+  animation: bar-grow 520ms ease-out both;
 }
 
-.bar-group.grown {
-  transform: scaleY(1);
+@keyframes bar-grow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.paid-notice {
+  margin-top: 14px;
+  font-size: 14px;
+  color: #2f5d3a;
 }
 
 /* 弹窗（复用价目页模式） */

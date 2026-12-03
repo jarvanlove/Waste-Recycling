@@ -35,5 +35,9 @@ def test_sale_validation(client, db_connection):
         assert resp.status_code == 422, f"amount={bad_amount} 必须 422: {resp.text}"
     assert client.post("/api/sales", headers=ADMIN, json={**base, "memo": "   "}).status_code == 422
     assert client.post("/api/sales", headers=ADMIN, json={**base, "method": "alipay"}).status_code == 422
+    # 非有限 JSON 数字（1e400 → inf）稳定 422 而非 500
+    resp = client.post("/api/sales", headers={**ADMIN, "Content-Type": "application/json"},
+                       content=b'{"amount": 1e400, "memo": "x", "method": "cash"}')
+    assert resp.status_code == 422, resp.text
     assert client.post("/api/sales", json=base).status_code == 401
     assert db_connection.scalar(select(func.count(Sale.id))) == 0

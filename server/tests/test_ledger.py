@@ -111,6 +111,62 @@ def test_ledger_pickup_memo_uses_address_head(client, db_connection):
     assert "陈女士" not in memo, "客户信息不进摘要"
 
 
+def test_ledger_memo_without_separator_hides_contact(client, db_connection):
+    """客户没按 · 分隔填写时，不得把整段自由文本（含姓名电话）带进摘要。"""
+    _clear(db_connection)
+    paper = _make_priced_category(db_connection, "无分隔纸板", "0.80")
+    resp = client.post("/api/orders", headers=USER, json={
+        "type": "pickup",
+        "address": "建设一路128号3栋502 陈女士 13800003721",
+        "time_slot": "今天下午 14:00–17:00",
+        "items": [{"category_id": paper.id, "weight": "5"}],
+    })
+    order = resp.json()
+    client.post(f"/api/admin/orders/{order['id']}/accept", headers=ADMIN)
+    resp = client.post("/api/settlements", headers=ADMIN, json={
+        "order_id": order["id"],
+        "items": [{"category_id": paper.id, "weight": "4.5"}],
+        "method": "cash",
+    })
+    assert resp.status_code == 200, resp.text
+
+    body = client.get("/api/ledger", headers=ADMIN).json()
+    memo = body["rows"][0]["memo"]
+    assert "上门收货" in memo
+    assert "13800003721" not in memo
+    assert "陈女士" not in memo
+
+
+def test_ledger_rows_include_history_beyond_windows(client, db_connection):
+    """流水行取全历史最近 100 条：周/月窗口外的旧账不得被截掉。"""
+    _clear(db_connection)
+    old_day = datetime.combine(date.today().replace(day=1) - timedelta(days=2), time(12))
+    db_connection.add(Sale(amount=Decimal("620.00"), memo="窗口前旧卖货", method="cash", created_at=old_day))
+    db_connection.add(Sale(amount=Decimal("100.00"), memo="今天卖货", method="cash"))
+    db_connection.flush()
+
+    body = client.get("/api/ledger", headers=ADMIN).json()
+    memos = [r["memo"] for r in body["rows"]]
+    assert "窗口前旧卖货" in memos
+    assert "今天卖货" in memos
+    assert body["today_income"] == "100.00", "汇总仍只看今日"
+    assert body["month_net"] == "100.00", "汇总仍只看本月"
+
+
+def test_ledger_counts_settlement_without_order(client, db_connection):
+    """无关联订单的结算也是支出：列表、今日汇总、周图都不得丢。"""
+    _clear(db_connection)
+    db_connection.add(Settlement(order_id=None, method="cash", amount=Decimal("25.00")))
+    db_connection.flush()
+
+    body = client.get("/api/ledger", headers=ADMIN).json()
+    assert body["today_expense"] == "25.00"
+    assert len(body["rows"]) == 1
+    assert body["rows"][0]["kind"] == "expense"
+    assert body["rows"][0]["amount"] == "25.00"
+    assert body["week"][-1]["expense"] == "25.00"
+
+
 def test_ledger_week_series_and_month_boundary(client, db_connection):
     _clear(db_connection)
     paper = _make_priced_category(db_connection, "边界纸板", "0.80")
@@ -129,14 +185,16 @@ def test_ledger_week_series_and_month_boundary(client, db_connection):
     body = client.get("/api/ledger", headers=ADMIN).json()
     assert body["today_expense"] == "0.00"
     assert body["today_income"] == "100.00"
-    assert body["month_net"] == "96.00", "上月 999 不计入本月净额"
+    yesterday_same_month = yesterday.date().month == date.today().month
+    expected_net = "96.00" if yesterday_same_month else "100.00"
+    assert body["month_net"] == expected_net, "上月 999 不计入；月初时昨日支出也在上月"
     labels = [w["label"] for w in body["week"]]
-    assert labels[0] == "周一"
+    if date.today().isoweekday() > 1:
+        assert labels[0] == "周一"
+        assert body["week"][-2]["expense"] == "4.00" if yesterday_same_month else True
     assert labels[-1] == "今天"
     assert len(body["week"]) == date.today().isoweekday(), "ISO 周一至今"
     assert body["week"][-1]["income"] == "100.00"
-    if date.today().isoweekday() > 1:
-        assert body["week"][-2]["expense"] == "4.00"
 
 
 def test_ledger_rows_limit_and_admin_required(client, db_connection):
