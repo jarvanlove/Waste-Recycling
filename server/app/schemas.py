@@ -227,6 +227,36 @@ class SettlementOut(BaseModel):
         return str(value)
 
 
+class SaleCreateIn(BaseModel):
+    amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    memo: str
+    method: Literal["wechat_transfer", "cash"]
+
+    @field_validator("memo")
+    @classmethod
+    def _strip_nonempty(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("摘要不能为空")
+        return value
+
+
+class SaleOut(BaseModel):
+    id: int
+    amount: Decimal
+    memo: str
+    method: str
+    created_at: datetime
+
+    @field_serializer("amount")
+    def _serialize_amount(self, value: Decimal) -> str:
+        return str(value)
+
+    @field_serializer("created_at")
+    def _serialize_created_at(self, value: datetime) -> str:
+        return value.isoformat()
+
+
 class TodaySettlementOut(BaseModel):
     count: int
     total: Decimal

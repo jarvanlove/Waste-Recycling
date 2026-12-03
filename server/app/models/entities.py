@@ -83,6 +83,18 @@ class Settlement(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class Sale(Base):
+    """卖货登记：卖给下游的收入（V1 只记一笔金额+摘要，按品类出库属库存切片）。"""
+
+    __tablename__ = "sales"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    memo: Mapped[str]
+    method: Mapped[str]  # "wechat_transfer" | "cash"
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class InventoryFlow(Base):
     __tablename__ = "inventory_flows"
 
