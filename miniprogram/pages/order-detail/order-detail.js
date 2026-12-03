@@ -1,5 +1,5 @@
 const { request } = require("../../utils/request.js");
-const { statusMeta, methodLine, timeText } = require("../../utils/order-view.js");
+const { statusMeta, methodLine, timeText, settleMethodText } = require("../../utils/order-view.js");
 const config = require("../../config.js");
 
 function trimWeight(weight) {
@@ -55,7 +55,9 @@ Page({
               priceText: it.unit_price,
               amount: it.amount,
             })),
-            total: order.total_estimated,
+            total: order.settled_amount || order.total_estimated,
+            settled: !!order.settled_amount,
+            settleMethodText: settleMethodText(order.settle_method),
             createdTime: timeText(order.created_at),
           },
           loading: false,

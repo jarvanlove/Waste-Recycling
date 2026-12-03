@@ -50,4 +50,18 @@ function groupByStatus(orders) {
     .map((status) => Object.assign({ status, orders: byStatus[status] }, STATUS_META[status]));
 }
 
-module.exports = { statusMeta, summaryLine, methodLine, groupByStatus, timeText };
+// 金额视图：有结算记录显示实付，否则预估（快照金额不冒充实付）
+function amountView(order) {
+  if (order && order.settled_amount) {
+    return { label: "实付", value: order.settled_amount };
+  }
+  return { label: "预估", value: order ? order.total_estimated : "" };
+}
+
+const SETTLE_METHOD_TEXT = { wechat_transfer: "微信转账", cash: "现金" };
+
+function settleMethodText(method) {
+  return SETTLE_METHOD_TEXT[method] || "";
+}
+
+module.exports = { statusMeta, summaryLine, methodLine, groupByStatus, timeText, amountView, settleMethodText };

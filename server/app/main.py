@@ -18,7 +18,12 @@ app.add_middleware(
 
 app.include_router(prices.router, prefix="/api/prices", tags=["prices"])
 app.include_router(orders.router, prefix="/api/orders", tags=["orders"])
-app.include_router(settlements.router, prefix="/api/settlements", tags=["settlements"])
+app.include_router(
+    settlements.router,
+    prefix="/api/settlements",
+    tags=["settlements"],
+    dependencies=[Depends(require_admin)],
+)
 app.include_router(agent.router, prefix="/api/agent", tags=["agent"])
 app.include_router(
     admin_orders.router,

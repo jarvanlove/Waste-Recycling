@@ -3,7 +3,7 @@ import assert from "node:assert";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { statusMeta, summaryLine, methodLine, groupByStatus, timeText } = require("../utils/order-view.js");
+const { statusMeta, summaryLine, methodLine, groupByStatus, timeText, settleMethodText } = require("../utils/order-view.js");
 
 // statusMeta 四态
 assert.deepEqual(statusMeta("pending"), { label: "待接单", cls: "st-pending" });
@@ -45,3 +45,21 @@ assert.equal(groups[1].orders[0].id, 1);
 assert.deepEqual(groupByStatus([]), []);
 
 console.log("OK: order-view 断言通过");
+
+// ---- amountView：有结算显示实付，否则预估 ----
+const { amountView } = require("../utils/order-view.js");
+assert.deepEqual(
+  amountView({ total_estimated: "10.00", settled_amount: "9.60" }),
+  { label: "实付", value: "9.60" }
+);
+assert.deepEqual(
+  amountView({ total_estimated: "10.00", settled_amount: null }),
+  { label: "预估", value: "10.00" }
+);
+assert.deepEqual(
+  amountView({ total_estimated: "10.00" }),
+  { label: "预估", value: "10.00" }
+);
+assert.equal(settleMethodText("wechat_transfer"), "微信转账");
+assert.equal(settleMethodText("cash"), "现金");
+assert.equal(settleMethodText(null), "");

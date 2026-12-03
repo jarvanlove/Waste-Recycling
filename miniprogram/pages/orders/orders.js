@@ -1,5 +1,5 @@
 const { request } = require("../../utils/request.js");
-const { groupByStatus, summaryLine, methodLine, statusMeta, timeText } = require("../../utils/order-view.js");
+const { groupByStatus, summaryLine, methodLine, statusMeta, timeText, amountView } = require("../../utils/order-view.js");
 const config = require("../../config.js");
 
 Page({
@@ -34,9 +34,8 @@ Page({
                 time: timeText(o.created_at),
                 summary: summaryLine(o),
                 method: methodLine(o, config.SITE.name),
-                total: o.total_estimated,
-                // 结算切片落地前一律标"预估"，不把快照金额冒充实付
-                amountLabel: "预估",
+                total: amountView(o).value,
+                amountLabel: amountView(o).label,  // 有结算记录为实付，否则预估
               };
             }),
           })

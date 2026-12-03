@@ -30,7 +30,7 @@
     <!-- 明细 -->
     <view class="section-head">
       <text class="section-title">明细</text>
-      <text class="section-note">按今日价预估</text>
+      <text class="section-note">{{view.settled ? '实际称重' : '按今日价预估'}}</text>
     </view>
     <view wx:for="{{view.items}}" wx:key="category_name" class="item-row">
       <text class="item-name">{{item.category_name}}</text>
@@ -38,13 +38,17 @@
       <text class="item-amount">约 ¥{{item.amount}}</text>
     </view>
     <view class="total-row">
-      <text class="total-label">预估合计</text>
+      <text class="total-label">{{view.settled ? '实付合计' : '预估合计'}}</text>
       <text class="total-num">¥{{view.total}}</text>
     </view>
 
     <!-- 结算信息 -->
     <view class="section-head">
       <text class="section-title">结算信息</text>
+    </view>
+    <view wx:if="{{view.settleMethodText}}" class="kv-row">
+      <text class="kv-key">结算方式</text>
+      <text class="kv-val">{{view.settleMethodText}}</text>
     </view>
     <view class="kv-row">
       <text class="kv-key">结算状态</text>

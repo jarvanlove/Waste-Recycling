@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_user
-from app.models.entities import Category, Order, OrderItem, PriceItem, User
+from app.models.entities import Category, Order, OrderItem, PriceItem, Settlement, User
 from app.routers.prices import _latest_price_list
 from app.schemas import OrderCreateIn, OrderItemOut, OrderOut, OrdersOut
 
@@ -34,6 +34,9 @@ def _order_out(db: Session, order: Order) -> OrderOut:
         )
         for item, name in rows
     ]
+    settlement = db.scalar(
+        select(Settlement).where(Settlement.order_id == order.id).order_by(Settlement.id.desc()).limit(1)
+    )
     return OrderOut(
         id=order.id,
         order_no=order.order_no,
@@ -44,6 +47,8 @@ def _order_out(db: Session, order: Order) -> OrderOut:
         created_at=order.created_at,
         items=items,
         total_estimated=sum((i.amount for i in items), Decimal("0")),
+        settled_amount=settlement.amount if settlement is not None else None,
+        settle_method=settlement.method if settlement is not None else None,
     )
 
 

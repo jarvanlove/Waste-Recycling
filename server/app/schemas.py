@@ -131,14 +131,16 @@ class OrderOut(BaseModel):
     created_at: datetime
     items: list[OrderItemOut]
     total_estimated: Decimal
+    settled_amount: Decimal | None = None  # 有结算记录时为实付
+    settle_method: str | None = None
 
     @field_serializer("created_at")
     def _serialize_created_at(self, value: datetime) -> str:
         return value.isoformat()
 
-    @field_serializer("total_estimated")
-    def _serialize_total(self, value: Decimal) -> str:
-        return str(value)
+    @field_serializer("total_estimated", "settled_amount")
+    def _serialize_total(self, value: Decimal | None) -> str | None:
+        return str(value) if value is not None else None
 
 
 class OrdersOut(BaseModel):
@@ -188,3 +190,46 @@ class SlotUpdateIn(BaseModel):
         if not value:
             raise ValueError("时段不能为空")
         return value
+
+
+class SettleItemIn(BaseModel):
+    category_id: int
+    weight: Decimal | None = Field(default=None, gt=0, max_digits=10, decimal_places=2)
+    quantity: int | None = Field(default=None, gt=0, le=9999)
+    # 站长手改单价（不写价目表）；不填则取当前价目
+    unit_price: Decimal | None = Field(default=None, gt=0, max_digits=10, decimal_places=2)
+
+
+class SettlementCreateIn(BaseModel):
+    order_id: int | None = None  # None=到店散客开单；给出=上门单称重完成
+    items: list[SettleItemIn]
+    method: Literal["wechat_transfer", "cash"]
+
+    @model_validator(mode="after")
+    def _check(self) -> "SettlementCreateIn":
+        if not self.items:
+            raise ValueError("结算至少需要一条明细")
+        ids = [item.category_id for item in self.items]
+        if len(ids) != len(set(ids)):
+            raise ValueError("同一品类不允许重复")
+        return self
+
+
+class SettlementOut(BaseModel):
+    order_id: int
+    order_no: str
+    amount: Decimal
+    method: str
+
+    @field_serializer("amount")
+    def _serialize_amount(self, value: Decimal) -> str:
+        return str(value)
+
+
+class TodaySettlementOut(BaseModel):
+    count: int
+    total: Decimal
+
+    @field_serializer("total")
+    def _serialize_total(self, value: Decimal) -> str:
+        return str(value)
