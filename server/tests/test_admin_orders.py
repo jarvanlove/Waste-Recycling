@@ -124,6 +124,7 @@ def test_board_groups_and_excludes_cancelled(client, db_connection):
 
     assert body["today_settled_count"] == 1
     assert body["today_settled_total"] == "4.00"
+    assert body["done_today"][0]["settled_amount"] == "4.00", "已完成卡显示实付"
 
 
 def test_board_done_today_excludes_yesterday_settlement(client, db_connection):

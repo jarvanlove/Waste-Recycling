@@ -157,15 +157,16 @@ class BoardOrderOut(BaseModel):
     created_at: datetime
     summary: str
     total_estimated: Decimal
+    settled_amount: Decimal | None = None
     items: list[OrderItemOut]
 
     @field_serializer("created_at")
     def _serialize_created_at(self, value: datetime) -> str:
         return value.isoformat()
 
-    @field_serializer("total_estimated")
-    def _serialize_total(self, value: Decimal) -> str:
-        return str(value)
+    @field_serializer("total_estimated", "settled_amount")
+    def _serialize_total(self, value: Decimal | None) -> str | None:
+        return str(value) if value is not None else None
 
 
 class BoardOut(BaseModel):

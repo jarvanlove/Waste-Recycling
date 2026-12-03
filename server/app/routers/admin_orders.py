@@ -37,6 +37,7 @@ def _board_order(db: Session, order: Order) -> BoardOrderOut:
         created_at=out.created_at,
         summary=_summary(out.items),
         total_estimated=out.total_estimated,
+        settled_amount=out.settled_amount,
         items=out.items,
     )
 
