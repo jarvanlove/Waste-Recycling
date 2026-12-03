@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_serializer, model_validator
+from pydantic import BaseModel, Field, field_serializer, field_validator, model_validator
 
 
 class PriceItemOut(BaseModel):
@@ -143,3 +143,48 @@ class OrderOut(BaseModel):
 
 class OrdersOut(BaseModel):
     items: list[OrderOut]
+
+
+class BoardOrderOut(BaseModel):
+    id: int
+    order_no: str
+    type: str
+    status: str
+    time_slot: str | None
+    address: str | None
+    created_at: datetime
+    summary: str
+    total_estimated: Decimal
+    items: list[OrderItemOut]
+
+    @field_serializer("created_at")
+    def _serialize_created_at(self, value: datetime) -> str:
+        return value.isoformat()
+
+    @field_serializer("total_estimated")
+    def _serialize_total(self, value: Decimal) -> str:
+        return str(value)
+
+
+class BoardOut(BaseModel):
+    pending: list[BoardOrderOut]
+    accepted: list[BoardOrderOut]
+    done_today: list[BoardOrderOut]
+    today_settled_count: int
+    today_settled_total: Decimal
+
+    @field_serializer("today_settled_total")
+    def _serialize_total(self, value: Decimal) -> str:
+        return str(value)
+
+
+class SlotUpdateIn(BaseModel):
+    time_slot: str
+
+    @field_validator("time_slot")
+    @classmethod
+    def _strip_nonempty(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("时段不能为空")
+        return value
