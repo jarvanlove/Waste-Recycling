@@ -46,3 +46,24 @@ export async function fetchChanges(categoryId?: number): Promise<PriceChange[]> 
   });
   return resp.data.items;
 }
+
+export interface TodayPriceItem {
+  category_id: number;
+  category_name: string;
+  parent_name: string | null;
+  pricing_type: string;
+  unit_price: string;
+  prev_price: string | null;
+  unit: string;
+}
+
+export interface TodayPrices {
+  date: string;
+  effective_date: string | null;
+  items: TodayPriceItem[];
+}
+
+export async function fetchTodayPrices(): Promise<TodayPrices> {
+  const resp = await http.get<TodayPrices>("/prices/today");
+  return resp.data;
+}

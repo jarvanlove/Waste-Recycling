@@ -49,3 +49,8 @@ export async function cancelOrder(id: number): Promise<void> {
 export async function updateSlot(id: number, timeSlot: string): Promise<void> {
   await http.put(`/admin/orders/${id}/slot`, { time_slot: timeSlot });
 }
+
+export async function fetchAdminOrder(id: number): Promise<BoardOrder> {
+  const resp = await http.get<BoardOrder>(`/admin/orders/${id}`);
+  return resp.data;
+}

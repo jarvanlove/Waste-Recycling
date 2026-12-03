@@ -1,3 +1,740 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+import { useRoute } from "vue-router";
+import { fetchTodayPrices, type TodayPriceItem } from "../api/prices";
+import { fetchAdminOrder } from "../api/orders";
+import {
+  createSettlement,
+  fetchTodaySummary,
+  type SettleItemIn,
+  type TodaySummary,
+} from "../api/settlements";
+
+interface BillLine {
+  key: number;
+  category_id: number;
+  name: string;
+  qty: number;
+  unit: string;
+  pricingType: string;
+  price: string;
+  amount: string; // 行级 half-up 后两位
+}
+
+const route = useRoute();
+
+const priceItems = ref<TodayPriceItem[]>([]);
+const selected = ref<TodayPriceItem | null>(null);
+const qty = ref("");
+const priceEdit = ref(""); // 手改单价；空 = 用今日价
+const bill = ref<BillLine[]>([]);
+const payMethod = ref<"wechat_transfer" | "cash">("wechat_transfer");
+const paid = ref<{ orderNo: string; amount: string; methodText: string } | null>(null);
+const paying = ref(false);
+const msg = ref("");
+const summary = ref<TodaySummary | null>(null);
+const completingOrder = ref<{ id: number; orderNo: string } | null>(null);
+let lineKey = 0;
+
+const now = new Date();
+const dateNote = `${now.getMonth() + 1}月${now.getDate()}日`;
+
+// 与服务端一致：单价(分)×数量(百分位)整数运算，行级 half-up 到分
+function lineCents(price: number, quantity: number): number {
+  const priceCents = Math.round(price * 100);
+  const qtyH = Math.round(quantity * 100);
+  const product = priceCents * qtyH;
+  return Math.floor(product / 100) + ((product % 100) >= 50 ? 1 : 0);
+}
+
+const groups = computed(() => {
+  const out: { name: string; items: TodayPriceItem[] }[] = [];
+  for (const item of priceItems.value) {
+    const name = item.parent_name ?? "其他";
+    let g = out.find((x) => x.name === name);
+    if (!g) {
+      g = { name, items: [] };
+      out.push(g);
+    }
+    g.items.push(item);
+  }
+  return out;
+});
+
+const unitPrice = computed(() => {
+  if (!selected.value) return 0;
+  const edited = parseFloat(priceEdit.value);
+  return Number.isFinite(edited) && edited > 0 ? edited : Number(selected.value.unit_price);
+});
+
+const qtyNum = computed(() => parseFloat(qty.value));
+const qtyValid = computed(() => Number.isFinite(qtyNum.value) && qtyNum.value > 0);
+const isPiece = computed(() => selected.value?.pricing_type === "unit");
+const lineAmount = computed(() =>
+  qtyValid.value ? (lineCents(unitPrice.value, qtyNum.value) / 100).toFixed(2) : "0.00",
+);
+const total = computed(() =>
+  (bill.value.reduce((s, l) => s + Math.round(Number(l.amount) * 100), 0) / 100).toFixed(2),
+);
+
+function pick(item: TodayPriceItem) {
+  selected.value = item;
+  qty.value = "";
+  priceEdit.value = "";
+  msg.value = "";
+}
+
+function addLine() {
+  msg.value = "";
+  if (!selected.value) return;
+  if (!qtyValid.value) {
+    msg.value = isPiece.value ? "请填写数量" : "请填写称重";
+    return;
+  }
+  if (isPiece.value && !Number.isInteger(qtyNum.value)) {
+    msg.value = "「" + selected.value.category_name + "」按件计价，数量需为整数";
+    return;
+  }
+  if (!isPiece.value && !/^\d+(\.\d{1,2})?$/.test(String(qty.value).trim())) {
+    msg.value = "称重最多两位小数";
+    return;
+  }
+  bill.value.push({
+    key: ++lineKey,
+    category_id: selected.value.category_id,
+    name: selected.value.category_name,
+    qty: qtyNum.value,
+    unit: selected.value.unit,
+    pricingType: selected.value.pricing_type,
+    price: unitPrice.value.toFixed(2),
+    amount: lineAmount.value,
+  });
+  qty.value = "";
+  priceEdit.value = "";
+}
+
+function removeLine(key: number) {
+  bill.value = bill.value.filter((l) => l.key !== key);
+}
+
+async function reloadSummary() {
+  summary.value = await fetchTodaySummary();
+}
+
+async function confirmPay() {
+  if (bill.value.length === 0 || paying.value || paid.value) return;
+  paying.value = true;
+  msg.value = "";
+  const items: SettleItemIn[] = bill.value.map((l) =>
+    l.pricingType === "unit"
+      ? { category_id: l.category_id, quantity: l.qty, unit_price: l.price }
+      : { category_id: l.category_id, weight: String(l.qty), unit_price: l.price },
+  );
+  try {
+    const result = await createSettlement({
+      order_id: completingOrder.value ? completingOrder.value.id : null,
+      items,
+      method: payMethod.value,
+    });
+    paid.value = {
+      orderNo: result.order_no,
+      amount: result.amount,
+      methodText: result.method === "cash" ? "现金" : "微信转账",
+    };
+    await reloadSummary();
+  } catch (err: unknown) {
+    const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+    msg.value = typeof detail === "string" ? detail : "入账失败，请重试";
+  } finally {
+    paying.value = false;
+  }
+}
+
+function resetOrder() {
+  bill.value = [];
+  paid.value = null;
+  qty.value = "";
+  priceEdit.value = "";
+  msg.value = "";
+  completingOrder.value = null;
+}
+
+onMounted(async () => {
+  try {
+    const today = await fetchTodayPrices();
+    priceItems.value = today.items;
+    if (today.items.length > 0) selected.value = today.items[0];
+    await reloadSummary();
+    const orderId = Number(route.query.order);
+    if (Number.isInteger(orderId) && orderId > 0) {
+      const order = await fetchAdminOrder(orderId);
+      completingOrder.value = { id: order.id, orderNo: order.order_no };
+      bill.value = order.items.map((it) => ({
+        key: ++lineKey,
+        category_id: it.category_id,
+        name: it.category_name,
+        qty: it.pricing_type === "unit" ? (it.quantity ?? 0) : Number(it.weight),
+        unit: it.unit,
+        pricingType: it.pricing_type,
+        price: it.unit_price,
+        amount: it.amount,
+      }));
+    }
+  } catch {
+    msg.value = "加载失败，请刷新重试";
+  }
+});
+
+const fmt = (v: string | number) => Number(v).toFixed(2);
+const fmtPrice = (v: string | number) => {
+  const n = Number(v);
+  return Number.isInteger(n) ? String(n) : n.toFixed(2);
+};
+</script>
+
 <template>
-  <div class="page-title">称重结算台（骨架）</div>
+  <div class="desk-page">
+    <div class="head-row">
+      <span class="head-title">称重结算台</span>
+      <span class="head-note">今日价 · {{ dateNote }}，报价以实际称重日为准</span>
+    </div>
+
+    <div class="cols">
+      <!-- 左：品类 -->
+      <div class="cat-col">
+        <div class="col-label">品类</div>
+        <div v-for="g in groups" :key="g.name">
+          <div class="cat-group-label">{{ g.name }}</div>
+          <div
+            v-for="it in g.items"
+            :key="it.category_id"
+            class="cat-item"
+            :class="{ 'cat-item-on': selected?.category_id === it.category_id }"
+            @click="pick(it)"
+          >
+            <span>{{ it.category_name }}</span>
+            <span class="cat-item-price">¥{{ fmtPrice(it.unit_price) }}/{{ it.unit }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 中：称重 -->
+      <div class="weigh-col">
+        <div class="sel-name">
+          {{ selected?.category_name ?? "—" }}（{{ isPiece ? "按件计" : "按重计" }}）
+        </div>
+        <div class="big-input-row">
+          <input
+            v-model="qty"
+            class="big-input"
+            type="number"
+            min="0"
+            :step="isPiece ? '1' : '0.1'"
+            placeholder="0"
+          />
+          <span class="big-unit">{{ isPiece ? "台" : "kg" }}</span>
+        </div>
+        <div class="price-row">
+          <span>今日单价 ¥</span>
+          <input v-model="priceEdit" class="price-input" type="number" min="0" step="0.1" :placeholder="selected ? String(selected.unit_price) : ''" />
+          <span>/ {{ selected?.unit ?? "" }}（可手改）</span>
+        </div>
+        <div class="amount-label">本行金额</div>
+        <span class="amount">¥ {{ lineAmount }}</span>
+        <button class="add-btn" :class="{ 'add-btn-disabled': !qtyValid }" @click="addLine">加入明细</button>
+        <div v-if="msg" class="desk-msg">{{ msg }}</div>
+      </div>
+
+      <!-- 右：本单 -->
+      <div class="bill-col">
+        <div class="col-label">本单明细</div>
+
+        <div v-if="paid" class="paid-box">
+          <div class="paid-head">
+            <svg width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0">
+              <circle cx="8" cy="8" r="7" fill="none" stroke="#2F5D3A" stroke-width="1.2" />
+              <path d="M4.8 8.2 L7.2 10.5 L11.4 5.8" fill="none" stroke="#2F5D3A" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span class="paid-title">已入账</span>
+          </div>
+          <div class="paid-detail">
+            单号 {{ paid.orderNo }}<br />
+            实付 <span class="paid-amt">¥ {{ fmt(paid.amount) }}</span>（{{ paid.methodText }}）
+          </div>
+          <button class="again-btn" @click="resetOrder">再开一单</button>
+        </div>
+
+        <div v-else>
+          <div v-if="completingOrder" class="completing-note">
+            完成订单 {{ completingOrder.orderNo }} — 明细已按预估预载，请按实际称重修正
+          </div>
+          <div v-if="bill.length === 0" class="bill-empty">还没有明细 — 称重后点「加入明细」</div>
+          <div v-for="l in bill" :key="l.key" class="bill-row">
+            <span class="bill-name">{{ l.name }}</span>
+            <span class="bill-qty">{{ l.qty }}{{ l.unit }} × ¥{{ fmtPrice(l.price) }}</span>
+            <span class="bill-amt">¥{{ fmt(l.amount) }}</span>
+            <button class="bill-del" title="删除此行" @click="removeLine(l.key)">×</button>
+          </div>
+          <div class="total-row">
+            <span class="total-label">合计</span>
+            <span class="total-num">¥ {{ total }}</span>
+          </div>
+
+          <div class="field-label">结算方式</div>
+          <div class="radio-row">
+            <label class="radio-item" @click="payMethod = 'wechat_transfer'">
+              <span class="radio-dot" :class="{ 'radio-dot-on': payMethod === 'wechat_transfer' }">
+                <span v-if="payMethod === 'wechat_transfer'" class="radio-inner"></span>
+              </span>
+              微信转账
+            </label>
+            <label class="radio-item" @click="payMethod = 'cash'">
+              <span class="radio-dot" :class="{ 'radio-dot-on': payMethod === 'cash' }">
+                <span v-if="payMethod === 'cash'" class="radio-inner"></span>
+              </span>
+              现金
+            </label>
+          </div>
+
+          <button
+            class="pay-btn"
+            :class="{ 'pay-btn-disabled': bill.length === 0 || paying }"
+            @click="confirmPay"
+          >
+            {{ paying ? "入账中…" : "确认收款" }}
+          </button>
+          <div v-if="paying" class="pay-progress"><div class="pay-progress-bar"></div></div>
+        </div>
+
+        <div class="summary">
+          <span>今日摘要：已收 <span class="summary-num">{{ summary?.count ?? 0 }}</span> 单</span>
+          <span>已付 <span class="summary-num">¥ {{ fmt(summary?.total ?? "0") }}</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
 </template>
+
+<style scoped>
+/* 与原型 dir-1-admin deskStyles 一致 */
+.desk-page {
+  background: #fafaf7;
+  min-height: 100%;
+  padding: 28px 32px 32px;
+  color: #1a1a18;
+}
+
+.head-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #1a1a18;
+}
+
+.head-title {
+  font-size: 18px;
+  letter-spacing: 0.1em;
+}
+
+.head-note {
+  font-size: 14px;
+  color: #55534c;
+  letter-spacing: 0.05em;
+}
+
+.cols {
+  display: flex;
+  gap: 28px;
+  margin-top: 24px;
+  align-items: flex-start;
+}
+
+.col-label {
+  font-size: 12px;
+  color: #55534c;
+  letter-spacing: 0.2em;
+  margin-bottom: 10px;
+}
+
+.cat-col {
+  width: 250px;
+  flex-shrink: 0;
+}
+
+.cat-group-label {
+  font-size: 12px;
+  color: #55534c;
+  letter-spacing: 0.25em;
+  padding: 14px 0 4px;
+}
+
+.cat-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 8px 0 8px 12px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+  font-size: 14px;
+}
+
+.cat-item-on {
+  border-left: 2px solid #2f5d3a;
+  color: #2f5d3a;
+}
+
+.cat-item-price {
+  font-family: "Noto Serif SC", serif;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.weigh-col {
+  flex: 1;
+  min-width: 0;
+  border-left: 1px solid rgba(26, 26, 24, 0.16);
+  padding-left: 28px;
+}
+
+.sel-name {
+  font-size: 14px;
+  color: #55534c;
+  letter-spacing: 0.1em;
+}
+
+.big-input-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 14px;
+  border-bottom: 1px solid #1a1a18;
+  padding-bottom: 8px;
+}
+
+.big-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  font-family: "Noto Serif SC", serif;
+  font-size: 56px;
+  color: #1a1a18;
+  text-align: right;
+  outline: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.big-unit {
+  font-size: 16px;
+  color: #55534c;
+  flex-shrink: 0;
+}
+
+.price-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  font-size: 14px;
+  color: #55534c;
+}
+
+.price-input {
+  width: 90px;
+  border: none;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.16);
+  background: transparent;
+  font-family: "Noto Serif SC", serif;
+  font-size: 18px;
+  color: #1a1a18;
+  text-align: center;
+  padding: 2px 0;
+  outline: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.amount-label {
+  font-size: 12px;
+  color: #55534c;
+  letter-spacing: 0.2em;
+  margin-top: 34px;
+}
+
+.amount {
+  display: block;
+  font-family: "Noto Serif SC", serif;
+  font-size: 72px;
+  font-weight: 600;
+  color: #2f5d3a;
+  line-height: 1.15;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.add-btn {
+  margin-top: 22px;
+  height: 48px;
+  padding: 0 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #1a1a18;
+  color: #1a1a18;
+  font-size: 15px;
+  letter-spacing: 0.2em;
+  background: transparent;
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.add-btn-disabled {
+  border: 1px solid rgba(26, 26, 24, 0.16);
+  color: #6e6c64;
+}
+
+.desk-msg {
+  margin-top: 14px;
+  font-size: 14px;
+  color: #8a3b2e;
+}
+
+.bill-col {
+  width: 330px;
+  flex-shrink: 0;
+  border-left: 1px solid rgba(26, 26, 24, 0.16);
+  padding-left: 28px;
+  display: flex;
+  flex-direction: column;
+}
+
+.completing-note {
+  font-size: 12px;
+  color: #55534c;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+}
+
+.bill-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+  font-size: 14px;
+}
+
+.bill-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.bill-qty {
+  color: #55534c;
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.bill-amt {
+  font-family: "Noto Serif SC", serif;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.bill-del {
+  width: 44px;
+  height: 44px;
+  margin: -10px -12px -10px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #55534c;
+  font-size: 16px;
+  cursor: pointer;
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+}
+
+.bill-empty {
+  padding: 22px 0;
+  font-size: 14px;
+  color: #55534c;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+}
+
+.total-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 14px 0 4px;
+}
+
+.total-label {
+  font-size: 14px;
+}
+
+.total-num {
+  font-family: "Noto Serif SC", serif;
+  font-size: 34px;
+  font-weight: 600;
+  color: #2f5d3a;
+  font-variant-numeric: tabular-nums;
+}
+
+.field-label {
+  font-size: 12px;
+  color: #55534c;
+  letter-spacing: 0.2em;
+  margin-top: 20px;
+}
+
+.radio-row {
+  display: flex;
+  gap: 20px;
+  margin-top: 8px;
+}
+
+.radio-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.radio-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid #1a1a18;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.radio-dot-on {
+  border: 1px solid #2f5d3a;
+}
+
+.radio-inner {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2f5d3a;
+}
+
+.pay-btn {
+  margin-top: 22px;
+  height: 52px;
+  width: 100%;
+  background: #2f5d3a;
+  color: #fafaf7;
+  font-size: 16px;
+  letter-spacing: 0.3em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.pay-btn-disabled {
+  background: #fafaf7;
+  color: #6e6c64;
+  border: 1px solid rgba(26, 26, 24, 0.16);
+  cursor: default;
+}
+
+.pay-progress {
+  margin-top: 8px;
+  height: 2px;
+  background: rgba(26, 26, 24, 0.1);
+  overflow: hidden;
+}
+
+.pay-progress-bar {
+  height: 100%;
+  width: 40%;
+  background: #2f5d3a;
+  animation: pay-progress 650ms ease-out infinite;
+}
+
+@keyframes pay-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(350%);
+  }
+}
+
+.summary {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(26, 26, 24, 0.16);
+  font-size: 14px;
+  color: #55534c;
+  display: flex;
+  justify-content: space-between;
+}
+
+.summary-num {
+  font-family: "Noto Serif SC", serif;
+  color: #1a1a18;
+  font-variant-numeric: tabular-nums;
+}
+
+.paid-box {
+  padding: 26px 0 8px;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+}
+
+.paid-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.paid-title {
+  font-size: 15px;
+  color: #2f5d3a;
+  letter-spacing: 0.15em;
+}
+
+.paid-detail {
+  font-size: 14px;
+  color: #55534c;
+  margin-top: 10px;
+  line-height: 1.9;
+}
+
+.paid-amt {
+  font-family: "Noto Serif SC", serif;
+  font-weight: 600;
+  color: #2f5d3a;
+  font-variant-numeric: tabular-nums;
+}
+
+.again-btn {
+  margin-top: 16px;
+  font-size: 14px;
+  color: #1a1a18;
+  border: none;
+  border-bottom: 1px solid #1a1a18;
+  padding: 0 0 2px;
+  cursor: pointer;
+  display: inline-block;
+  background: transparent;
+  font-family: inherit;
+}
+</style>

@@ -190,3 +190,16 @@ def test_reslot_updates_and_rejects_done(client, db_connection):
     _set_status(db_connection, order["id"], "done")
     assert client.put(f"/api/admin/orders/{order['id']}/slot", headers=ADMIN,
                       json={"time_slot": "明天下午 14:00–17:00"}).status_code == 409
+
+
+def test_admin_order_detail_for_preload(client, db_connection):
+    """结算台预载：管理端单查（任意状态），他人无关；不存在 404。"""
+    _clear(db_connection)
+    paper = _make_priced_category(db_connection, "预载纸板", "0.80")
+    order = _create_order(client, paper.id)
+    resp = client.get(f"/api/admin/orders/{order['id']}", headers=ADMIN)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["summary"] == "预载纸板 12.5kg"
+    assert body["items"][0]["weight"] == "12.50"
+    assert client.get("/api/admin/orders/999999", headers=ADMIN).status_code == 404

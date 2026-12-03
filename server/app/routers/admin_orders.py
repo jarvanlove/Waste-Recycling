@@ -72,6 +72,15 @@ def board(db: Session = Depends(get_db)) -> BoardOut:
     )
 
 
+@router.get("/{order_id}")
+def get_order(order_id: int, db: Session = Depends(get_db)) -> BoardOrderOut:
+    """结算台预载用单查（不限状态）。"""
+    order = db.get(Order, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="订单不存在")
+    return _board_order(db, order)
+
+
 def _transition(db: Session, order_id: int, from_status: str, to_status: str, conflict_msg: str) -> OrderOut:
     """条件更新防并发：只有仍是期望前态才迁移，否则 409（与小程序取消对称）。"""
     order = db.get(Order, order_id)
