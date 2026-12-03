@@ -12,6 +12,7 @@ from app.models.entities import (
     PriceChangeLog,
     PriceItem,
     PriceList,
+    Settlement,
     User,
 )
 
@@ -20,6 +21,7 @@ H = {"X-Openid": OPENID}
 
 
 def _clear(db: Session) -> None:
+    db.execute(delete(Settlement))
     db.execute(delete(OrderItem))
     db.execute(delete(Order))
     db.execute(delete(User).where(User.openid.like("test-openid-%")))

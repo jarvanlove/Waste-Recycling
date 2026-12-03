@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)" || exit 1
 export PATH="/c/Work/application/NodeJs:$PATH"
 export PGPASSWORD=waste PGCLIENTENCODING=UTF8
+export ADMIN_TOKEN=dev-admin-token
 PG_BIN="/c/Work/application/PostgreSQL/16/bin"
 PY="$ROOT/server/.venv/Scripts/python.exe"
 BASE="http://localhost:8010"
@@ -29,6 +30,22 @@ curl -s -X POST -H "X-Openid: verify-smoke-user" "$BASE/api/orders/$OID/cancel" 
 # 无 openid 401；他人详情 404
 test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/orders/mine")" = "401"
 test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Openid: verify-other-user' "$BASE/api/orders/$OID")" = "404"
+
+# 管理端看板/结算回环
+AH="X-Admin-Token: dev-admin-token"
+test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/admin/orders/board")" = "401"
+OID2=$(curl -s -X POST -H "X-Openid: verify-smoke-user" -H "Content-Type: application/json" "$BASE/api/orders" \
+  -d "{\"type\":\"dropoff\",\"items\":[{\"category_id\":$CID,\"weight\":\"3\"}]}" \
+  | "$PY" -c "import sys,json;print(json.load(sys.stdin)['id'])")
+curl -s -H "$AH" "$BASE/api/admin/orders/board" | grep -q "\"id\":$OID2"
+curl -s -X POST -H "$AH" "$BASE/api/admin/orders/$OID2/accept" | grep -q '"status":"accepted"'
+curl -s -X POST -H "$AH" -H "Content-Type: application/json" "$BASE/api/settlements" \
+  -d "{\"order_id\":$OID2,\"items\":[{\"category_id\":$CID,\"weight\":\"2.8\"}],\"method\":\"cash\"}" | grep -q '"amount"'
+curl -s -H "X-Openid: verify-smoke-user" "$BASE/api/orders/$OID2" | grep -q '"settled_amount"'
+# 到店散客开单 + 今日摘要
+curl -s -X POST -H "$AH" -H "Content-Type: application/json" "$BASE/api/settlements" \
+  -d "{\"items\":[{\"category_id\":$CID,\"weight\":\"1.5\"}],\"method\":\"wechat_transfer\"}" | grep -q '"order_no":"R'
+curl -s -H "$AH" "$BASE/api/settlements/today" | grep -q '"count"'
 
 # 测试套件
 cd "$ROOT/server" && ./.venv/Scripts/python.exe -m pytest 2>&1 | tail -1

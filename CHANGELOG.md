@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## [0.4.0-admin-desk] - 2026-12-03
+
+### 功能
+- 管理端订单看板：三列（待接单/已接单/已完成·今日）、概览行（待接 N · 今日完成 N · 已付 ¥X）、接单/取消（二次确认）/改时间（6 时段循环）/"完成"跳转结算台预载
+- 管理端称重结算台：品类树选品 → 衬线大输入称重（单价可手改）→ 明细/合计 → 微信转账或现金 → 确认收款入账（已入账盒 + 再开一单）+ 今日摘要
+- 看板 API：`GET /api/admin/orders/board`（含明细供预载）、`GET /{id}` 单查、`POST /{id}/accept|cancel`、`PUT /{id}/slot`——全部条件更新防并发（与用户取消对称）
+- 结算 API（填实 501 存根）：`POST /api/settlements` 双模式——order_id=None 到店散客开单（type=walkin、user_id NULL、创建即 done）；带 order_id 上门单称重完成（实际明细整体替换预估、accepted→done 条件更新）；`GET /api/settlements/today` 今日摘要；单价可手改（不写价目表）
+- 小程序显示真实结算：`OrderOut` 带 settled_amount/settle_method；列表/详情有结算显示"实付"与结算方式，明细注记"实际称重"
+- verify-orders.sh 扩展管理端回环（下单→接单→结算→mp 见实付；散客开单；401）
+
+### 设计原理
+- 钱必入账：done 只能由结算产生——看板"完成"不直接改状态，跳转结算台预载该单（原型为直接改状态，有意差异）
+- 原型裁定：客户"会员手机号"radio 不实现（V1 无会员体系）；单号统一 R 前缀（不用原型 QS）；"已完成"列=今日有结算的单；取消加二次确认（原型无，不可逆操作防误触）；手写便签不实现
+- 到店单按 spec 一单到底无状态流转；结算行金额沿用 half-up 两位小数 + Numeric(10,2) 上限 422
+- 行金额运算三端同规则（整数分运算）：server Decimal / mp order-form / admin DeskView
+
+### 注意事项
+- 库存流水（InventoryFlow）、流水账页、会员体系不在本切片；done 卡"详见流水账"指向后续模块
+- 老测试文件 `_clear` 补删 Settlement（外键约束，verify 脚本产生真实结算后暴露）
+- v-model on type=number 自动转 number：DeskView 校验已字符串化（jsdom 测试抓出的真实 bug）
+- 管理端 dev 需 `ADMIN_TOKEN=dev-admin-token` 起 uvicorn（前端默认发该头）；截图证据 qa/admin-desk/
+
 ## [0.3.0-orders] - 2026-12-02
 
 ### 功能
