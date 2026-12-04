@@ -63,7 +63,7 @@ const mineBody = `
   <div class="section-head"><span class="section-title">关于</span></div>
   <div class="about-row"><span class="about-label">营业时间</span><span class="about-value">${esc(config.SITE.hours)}</span></div>
   <div class="about-row"><span class="about-label">站点地址</span><div class="about-value"><div>${esc(config.SITE.addr)}</div><div>${esc(config.SITE.name)}</div></div></div>
-  <div class="footnote">结算金额以实际称重日价目为准，由站长收款后记账。</div>`;
+  <div class="footnote">结算金额以实际称重日价目为准，站长付款后记账。</div>`;
 writeFileSync(new URL("./mine-preview.html", import.meta.url), shell(wxss("mine"), mineBody));
 
 // ---------- 下单页地址区（上门收 · 地址簿 radio 列表，首项选中） ----------
