@@ -65,6 +65,28 @@ assert hit and hit[0]['kind'] == 'income' and hit[0]['amount'] == '1850.00', '�
 test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/ledger")" = "401"
 test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$AH" -H 'Content-Type: application/json' "$BASE/api/sales" -d '{"amount":"0","memo":"x","method":"cash"}')" = "422"
 
+# 地址簿回环（中文 body 走文件；每轮唯一标记防止旧记录冒充成功）
+ADDR_MARK="回环$(date +%s)"
+ADDR_JSON=$(mktemp)
+printf '%s' "{\"tag\":\"验收\",\"text\":\"青山区 验收路 ${ADDR_MARK} 号\",\"contact\":\"验收员 · 13000000000\"}" > "$ADDR_JSON"
+AID=$(curl -s -X POST -H "X-Openid: verify-smoke-user" -H "Content-Type: application/json" --data-binary @"$ADDR_JSON" "$BASE/api/addresses" \
+  | "$PY" -c "import sys,json;print(json.load(sys.stdin)['id'])")
+rm -f "$ADDR_JSON"
+export ADDR_MARK
+curl -s -H "X-Openid: verify-smoke-user" "$BASE/api/addresses" | "$PY" -c "
+import os, sys, json
+mark = os.environ['ADDR_MARK']
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))  # Windows stdin 默认 GBK，须显式 UTF-8
+hit = [a for a in body['items'] if mark in a['text']]
+assert hit and hit[0]['tag'] == '验收', '本轮新增地址必须出现在列表'
+"
+curl -s -X DELETE -H "X-Openid: verify-smoke-user" "$BASE/api/addresses/$AID" | grep -q '"ok":true'
+# 删除后 404；无 openid 401
+test "$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H 'X-Openid: verify-smoke-user' "$BASE/api/addresses/$AID")" = "404"
+test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/addresses")" = "401"
+# settled_at 随结算出现在订单详情（我的页结算记录依赖）
+curl -s -H "X-Openid: verify-smoke-user" "$BASE/api/orders/$OID2" | grep -q '"settled_at":"20'
+
 # 测试套件
 cd "$ROOT/server" && ./.venv/Scripts/python.exe -m pytest 2>&1 | tail -1
 cd "$ROOT/admin" && npm test 2>&1 | grep -E "Test Files.*passed"
@@ -74,5 +96,7 @@ node "$ROOT/miniprogram/scripts/test-group-prices.mjs"
 node "$ROOT/miniprogram/scripts/test-home-seq.mjs"
 node "$ROOT/miniprogram/scripts/test-order-form.mjs"
 node "$ROOT/miniprogram/scripts/test-order-view.mjs"
+node "$ROOT/miniprogram/scripts/test-mine-view.mjs"
+node "$ROOT/miniprogram/scripts/test-sell-address.mjs"
 
 echo "ORDERS SLICE VERIFICATION PASSED"

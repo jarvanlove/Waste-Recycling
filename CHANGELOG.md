@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## [0.6.0-mine-addresses] - 2026-12-04
+
+### 功能
+- 小程序"我的"页（按 dir-1 原型 05 我的）：用户行（52px 圆头像"青"+微信用户）、地址管理（tag chip 列表 + 行内展开新增表单 + ×删除二次确认）、结算记录（真实已结算订单：日期/摘要/衬线绿金额/方式）、关于（营业时间/站点地址）
+- 地址簿 API：新表 `addresses` + `GET/POST/DELETE /api/addresses`（本人隔离、上限 10 条 422、tag≤8/text≤120/contact≤40）
+- 下单页地址簿选择（按原型 formStyles.addrRow）：上门收时 radio 列表（绿点 scale 动画 + tag + text + contact）+ 末项"其他地址（手输）"，空簿保持手输；提交 address = "text · contact"（addressLine）或手输 trim
+- `OrderOut.settled_at`：结算时间随订单返回，我的页结算记录按 settled_at 倒序
+- verify-orders.sh 扩展地址簿 CRUD 回环（唯一标记、删后 404、401、settled_at grep）
+- UI 治理 U1 证据 qa/mine/（impl/proto 并排截图 + visual-qa + accessibility）
+
+### 设计原理
+- addressLine = "text · contact"：与流水账摘要的 `·` 切分协同，联系人电话在流水侧有固定位置
+- 不伪造：无手机号授权则不渲染尾号副标题、contact 自输原文不脱敏（原型脱敏为演示数据）
+- 删除为有意差异（原型无管理入口）：wx.showModal 确认"删除后下单时不能再选它"
+- 手输通道保留（裁定）：radio 末项"其他地址（手输）"+ 空簿兜底，地址簿拉取失败静默落回手输不阻塞下单
+- 结算记录=有结算的订单（settled_amount + settled_at 双非空），金额/方式原样映射
+
+### 注意事项
+- 地址上限 10 条为服务端硬约束（422 "地址最多保存 10 条"）
+- 结算记录暂复用 /api/orders/mine 全量（V1 单量小），量大有独立分页需求时再加专接口
+- 自绘 radio 无 role="radio"（沿用结算台裁定）；删除 × 无 aria-label（小程序读屏限制，V1 接受）
+
 ## [0.5.0-ledger] - 2026-12-03
 
 ### 功能

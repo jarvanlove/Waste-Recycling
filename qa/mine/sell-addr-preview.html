@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+<style>body { margin: 0; font-family: "Noto Sans SC", -apple-system, "PingFang SC", sans-serif; }
+/* 与原型 01 下单页一致（dir-1-mp-pages L1127-1384，px×2=rpx） */
+
+body {
+  background: #fafaf7;
+  min-height: 100vh;
+  padding-bottom: 130px;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 22px 20px 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #1a1a18;
+}
+
+.head-left {
+  display: flex;
+  align-items: baseline;
+}
+
+.section-title {
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  color: #1a1a18;
+}
+
+.section-note {
+  font-size: 12px;
+  color: #55534c;
+  margin-left: 10px;
+  letter-spacing: 0.05em;
+}
+
+.head-right {
+  display: flex;
+  align-items: baseline;
+}
+
+.head-date {
+  font-size: 12px;
+  color: #55534c;
+  margin-right: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.head-badge {
+  font-size: 12px;
+  color: #2f5d3a;
+  border: 1px solid #2f5d3a;
+  border-radius: 499.5px;
+  padding: 1px 7px;
+  letter-spacing: 0.15em;
+}
+
+/* 涨跌速览 */
+.movers {
+  display: flex;
+  justify-content: flex-end;
+  gap: 14px;
+  padding: 6px 20px 0;
+  font-size: 12px;
+  color: #55534c;
+  font-variant-numeric: tabular-nums;
+}
+
+.mover-up {
+  color: #2f5d3a;
+}
+
+.mover-down {
+  color: #55534c;
+}
+
+.state {
+  padding: 48px 0;
+  text-align: center;
+  color: #55534c;
+  font-size: 14px;
+}
+
+/* 品类行 + 勾选 */
+.cat-label {
+  font-size: 12px;
+  color: #55534c;
+  letter-spacing: 0.2em;
+  padding: 18px 20px 6px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 6px 20px;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+}
+
+.row-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.check {
+  width: 20px;
+  height: 20px;
+  border: 1px solid #1a1a18;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.check-on {
+  background: #2f5d3a;
+  border-color: #2f5d3a;
+}
+
+.check-mark {
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.row-name {
+  font-size: 15px;
+  font-weight: 400;
+  color: #1a1a18;
+}
+
+.row-name-on {
+  color: #2f5d3a;
+}
+
+.row-price-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+}
+
+.row-price {
+  font-family: "Noto Serif SC", serif;
+  font-size: 16px;
+  font-weight: 600;
+  color: #2f5d3a;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.015em;
+}
+
+.row-unit {
+  font-size: 12px;
+  color: #55534c;
+}
+
+/* 估重/数量输入行 */
+.qty-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 20px 12px 52px;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+}
+
+.qty-label {
+  font-size: 12px;
+  color: #55534c;
+  letter-spacing: 0.1em;
+}
+
+.qty-right {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.qty-input {
+  width: 84px;
+  border: none;
+  border-bottom: 1px solid #1a1a18;
+  border-radius: 3px 3px 0 0;
+  background: transparent;
+  font-family: "Noto Serif SC", serif;
+  font-size: 16px;
+  color: #1a1a18;
+  padding: 2px 4px;
+  text-align: center;
+}
+
+.qty-unit {
+  font-size: 12px;
+  color: #55534c;
+}
+
+.qty-sub {
+  font-family: "Noto Serif SC", serif;
+  font-size: 14px;
+  color: #2f5d3a;
+  min-width: 70px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 回收方式 tabs */
+.mode-tabs {
+  display: flex;
+  margin: 0 20px;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.16);
+}
+
+.mode-tab {
+  flex: 1;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  color: #55534c;
+  position: relative;
+  letter-spacing: 0.1em;
+}
+
+.mode-tab-on {
+  color: #2f5d3a;
+  font-weight: 500;
+}
+
+.mode-underline {
+  position: absolute;
+  bottom: -1px;
+  left: 24%;
+  right: 24%;
+  height: 2px;
+  background: #2f5d3a;
+  transition: transform 150ms ease-out;
+}
+
+/* 时段 chips */
+.slot-row {
+  display: flex;
+  gap: 8px;
+  padding: 14px 20px 4px;
+}
+
+.slot-chip {
+  flex: 1;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(26, 26, 24, 0.16);
+  border-radius: 3px;
+  font-size: 13px;
+  color: #1a1a18;
+  padding: 4px 2px;
+  gap: 2px;
+  box-sizing: border-box;
+}
+
+.slot-chip-on {
+  border-color: #2f5d3a;
+  color: #2f5d3a;
+}
+
+.slot-time {
+  font-size: 12px;
+  color: #55534c;
+  font-variant-numeric: tabular-nums;
+}
+
+.slot-chip-on .slot-time {
+  color: #2f5d3a;
+}
+
+/* 地址行（原型地址簿单选 → V1 手输一行，沿用行样式） */
+.addr-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 20px;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+}
+
+/* 地址簿单选行（原型 formStyles.addrRow/radio/radioDot L1262-1286） */
+.addr-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 20px;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+  box-sizing: border-box;
+}
+
+.radio {
+  width: 18px;
+  height: 18px;
+  border-radius: 499.5px;
+  border: 1px solid #1a1a18;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.radio-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 499.5px;
+  background: #2f5d3a;
+  transition: transform 120ms ease-out;
+}
+
+.addr-pick-body {
+  flex: 1;
+}
+
+.addr-pick-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.addr-pick-text {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.addr-pick-contact {
+  font-size: 12px;
+  color: #55534c;
+  margin-top: 2px;
+}
+
+.addr-tag {
+  font-size: 12px;
+  color: #2f5d3a;
+  border: 1px solid #2f5d3a;
+  border-radius: 3px;
+  padding: 1px 6px;
+  flex-shrink: 0;
+}
+
+.addr-input {
+  flex: 1;
+  font-size: 14px;
+  color: #1a1a18;
+  line-height: 1.5;
+}
+
+/* 站点卡片 */
+.station-box {
+  margin: 14px 20px 4px;
+  border: 1px solid rgba(26, 26, 24, 0.16);
+  border-radius: 6px;
+  padding: 14px 16px;
+}
+
+.station-name {
+  font-size: 15px;
+  font-weight: 500;
+  color: #1a1a18;
+}
+
+.station-addr {
+  font-size: 14px;
+  color: #55534c;
+  margin-top: 6px;
+  line-height: 1.6;
+}
+
+.nav-btn {
+  margin-top: 12px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #1a1a18;
+  border-radius: 3px;
+  font-size: 14px;
+  letter-spacing: 0.15em;
+  color: #1a1a18;
+  transition: color 40ms ease-out, background-color 100ms ease-out;
+}
+
+.nav-btn:active {
+  background: #1a1a18;
+  color: #fafaf7;
+}
+
+.nav-hint {
+  font-size: 12px;
+  color: #2f5d3a;
+  margin-top: 8px;
+  min-height: 15px;
+  text-align: center;
+}
+
+.footnote {
+  font-size: 14px;
+  color: #55534c;
+  padding: 16px 20px 4px;
+  line-height: 1.7;
+}
+
+/* 底部固定：预估金额 + 提交 */
+.footer-box {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #fafaf7;
+  border-top: 1px solid rgba(26, 26, 24, 0.16);
+  padding: 12px 20px calc(10px + env(safe-area-inset-bottom));
+}
+
+.footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.est-label {
+  font-size: 12px;
+  color: #55534c;
+  letter-spacing: 0.1em;
+}
+
+.est-num {
+  font-family: "Noto Serif SC", serif;
+  font-size: 26px;
+  font-weight: 600;
+  color: #2f5d3a;
+  line-height: 1.2;
+  letter-spacing: 0.015em;
+  font-variant-numeric: tabular-nums;
+}
+
+.est-note {
+  font-size: 12px;
+  color: #55534c;
+  margin-top: 2px;
+}
+
+.submit-btn {
+  height: 48px;
+  padding: 0 30px;
+  background: #2f5d3a;
+  color: #ffffff;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  letter-spacing: 0.2em;
+  flex-shrink: 0;
+  transition: filter 100ms ease-out;
+}
+
+.submit-btn:active {
+  filter: brightness(0.92);
+}
+
+.submit-btn-off {
+  background: #e7e7e1;
+  color: #55534c;
+}
+
+.form-msg {
+  text-align: center;
+  font-size: 12px;
+  color: #2f5d3a;
+  margin-top: 8px;
+  min-height: 15px;
+}
+</style></head><body>
+  <div class="section-head"><span class="section-title">回收方式</span><span class="section-note">两种方式，价格一样</span></div>
+  <div class="mode-tabs">
+    <div class="mode-tab mode-tab-on">上门收<div class="mode-underline" style="transform:scaleX(1)"></div></div>
+    <div class="mode-tab">送到站<div class="mode-underline" style="transform:scaleX(0)"></div></div>
+  </div>
+  <div class="slot-row">
+    <div class="slot-chip "><span>今天上午</span><span class="slot-time">9:00–12:00</span></div><div class="slot-chip slot-chip-on"><span>今天下午</span><span class="slot-time">14:00–17:00</span></div><div class="slot-chip "><span>今天晚上</span><span class="slot-time">18:00–20:00</span></div>
+  </div>
+  
+  <div class="addr-pick">
+    <div class="radio"><div class="radio-dot" style="transform:scale(1)"></div></div>
+    <div class="addr-pick-body">
+      <div class="addr-pick-top">
+        <span class="addr-tag">家</span>
+        <span class="addr-pick-text">青山区 建设一路 128 号 3 栋 502</span>
+      </div>
+      <div class="addr-pick-contact">陈女士 · 13800003721</div>
+    </div>
+  </div>
+  <div class="addr-pick">
+    <div class="radio"><div class="radio-dot" style="transform:scale(0)"></div></div>
+    <div class="addr-pick-body">
+      <div class="addr-pick-top">
+        <span class="addr-tag">父母家</span>
+        <span class="addr-pick-text">青山区 和平大道 66 号 1 栋 301</span>
+      </div>
+      <div class="addr-pick-contact">陈父 · 13900001234</div>
+    </div>
+  </div>
+  <div class="addr-pick">
+    <div class="radio"><div class="radio-dot" style="transform:scale(0)"></div></div>
+    <div class="addr-pick-body">
+      <div class="addr-pick-top"><span class="addr-pick-text">其他地址（手输）</span></div>
+    </div>
+  </div>
+  <div class="footnote">估重只是预估，最终按师傅现场称重、按称重当日价目结算。</div></body></html>

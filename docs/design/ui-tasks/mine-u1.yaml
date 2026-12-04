@@ -1,0 +1,58 @@
+schema_version: 1
+id: mine-u1
+title: 我的+地址簿：我的页（资料/地址管理/结算记录/关于）+ 下单页地址簿选择
+ui_level: U1
+stage: verification
+created_at: '2026-12-04T10:22:40+08:00'
+updated_at: '2026-12-04T10:22:47+08:00'
+scope:
+  routes: []
+  states:
+  - default
+  - loading
+  - empty
+  - error
+  viewports:
+  - 1440x900
+  - 390x844
+design_authority:
+  owner: TODO
+  sources: []
+  approved_direction: ''
+visual_direction:
+  id: dir-1-liubai-trust
+  name: 留白信任
+  tier: approved-baseline
+  selection: project_baseline
+  selection_note: ''
+  baseline_change: false
+skill_governance:
+  requested_skill: ''
+  automatic_skills:
+  - project-ui-rules
+  - ui-visual-direction-registry
+  - ui-accessibility-check
+  - ui-screenshot-check
+  explicit_skills: []
+constraints:
+  allow_new_dependencies: false
+  baseline_update_requires_approval: true
+approvals:
+  visual_direction: not_required
+  design_rfc: not_required
+  release: pending
+evidence:
+  screenshots:
+  - qa/mine/impl-mine.png
+  visual_qa_report: qa/mine/visual-qa.md
+  accessibility_reports:
+  - qa/mine/accessibility.md
+  notes:
+  - at: '2026-12-04T10:22:46+08:00'
+    note: 'impl: mine 页 + sell 地址区（qa/mine/impl-sell-addr.png）；proto: proto-mine.png
+      / proto-sell-addr.png'
+requirements:
+  requires_ui_contract: true
+  requires_direction_approval: false
+  requires_visual_evidence: true
+  description: Local UI change within the approved design system.

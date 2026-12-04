@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+<style>body { margin: 0; font-family: "Noto Sans SC", -apple-system, "PingFang SC", sans-serif; }
+/* 与原型"我的"页一致（design-demos/dir-1-mp-pages.html mineStyles L2547-2662，px×2→rpx） */
+
+body {
+  background: #fafaf7;
+  min-height: 100vh;
+  padding-bottom: 12px;
+}
+
+/* 用户行 */
+.user-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px 20px 18px;
+}
+
+.avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 499.5px;
+  border: 1px solid #1a1a18;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Noto Serif SC", serif;
+  font-size: 20px;
+  color: #2f5d3a;
+  box-sizing: border-box;
+}
+
+.user-name {
+  font-size: 16px;
+  font-weight: 400;
+}
+
+/* 节头（与 orders 页同款 mpp.sectionHead） */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 20px 20px 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #1a1a18;
+}
+
+.section-title {
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  color: #1a1a18;
+}
+
+.section-note {
+  font-size: 12px;
+  color: #55534c;
+  letter-spacing: 0.05em;
+}
+
+.state {
+  padding: 24px 20px;
+  text-align: center;
+  color: #55534c;
+  font-size: 14px;
+}
+
+/* 地址行 */
+.addr-row {
+  padding: 12px 20px;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+}
+
+.addr-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.addr-tag {
+  font-size: 12px;
+  color: #2f5d3a;
+  border: 1px solid #2f5d3a;
+  border-radius: 3px;
+  padding: 1px 6px;
+  flex-shrink: 0;
+}
+
+.addr-text {
+  font-size: 14px;
+  flex: 1;
+}
+
+.addr-del {
+  font-size: 16px;
+  color: #55534c;
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+
+.addr-contact {
+  font-size: 12px;
+  color: #55534c;
+  margin-top: 4px;
+}
+
+/* + 新增地址（44px 描边按钮） */
+.add-addr {
+  margin: 12px 20px 4px;
+  height: 44px;
+  border: 1px solid rgba(26, 26, 24, 0.16);
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  color: #55534c;
+  letter-spacing: 0.1em;
+}
+
+.add-addr:active {
+  color: #1a1a18;
+  border-color: #1a1a18;
+}
+
+/* 行内新增表单 */
+.addr-form {
+  margin: 12px 20px 4px;
+  border: 1px solid rgba(26, 26, 24, 0.16);
+  border-radius: 3px;
+  padding: 12px;
+}
+
+.form-input {
+  height: 36px;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+  font-size: 14px;
+}
+
+.form-btns {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.form-btn {
+  flex: 1;
+  height: 40px;
+  border-radius: 3px;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.form-btn::after {
+  border: none;
+}
+
+.form-btn-solid {
+  background: #2f5d3a;
+  color: #fafaf7;
+}
+
+.form-btn-line {
+  background: transparent;
+  border: 1px solid rgba(26, 26, 24, 0.16);
+  color: #55534c;
+}
+
+.addr-msg {
+  text-align: center;
+  font-size: 12px;
+  color: #2f5d3a;
+  min-height: 15px;
+  margin-top: 6px;
+}
+
+/* 结算记录 */
+.rec-empty {
+  padding: 16px 20px;
+  font-size: 14px;
+  color: #55534c;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+}
+
+.rec-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 20px;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+  gap: 12px;
+}
+
+.rec-date {
+  font-size: 14px;
+}
+
+.rec-summary {
+  font-size: 12px;
+  color: #55534c;
+  margin-top: 3px;
+}
+
+.rec-right {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.rec-amount {
+  font-family: "Noto Serif SC", serif;
+  font-size: 16px;
+  font-weight: 600;
+  color: #2f5d3a;
+  letter-spacing: 0.015em;
+  font-variant-numeric: tabular-nums;
+}
+
+.rec-method {
+  font-size: 12px;
+  color: #55534c;
+  margin-top: 3px;
+}
+
+/* 关于 */
+.about-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 11px 20px;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+  gap: 14px;
+}
+
+.about-label {
+  font-size: 12px;
+  color: #55534c;
+  letter-spacing: 0.1em;
+  flex-shrink: 0;
+}
+
+.about-value {
+  font-size: 14px;
+  text-align: right;
+  line-height: 1.6;
+}
+
+.footnote {
+  font-size: 14px;
+  color: #55534c;
+  padding: 14px 20px 8px;
+  line-height: 1.7;
+}
+</style></head><body>
+  <div class="user-row">
+    <div class="avatar">青</div>
+    <div><div class="user-name">微信用户</div></div>
+  </div>
+  <div class="section-head"><span class="section-title">地址管理</span><span class="section-note">2 条</span></div>
+  
+  <div class="addr-row">
+    <div class="addr-top">
+      <span class="addr-tag">家</span>
+      <span class="addr-text">青山区 建设一路 128 号 3 栋 502</span>
+      <span class="addr-del">×</span>
+    </div>
+    <div class="addr-contact">陈女士 · 13800003721</div>
+  </div>
+  <div class="addr-row">
+    <div class="addr-top">
+      <span class="addr-tag">父母家</span>
+      <span class="addr-text">青山区 和平大道 66 号 1 栋 301</span>
+      <span class="addr-del">×</span>
+    </div>
+    <div class="addr-contact">陈父 · 13900001234</div>
+  </div>
+  <div class="add-addr">+ 新增地址</div>
+  <div class="addr-msg"></div>
+  <div class="section-head"><span class="section-title">结算记录</span><span class="section-note">线下结算 · 系统记账</span></div>
+  
+  <div class="rec-row">
+    <div>
+      <div class="rec-date">12月4日</div>
+      <div class="rec-summary">纸板 9.5kg</div>
+    </div>
+    <div class="rec-right">
+      <div class="rec-amount">¥7.60</div>
+      <div class="rec-method">现金</div>
+    </div>
+  </div>
+  <div class="section-head"><span class="section-title">关于</span></div>
+  <div class="about-row"><span class="about-label">营业时间</span><span class="about-value">周一至周日 8:30–19:30</span></div>
+  <div class="about-row"><span class="about-label">站点地址</span><div class="about-value"><div>青山区 建设一路 128 号</div><div>青山回收站</div></div></div>
+  <div class="footnote">结算金额以实际称重日价目为准，由站长收款后记账。</div></body></html>
