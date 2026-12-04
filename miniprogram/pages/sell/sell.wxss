@@ -286,6 +286,58 @@
   border-bottom: 2rpx solid rgba(26, 26, 24, 0.1);
 }
 
+/* 地址簿单选行（原型 formStyles.addrRow/radio/radioDot L1262-1286） */
+.addr-pick {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  min-height: 104rpx;
+  padding: 16rpx 40rpx;
+  border-bottom: 2rpx solid rgba(26, 26, 24, 0.1);
+  box-sizing: border-box;
+}
+
+.radio {
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 999rpx;
+  border: 2rpx solid #1a1a18;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.radio-dot {
+  width: 20rpx;
+  height: 20rpx;
+  border-radius: 999rpx;
+  background: #2f5d3a;
+  transition: transform 120ms ease-out;
+}
+
+.addr-pick-body {
+  flex: 1;
+}
+
+.addr-pick-top {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.addr-pick-text {
+  font-size: 28rpx;
+  line-height: 1.5;
+}
+
+.addr-pick-contact {
+  font-size: 24rpx;
+  color: #55534c;
+  margin-top: 4rpx;
+}
+
 .addr-tag {
   font-size: 24rpx;
   color: #2f5d3a;

@@ -86,7 +86,28 @@
           <text class="slot-time">{{item.time}}</text>
         </view>
       </view>
-      <view class="addr-row">
+      <!-- 有地址簿：radio 列表 + 末项手输；空簿保持手输 -->
+      <block wx:if="{{addresses.length > 0}}">
+        <view class="addr-pick" wx:for="{{addresses}}" wx:key="id" data-idx="{{index}}" bindtap="onAddrSelect">
+          <view class="radio"><view class="radio-dot" style="transform: scale({{addrSel === index ? 1 : 0}})"></view></view>
+          <view class="addr-pick-body">
+            <view class="addr-pick-top">
+              <text class="addr-tag">{{item.tag}}</text>
+              <text class="addr-pick-text">{{item.text}}</text>
+            </view>
+            <view class="addr-pick-contact">{{item.contact}}</view>
+          </view>
+        </view>
+        <view class="addr-pick" data-idx="manual" bindtap="onAddrSelect">
+          <view class="radio"><view class="radio-dot" style="transform: scale({{addrSel === 'manual' ? 1 : 0}})"></view></view>
+          <view class="addr-pick-body">
+            <view class="addr-pick-top">
+              <text class="addr-pick-text">其他地址（手输）</text>
+            </view>
+          </view>
+        </view>
+      </block>
+      <view class="addr-row" wx:if="{{addresses.length === 0 || addrSel === 'manual'}}">
         <text class="addr-tag">上门</text>
         <input
           class="addr-input"

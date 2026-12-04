@@ -1,6 +1,6 @@
 const { request } = require("../../utils/request.js");
 const { groupPrices } = require("../../utils/group-prices.js");
-const { togglePick, setQty, buildItems, estimatedTotal, topMovers, lineAmountText, validateForSubmit } = require("../../utils/order-form.js");
+const { togglePick, setQty, buildItems, estimatedTotal, topMovers, lineAmountText, validateForSubmit, resolveSubmitAddress, MANUAL_ADDRESS } = require("../../utils/order-form.js");
 const config = require("../../config.js");
 
 Page({
@@ -13,6 +13,8 @@ Page({
     slots: config.SLOTS.map((s) => ({ label: s, day: s.slice(0, 4), time: s.slice(5) })),
     slot: config.SLOTS[1],
     address: "",
+    addresses: [],
+    addrSel: 0, // 地址簿索引；MANUAL_ADDRESS = 其他地址（手输）
     site: config.SITE,
     hint: "",
     total: "0.00",
@@ -29,6 +31,20 @@ Page({
   },
   onShow() {
     this.loadPrices();
+    this.loadAddresses();
+  },
+  loadAddresses() {
+    // 地址簿拉取失败不阻塞下单：静默落回手输
+    request({ url: "/api/addresses" })
+      .then((body) => {
+        const items = body.items || [];
+        const addrSel = this.data.addrSel;
+        this.setData({
+          addresses: items,
+          addrSel: addrSel === MANUAL_ADDRESS || items[addrSel] ? addrSel : (items.length ? 0 : MANUAL_ADDRESS),
+        });
+      })
+      .catch(() => {});
   },
   loadPrices() {
     const seq = (this._reqSeq = (this._reqSeq || 0) + 1);
@@ -105,6 +121,9 @@ Page({
   onAddressInput(e) {
     this.setData({ address: e.detail.value });
   },
+  onAddrSelect(e) {
+    this.setData({ addrSel: e.currentTarget.dataset.idx });
+  },
   onCopyAddr() {
     wx.setClipboardData({
       data: `${this.data.site.name} ${this.data.site.addr}`,
@@ -124,9 +143,14 @@ Page({
       this.setData({ msg: invalid });
       return;
     }
-    if (this.data.mode === "home" && !this.data.address.trim()) {
-      this.setData({ msg: "请填写上门地址（含联系人与电话）" });
-      return;
+    let homeAddress = null;
+    if (this.data.mode === "home") {
+      const resolved = resolveSubmitAddress(this.data.addresses, this.data.addrSel, this.data.address);
+      if (resolved.error) {
+        this.setData({ msg: resolved.error });
+        return;
+      }
+      homeAddress = resolved.address;
     }
     this.setData({ submitting: true, msg: "" });
     request({
@@ -135,7 +159,7 @@ Page({
       data: {
         type: this.data.mode === "home" ? "pickup" : "dropoff",
         time_slot: this.data.mode === "home" ? this.data.slot : null,
-        address: this.data.mode === "home" ? this.data.address.trim() : null,
+        address: homeAddress,
         items,
       },
     })

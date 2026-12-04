@@ -1,5 +1,6 @@
 // 下单页纯函数：勾选状态、估重输入校验、明细构建、预估金额、涨跌速览。
 // 不依赖 wx，node 可直测；页面负责 setData 与请求。
+const { addressLine } = require("./mine-view.js");
 
 function togglePick(picked, name) {
   const next = Object.assign({}, picked);
@@ -97,4 +98,17 @@ function topMovers(items) {
   return out;
 }
 
-module.exports = { togglePick, setQty, buildItems, estimatedTotal, topMovers, lineAmountText, validateForSubmit };
+// 上门地址提交闸门：有地址簿用选中项（addressLine 格式），"其他地址"或空簿用手输 trim
+const MANUAL_ADDRESS = "manual";
+
+function resolveSubmitAddress(addresses, selected, manualText) {
+  const list = addresses || [];
+  if (selected !== MANUAL_ADDRESS && list[selected]) {
+    return { address: addressLine(list[selected]) };
+  }
+  const manual = (manualText || "").trim();
+  if (!manual) return { error: "请填写上门地址（含联系人与电话）" };
+  return { address: manual };
+}
+
+module.exports = { togglePick, setQty, buildItems, estimatedTotal, topMovers, lineAmountText, validateForSubmit, resolveSubmitAddress, MANUAL_ADDRESS };
