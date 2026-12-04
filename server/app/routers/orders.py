@@ -49,6 +49,7 @@ def _order_out(db: Session, order: Order) -> OrderOut:
         total_estimated=sum((i.amount for i in items), Decimal("0")),
         settled_amount=settlement.amount if settlement is not None else None,
         settle_method=settlement.method if settlement is not None else None,
+        settled_at=settlement.created_at if settlement is not None else None,
     )
 
 

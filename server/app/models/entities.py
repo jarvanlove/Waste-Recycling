@@ -17,6 +17,19 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class Address(Base):
+    """用户地址簿条目（tag 如 家/公司；contact 为联系人+电话一行）。"""
+
+    __tablename__ = "addresses"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    tag: Mapped[str]
+    text: Mapped[str]
+    contact: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class Category(Base):
     __tablename__ = "categories"
 
