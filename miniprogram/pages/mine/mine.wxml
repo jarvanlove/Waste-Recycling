@@ -7,13 +7,12 @@
     </view>
   </view>
 
-  <view wx:if="{{loadFailed}}" class="state">加载失败，请稍后重试</view>
-
   <!-- 地址管理 -->
   <view class="section-head">
     <text class="section-title">地址管理</text>
     <text class="section-note">{{addresses.length}} 条</text>
   </view>
+  <view wx:if="{{loadFailed}}" class="state">地址加载失败，请稍后重试</view>
   <view wx:for="{{addresses}}" wx:key="id" class="addr-row">
     <view class="addr-top">
       <text class="addr-tag">{{item.tag}}</text>
@@ -31,7 +30,7 @@
       <input class="form-input" placeholder="联系人与电话" value="{{form.contact}}" data-field="contact" bindinput="onFormInput" maxlength="40" />
       <view class="form-btns">
         <button class="form-btn form-btn-solid" disabled="{{saving}}" bindtap="onAddSave">{{saving ? "保存中…" : "保存"}}</button>
-        <button class="form-btn form-btn-line" bindtap="onAddCancel">取消</button>
+        <button class="form-btn form-btn-line" disabled="{{saving}}" bindtap="onAddCancel">取消</button>
       </view>
     </view>
   </block>
@@ -43,7 +42,8 @@
     <text class="section-title">结算记录</text>
     <text class="section-note">线下结算 · 系统记账</text>
   </view>
-  <view wx:if="{{records.length === 0}}" class="rec-empty">○ 还没有结算记录</view>
+  <view wx:if="{{recFailed}}" class="rec-empty">结算记录加载失败，稍后重试</view>
+  <view wx:elif="{{records.length === 0}}" class="rec-empty">○ 还没有结算记录</view>
   <view wx:for="{{records}}" wx:key="index" class="rec-row">
     <view>
       <view class="rec-date">{{item.date}}</view>
@@ -71,5 +71,5 @@
     </view>
   </view>
 
-  <view class="footnote">结算金额以实际称重日价目为准，由站长收款后记账。</view>
+  <view class="footnote">结算金额以实际称重日价目为准，站长付款后记账。</view>
 </view>

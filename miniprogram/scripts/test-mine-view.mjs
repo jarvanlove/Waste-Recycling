@@ -34,6 +34,11 @@ const ORDERS = [
     settled_at: "2026-11-28T11:00:00", created_at: "2026-11-28T08:00:00",
     items: [{ category_name: "旧空调", pricing_type: "unit", weight: null, quantity: 1 }],
   },
+  { // 结算瞬间的混合快照：状态仍 accepted 但已带上结算字段——不进记录（计划要求 done）
+    status: "accepted", settled_amount: "8.00", settle_method: "cash",
+    settled_at: "2026-12-04T10:00:00", created_at: "2026-12-04T09:00:00",
+    items: [{ category_name: "纸板", pricing_type: "weight", weight: "10.00", quantity: null }],
+  },
 ];
 
 const records = buildSettleRecords(ORDERS);

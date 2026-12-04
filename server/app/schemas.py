@@ -281,6 +281,8 @@ class AddressIn(BaseModel):
         value = value.strip()
         if not value:
             raise ValueError("地址信息不能为空")
+        if "\x00" in value:
+            raise ValueError("地址信息含非法字符")  # NUL 会让 psycopg 写库抛 DataError → 500
         return value
 
 

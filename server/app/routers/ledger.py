@@ -1,5 +1,6 @@
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+import re
 from types import SimpleNamespace
 
 from fastapi import APIRouter, Depends
@@ -17,18 +18,25 @@ _WEEK_LABELS = ["周一", "周二", "周三", "周四", "周五", "周六", "周
 _ROWS_LIMIT = 100
 
 
+_PHONE_RUN = re.compile(r"\d{7,}")
+
+
 def _settlement_memo(settlement: Settlement, order: Order | None, items) -> str:
     """收货付款摘要：明细摘要 + 地址头（上门单且地址按 · 分隔）/ 上门收货 / 到店散客。
 
     客户常在同一自由文本里填门牌+姓名+电话：只有存在 · 分隔时才取头段，
     否则回退为「上门收货」，姓名电话不进摘要。
+    地址簿拼接保证有 · 后，头段仍可能混有整段联系信息（用户粘贴），
+    含 ≥7 位连续数字（手机号量级）即回退「上门收货」。
     """
     if order is None or order.order_no is None:
         return "收货付款 · 无关联订单"
     head = _summary(items) if items else "收货"
     if order.address:
         if "·" in order.address:
-            return f"{head} · {order.address.split('·')[0].strip()}"
+            addr_head = order.address.split("·")[0].strip()
+            if not _PHONE_RUN.search(addr_head):
+                return f"{head} · {addr_head}"
         return f"{head} · 上门收货"
     return f"到店散客 · {head}"
 

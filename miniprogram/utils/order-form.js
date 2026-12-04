@@ -98,17 +98,29 @@ function topMovers(items) {
   return out;
 }
 
-// 上门地址提交闸门：有地址簿用选中项（addressLine 格式），"其他地址"或空簿用手输 trim
+// 上门地址提交闸门：按地址 id 选中（不是数组下标，列表刷新不会改投别条）；
+// "其他地址"或选中已失效 → 手输 trim，空则报错要求重选，绝不静默替换。
 const MANUAL_ADDRESS = "manual";
 
-function resolveSubmitAddress(addresses, selected, manualText) {
+function resolveSubmitAddress(addresses, selectedId, manualText) {
   const list = addresses || [];
-  if (selected !== MANUAL_ADDRESS && list[selected]) {
-    return { address: addressLine(list[selected]) };
+  if (selectedId !== MANUAL_ADDRESS && selectedId != null) {
+    const hit = list.find((a) => a.id === selectedId);
+    if (hit) return { address: addressLine(hit) };
   }
   const manual = (manualText || "").trim();
   if (!manual) return { error: "请填写上门地址（含联系人与电话）" };
   return { address: manual };
 }
 
-module.exports = { togglePick, setQty, buildItems, estimatedTotal, topMovers, lineAmountText, validateForSubmit, resolveSubmitAddress, MANUAL_ADDRESS };
+// 新地址簿到达时调和当前选择：手输内容/显式手输选择粘住；已选地址消失 → 转手输要求重选；
+// 仅首次加载（prevSel=null）且无手输时默认簿首。
+function reconcileAddrSel(addresses, prevSel, manualText) {
+  const list = addresses || [];
+  if (prevSel === MANUAL_ADDRESS) return MANUAL_ADDRESS;
+  if ((manualText || "").trim()) return MANUAL_ADDRESS;
+  if (prevSel == null) return list.length ? list[0].id : MANUAL_ADDRESS;
+  return list.some((a) => a.id === prevSel) ? prevSel : MANUAL_ADDRESS;
+}
+
+module.exports = { togglePick, setQty, buildItems, estimatedTotal, topMovers, lineAmountText, validateForSubmit, resolveSubmitAddress, reconcileAddrSel, MANUAL_ADDRESS };

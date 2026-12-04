@@ -97,6 +97,7 @@ node "$ROOT/miniprogram/scripts/test-home-seq.mjs"
 node "$ROOT/miniprogram/scripts/test-order-form.mjs"
 node "$ROOT/miniprogram/scripts/test-order-view.mjs"
 node "$ROOT/miniprogram/scripts/test-mine-view.mjs"
+node "$ROOT/miniprogram/scripts/test-mine-page.mjs"
 node "$ROOT/miniprogram/scripts/test-sell-address.mjs"
 
 echo "ORDERS SLICE VERIFICATION PASSED"

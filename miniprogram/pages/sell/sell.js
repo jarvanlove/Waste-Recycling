@@ -1,6 +1,6 @@
 const { request } = require("../../utils/request.js");
 const { groupPrices } = require("../../utils/group-prices.js");
-const { togglePick, setQty, buildItems, estimatedTotal, topMovers, lineAmountText, validateForSubmit, resolveSubmitAddress, MANUAL_ADDRESS } = require("../../utils/order-form.js");
+const { togglePick, setQty, buildItems, estimatedTotal, topMovers, lineAmountText, validateForSubmit, resolveSubmitAddress, reconcileAddrSel, MANUAL_ADDRESS } = require("../../utils/order-form.js");
 const config = require("../../config.js");
 
 Page({
@@ -14,7 +14,7 @@ Page({
     slot: config.SLOTS[1],
     address: "",
     addresses: [],
-    addrSel: 0, // 地址簿索引；MANUAL_ADDRESS = 其他地址（手输）
+    addrSel: null, // 选中地址 id；null=未初始化，MANUAL_ADDRESS = 其他地址（手输）
     site: config.SITE,
     hint: "",
     total: "0.00",
@@ -34,14 +34,14 @@ Page({
     this.loadAddresses();
   },
   loadAddresses() {
-    // 地址簿拉取失败不阻塞下单：静默落回手输
+    // 地址簿拉取失败不阻塞下单：静默落回手输。
+    // 选择按地址 id 调和：手输内容/显式手输粘住，已选地址消失转手输重选（不静默改投）。
     request({ url: "/api/addresses" })
       .then((body) => {
         const items = body.items || [];
-        const addrSel = this.data.addrSel;
         this.setData({
           addresses: items,
-          addrSel: addrSel === MANUAL_ADDRESS || items[addrSel] ? addrSel : (items.length ? 0 : MANUAL_ADDRESS),
+          addrSel: reconcileAddrSel(items, this.data.addrSel, this.data.address),
         });
       })
       .catch(() => {});
@@ -122,7 +122,7 @@ Page({
     this.setData({ address: e.detail.value });
   },
   onAddrSelect(e) {
-    this.setData({ addrSel: e.currentTarget.dataset.idx });
+    this.setData({ addrSel: e.currentTarget.dataset.sel });
   },
   onCopyAddr() {
     wx.setClipboardData({

@@ -1,0 +1,90 @@
+// 我的页页面逻辑断言：Page/wx/request 桩，node 直接运行
+// 覆盖：地址与结算记录独立加载（互不累赘）、旧响应不覆盖新响应、保存中不可取消
+import assert from "node:assert";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+
+// --- wx / Page 桩 ---
+global.wx = { showModal(opts) { opts.success({ confirm: true }); } };
+let pageConfig = null;
+global.Page = (cfg) => { pageConfig = cfg; };
+
+// --- request 桩：挂起队列，测试手动 resolve/reject ---
+const reqPath = require.resolve("../utils/request.js");
+const reqMod = require(reqPath);
+let pending = [];
+reqMod.request = (opts) => new Promise((resolve, reject) => {
+  pending.push({ ...opts, resolve, reject });
+});
+// mine.js 在 require 时解构 request —— 必须先替换再加载
+require("../pages/mine/mine.js");
+
+function makePage() {
+  const page = Object.create(pageConfig);
+  page.data = JSON.parse(JSON.stringify(pageConfig.data));
+  page.setData = function (patch) {
+    for (const [key, value] of Object.entries(patch)) {
+      const parts = key.split(".");
+      let obj = this.data;
+      while (parts.length > 1) obj = obj[parts.shift()];
+      obj[parts[0]] = value;
+    }
+  };
+  return page;
+}
+const flush = () => new Promise((r) => setTimeout(r, 0));
+const A1 = { id: 1, tag: "家", text: "建设一路 128 号", contact: "陈 138" };
+const A2 = { id: 2, tag: "父母家", text: "和平大道 66 号", contact: "陈父 139" };
+
+// --- 1. 地址与记录独立：订单接口 503 不拖累地址列表更新 ---
+{
+  pending = [];
+  const page = makePage();
+  page.onShow();
+  assert.strictEqual(pending.length, 2, "onShow 并发拉地址+订单");
+  const addrReq = pending.find((p) => p.url === "/api/addresses");
+  const orderReq = pending.find((p) => p.url === "/api/orders/mine");
+  addrReq.resolve({ items: [A1] });
+  orderReq.reject({ statusCode: 503 });
+  await flush();
+  assert.deepStrictEqual(page.data.addresses, [A1], "订单失败不得阻止地址更新");
+  assert.strictEqual(page.data.loadFailed, false, "地址成功就不算页级失败");
+  assert.strictEqual(page.data.recFailed, true, "记录区独立显示失败");
+}
+
+// --- 2. 旧响应不得覆盖新响应（stale guard）---
+{
+  pending = [];
+  const page = makePage();
+  page.loadAddresses();
+  page.loadAddresses();
+  assert.strictEqual(pending.length, 2);
+  pending[1].resolve({ items: [A2] }); // 后发先回（新）
+  await flush();
+  pending[0].resolve({ items: [A1] }); // 先发后回（旧）
+  await flush();
+  assert.deepStrictEqual(page.data.addresses, [A2], "旧响应不得覆盖新列表");
+}
+
+// --- 3. 保存中不可取消；保存成功只重拉地址 ---
+{
+  pending = [];
+  const page = makePage();
+  page.onAddOpen();
+  page.setData({ "form.tag": "家", "form.text": "x 路 1 号", "form.contact": "王 137" });
+  page.onAddSave();
+  assert.strictEqual(page.data.saving, true);
+  page.onAddCancel();
+  assert.strictEqual(page.data.adding, true, "保存中取消必须无效");
+  const post = pending.find((p) => p.method === "POST");
+  post.resolve({ id: 3, tag: "家", text: "x 路 1 号", contact: "王 137" });
+  await flush();
+  assert.strictEqual(page.data.adding, false, "保存成功后收起表单");
+  assert.strictEqual(page.data.msg, "已保存");
+  const reload = pending.filter((p) => p.url === "/api/addresses" && !p.method);
+  assert.ok(reload.length >= 1, "保存成功后重拉地址列表");
+  assert.ok(!pending.some((p) => p.url === "/api/orders/mine"), "保存地址不触发订单重拉");
+}
+
+console.log("OK: mine-page 断言通过");

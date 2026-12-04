@@ -106,3 +106,12 @@ def test_order_out_has_settled_at(client, db_connection):
     detail = client.get(f"/api/orders/{order['id']}", headers=H).json()
     assert detail["settled_at"] is not None
     assert "T" in detail["settled_at"], "iso 格式"
+
+
+def test_address_rejects_nul_char(client, db_connection):
+    """NUL 字符会在 psycopg 写库时抛 DataError → 500，应在校验阶段 422。"""
+    _clear(db_connection)
+    resp = client.post("/api/addresses", headers=H, json={
+        "tag": "家", "text": "建设一路\x00128号", "contact": "陈女士 13800003721",
+    })
+    assert resp.status_code == 422

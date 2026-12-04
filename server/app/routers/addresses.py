@@ -22,6 +22,8 @@ def list_addresses(db: Session = Depends(get_db), user: User = Depends(get_curre
 
 @router.post("")
 def create_address(payload: AddressIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> AddressOut:
+    # 同一用户的计数+插入按用户行锁串行，防并发双双通过上限检查（9→11）
+    db.execute(select(User.id).where(User.id == user.id).with_for_update())
     count = len(db.scalars(select(Address.id).where(Address.user_id == user.id)).all())
     if count >= _MAX_ADDRESSES:
         raise HTTPException(status_code=422, detail=f"地址最多保存 {_MAX_ADDRESSES} 条，请先删除不用的")

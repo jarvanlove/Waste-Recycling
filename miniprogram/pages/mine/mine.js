@@ -8,6 +8,7 @@ Page({
     addresses: [],
     records: [],
     loadFailed: false,
+    recFailed: false,
     adding: false,
     saving: false,
     msg: "",
@@ -15,22 +16,32 @@ Page({
   },
 
   onShow() {
-    this.load();
+    this.loadAddresses();
+    this.loadRecords();
   },
 
-  async load() {
+  // 地址与结算记录独立加载：互不拖累；序号闸拒绝旧响应覆盖新列表
+  async loadAddresses() {
+    const seq = (this._addrSeq = (this._addrSeq || 0) + 1);
     try {
-      const [addrBody, ordersBody] = await Promise.all([
-        request({ url: "/api/addresses" }),
-        request({ url: "/api/orders/mine" }),
-      ]);
-      this.setData({
-        addresses: addrBody.items,
-        records: buildSettleRecords(ordersBody.items),
-        loadFailed: false,
-      });
+      const body = await request({ url: "/api/addresses" });
+      if (seq !== this._addrSeq) return;
+      this.setData({ addresses: body.items, loadFailed: false });
     } catch (err) {
+      if (seq !== this._addrSeq) return;
       this.setData({ loadFailed: true });
+    }
+  },
+
+  async loadRecords() {
+    const seq = (this._recSeq = (this._recSeq || 0) + 1);
+    try {
+      const body = await request({ url: "/api/orders/mine" });
+      if (seq !== this._recSeq) return;
+      this.setData({ records: buildSettleRecords(body.items), recFailed: false });
+    } catch (err) {
+      if (seq !== this._recSeq) return;
+      this.setData({ recFailed: true });
     }
   },
 
@@ -39,6 +50,7 @@ Page({
   },
 
   onAddCancel() {
+    if (this.data.saving) return; // 保存中不可取消：旧响应不得关掉新草稿
     this.setData({ adding: false });
   },
 
@@ -62,7 +74,7 @@ Page({
         data: { tag: tag.trim(), text: text.trim(), contact: contact.trim() },
       });
       this.setData({ adding: false, msg: "已保存" });
-      await this.load();
+      await this.loadAddresses();
     } catch (err) {
       const detail = err && err.data && err.data.detail;
       this.setData({ msg: typeof detail === "string" ? detail : "保存失败，请重试" });
@@ -81,7 +93,7 @@ Page({
         if (!res.confirm) return;
         try {
           await request({ url: `/api/addresses/${id}`, method: "DELETE" });
-          await this.load();
+          await this.loadAddresses();
         } catch (err) {
           this.setData({ msg: "删除失败，请重试" });
         }

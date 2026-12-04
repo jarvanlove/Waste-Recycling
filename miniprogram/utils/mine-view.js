@@ -12,10 +12,11 @@ function _dateText(iso) {
   return `${d.getMonth() + 1}月${d.getDate()}日`;
 }
 
-// 结算记录 = 有结算的订单（settled_at 倒序）；金额/方式原样映射，不伪造
+// 结算记录 = 已完成且有结算的订单（settled_at 倒序）；金额/方式原样映射，不伪造。
+// status 必须为 done：结算瞬间 READ COMMITTED 可能拼出"旧状态+新结算字段"的混合快照。
 function buildSettleRecords(orders) {
   return (orders || [])
-    .filter((o) => o.settled_amount != null && o.settled_at)
+    .filter((o) => o.status === "done" && o.settled_amount != null && o.settled_at)
     .sort((a, b) => new Date(b.settled_at) - new Date(a.settled_at))
     .map((o) => ({
       date: _dateText(o.settled_at),

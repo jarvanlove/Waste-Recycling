@@ -204,3 +204,30 @@ def test_ledger_rows_limit_and_admin_required(client, db_connection):
     assert body["rows"] == []
     assert body["today_expense"] == "0.00"
     assert body["month_net"] == "0.00"
+
+
+def test_ledger_memo_head_with_phone_run_falls_back(client, db_connection):
+    """地址正文里粘了整段联系信息时，addressLine 拼接的 · 不得绕过隐私兜底：
+    摘要头含 ≥7 位连续数字（手机号）即回退「上门收货」。"""
+    _clear(db_connection)
+    paper = _make_priced_category(db_connection, "粘号纸板", "0.80")
+    resp = client.post("/api/orders", headers=USER, json={
+        "type": "pickup",
+        "address": "建设一路128号3栋502 陈女士 13800003721 · 陈女士 · 13800003721",
+        "time_slot": "今天下午 14:00–17:00",
+        "items": [{"category_id": paper.id, "weight": "5"}],
+    })
+    order = resp.json()
+    client.post(f"/api/admin/orders/{order['id']}/accept", headers=ADMIN)
+    resp = client.post("/api/settlements", headers=ADMIN, json={
+        "order_id": order["id"],
+        "items": [{"category_id": paper.id, "weight": "4.5"}],
+        "method": "cash",
+    })
+    assert resp.status_code == 200, resp.text
+
+    body = client.get("/api/ledger", headers=ADMIN).json()
+    memo = body["rows"][0]["memo"]
+    assert "上门收货" in memo
+    assert "13800003721" not in memo
+    assert "陈女士" not in memo
