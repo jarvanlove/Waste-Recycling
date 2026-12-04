@@ -1,1 +1,75 @@
-<view class="page">我的（骨架）</view>
+<view class="page">
+  <!-- 用户行（V1 mock 身份：无手机号授权，不显示尾号行） -->
+  <view class="user-row">
+    <view class="avatar">青</view>
+    <view>
+      <view class="user-name">微信用户</view>
+    </view>
+  </view>
+
+  <view wx:if="{{loadFailed}}" class="state">加载失败，请稍后重试</view>
+
+  <!-- 地址管理 -->
+  <view class="section-head">
+    <text class="section-title">地址管理</text>
+    <text class="section-note">{{addresses.length}} 条</text>
+  </view>
+  <view wx:for="{{addresses}}" wx:key="id" class="addr-row">
+    <view class="addr-top">
+      <text class="addr-tag">{{item.tag}}</text>
+      <text class="addr-text">{{item.text}}</text>
+      <text class="addr-del" data-id="{{item.id}}" bindtap="onDeleteAddress">×</text>
+    </view>
+    <view class="addr-contact">{{item.contact}}</view>
+  </view>
+
+  <!-- 新增地址：行内展开表单 -->
+  <block wx:if="{{adding}}">
+    <view class="addr-form">
+      <input class="form-input" placeholder="称呼（如 家 / 父母家）" value="{{form.tag}}" data-field="tag" bindinput="onFormInput" maxlength="8" />
+      <input class="form-input" placeholder="小区楼栋门牌" value="{{form.text}}" data-field="text" bindinput="onFormInput" maxlength="120" />
+      <input class="form-input" placeholder="联系人与电话" value="{{form.contact}}" data-field="contact" bindinput="onFormInput" maxlength="40" />
+      <view class="form-btns">
+        <button class="form-btn form-btn-solid" disabled="{{saving}}" bindtap="onAddSave">{{saving ? "保存中…" : "保存"}}</button>
+        <button class="form-btn form-btn-line" bindtap="onAddCancel">取消</button>
+      </view>
+    </view>
+  </block>
+  <view wx:else class="add-addr" bindtap="onAddOpen">+ 新增地址</view>
+  <view class="addr-msg">{{msg}}</view>
+
+  <!-- 结算记录 -->
+  <view class="section-head">
+    <text class="section-title">结算记录</text>
+    <text class="section-note">线下结算 · 系统记账</text>
+  </view>
+  <view wx:if="{{records.length === 0}}" class="rec-empty">○ 还没有结算记录</view>
+  <view wx:for="{{records}}" wx:key="index" class="rec-row">
+    <view>
+      <view class="rec-date">{{item.date}}</view>
+      <view class="rec-summary">{{item.summary}}</view>
+    </view>
+    <view class="rec-right">
+      <view class="rec-amount">¥{{item.amountText}}</view>
+      <view class="rec-method">{{item.methodText}}</view>
+    </view>
+  </view>
+
+  <!-- 关于 -->
+  <view class="section-head">
+    <text class="section-title">关于</text>
+  </view>
+  <view class="about-row">
+    <text class="about-label">营业时间</text>
+    <text class="about-value">{{site.hours}}</text>
+  </view>
+  <view class="about-row">
+    <text class="about-label">站点地址</text>
+    <view class="about-value">
+      <view>{{site.addr}}</view>
+      <view>{{site.name}}</view>
+    </view>
+  </view>
+
+  <view class="footnote">结算金额以实际称重日价目为准，由站长收款后记账。</view>
+</view>
