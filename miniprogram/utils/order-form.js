@@ -123,4 +123,12 @@ function reconcileAddrSel(addresses, prevSel, manualText) {
   return list.some((a) => a.id === prevSel) ? prevSel : MANUAL_ADDRESS;
 }
 
-module.exports = { togglePick, setQty, buildItems, estimatedTotal, topMovers, lineAmountText, validateForSubmit, resolveSubmitAddress, reconcileAddrSel, MANUAL_ADDRESS };
+// 问一问草稿预填：品类在价目 → picked 落数量；不在（价目已换）→ 原样不预填
+function applyPrefill(picked, prefill, priceMap) {
+  if (!prefill || !priceMap[prefill.category_name]) return picked;
+  const next = Object.assign({}, picked);
+  next[prefill.category_name] = String(prefill.quantity);
+  return next;
+}
+
+module.exports = { togglePick, setQty, buildItems, estimatedTotal, topMovers, lineAmountText, validateForSubmit, resolveSubmitAddress, reconcileAddrSel, applyPrefill, MANUAL_ADDRESS };

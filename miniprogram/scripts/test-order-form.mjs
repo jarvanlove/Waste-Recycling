@@ -79,3 +79,23 @@ assert.equal(validateForSubmit({ 纸板: "1.234" }, PRICE_MAP), "「纸板」估
 assert.equal(validateForSubmit({ 纸板: "" }, PRICE_MAP), "请填写「纸板」的估重");
 assert.equal(validateForSubmit({ 旧空调: "0" }, PRICE_MAP), "请填写「旧空调」的数量");
 assert.equal(validateForSubmit({ 纸板: "12.5", 旧空调: "1" }, PRICE_MAP), "", "合法输入通过");
+
+// applyPrefill：问一问草稿预填（storage 交接 → picked）
+const { applyPrefill } = require("../utils/order-form.js");
+const PREFILL = { category_id: 7, category_name: "旧空调", quantity: 2 };
+assert.deepStrictEqual(
+  applyPrefill({}, PREFILL, PRICE_MAP),
+  { 旧空调: "2" },
+  "品类在价目 → picked 落数量字符串",
+);
+assert.deepStrictEqual(
+  applyPrefill({ 纸板: "3" }, PREFILL, PRICE_MAP),
+  { 纸板: "3", 旧空调: "2" },
+  "保留已选，追加预填",
+);
+assert.deepStrictEqual(
+  applyPrefill({ 纸板: "3" }, { ...PREFILL, category_name: "已下架品类" }, PRICE_MAP),
+  { 纸板: "3" },
+  "品类不在价目（价目已换）→ 不预填不报错",
+);
+assert.deepStrictEqual(applyPrefill({ 纸板: "3" }, null, PRICE_MAP), { 纸板: "3" });

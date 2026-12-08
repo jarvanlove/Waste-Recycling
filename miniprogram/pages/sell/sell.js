@@ -1,6 +1,6 @@
 const { request } = require("../../utils/request.js");
 const { groupPrices } = require("../../utils/group-prices.js");
-const { togglePick, setQty, buildItems, estimatedTotal, topMovers, lineAmountText, validateForSubmit, resolveSubmitAddress, reconcileAddrSel, MANUAL_ADDRESS } = require("../../utils/order-form.js");
+const { togglePick, setQty, buildItems, estimatedTotal, topMovers, lineAmountText, validateForSubmit, resolveSubmitAddress, reconcileAddrSel, applyPrefill, MANUAL_ADDRESS } = require("../../utils/order-form.js");
 const config = require("../../config.js");
 
 Page({
@@ -28,6 +28,12 @@ Page({
     // 首页「上门收 / 送到站」入口预选回收方式
     if (options && options.mode === "station") this.setData({ mode: "station" });
     if (options && options.mode === "door") this.setData({ mode: "home" });
+    // 问一问草稿预填：storage 交接，价目加载完成后消费（防价目未到丢预填）
+    const prefill = wx.getStorageSync("sell_prefill");
+    if (prefill && prefill.category_name) {
+      this._prefill = prefill;
+      wx.removeStorageSync("sell_prefill");
+    }
   },
   onShow() {
     this.loadPrices();
@@ -72,6 +78,17 @@ Page({
           loadFailed: false,
         });
         this._refresh();
+        // 消费问一问预填（价目已就位，品类不在价目则静默丢弃）
+        if (this._prefill) {
+          const before = Object.keys(this._picked || {}).length;
+          this._picked = applyPrefill(this._picked || {}, this._prefill, this._priceMap);
+          const applied = Object.keys(this._picked).length > before;
+          this._prefill = null;
+          if (applied) {
+            this.setData({ msg: `已按「问一问」草稿预填：${Object.keys(this._picked).join("、")}` });
+          }
+          this._refresh();
+        }
       })
       .catch(() => {
         if (seq !== this._reqSeq) return;
