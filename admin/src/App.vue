@@ -3,6 +3,7 @@ const menus = [
   { path: "/orders", label: "订单看板" },
   { path: "/desk", label: "称重结算台" },
   { path: "/prices", label: "价目表" },
+  { path: "/inventory", label: "库存" },
   { path: "/ledger", label: "流水账" },
   { path: "/settings", label: "设置" },
 ];
