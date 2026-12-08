@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import get_settings
 from app.deps import require_admin
-from app.routers import addresses, admin_orders, agent, ledger, orders, prices, sales, settlements
+from app.routers import addresses, admin_orders, agent, inventory, ledger, orders, prices, sales, settlements
 
 app = FastAPI(title="waste-recycling")
 
@@ -59,6 +59,12 @@ app.include_router(
     dependencies=[Depends(require_admin)],
 )
 app.include_router(agent.router, prefix="/api/agent", tags=["agent"])
+app.include_router(
+    inventory.router,
+    prefix="/api/inventory",
+    tags=["inventory"],
+    dependencies=[Depends(require_admin)],
+)
 app.include_router(
     admin_orders.router,
     prefix="/api/admin/orders",

@@ -327,6 +327,54 @@ class SaleOut(BaseModel):
         return value.isoformat()
 
 
+class InventoryItemOut(BaseModel):
+    category_id: int
+    name: str
+    parent_name: str
+    pricing_type: Literal["weight", "unit"]
+    total_weight: Decimal  # 入库合计（按重品类），无则 0
+    total_quantity: int  # 入库合计件数（按件品类），无则 0
+    last_in_at: datetime
+
+    @field_serializer("total_weight")
+    def _serialize_weight(self, value: Decimal) -> str:
+        return str(value)
+
+    @field_serializer("last_in_at")
+    def _serialize_last_in_at(self, value: datetime) -> str:
+        return value.isoformat()
+
+
+class InventoryFlowOut(BaseModel):
+    id: int
+    category_name: str
+    direction: str  # "in" | "out"
+    weight: Decimal | None
+    quantity: int | None
+    note: str | None
+    created_at: datetime
+
+    @field_serializer("weight")
+    def _serialize_weight(self, value: Decimal | None) -> str | None:
+        return None if value is None else str(value)
+
+    @field_serializer("created_at")
+    def _serialize_created_at(self, value: datetime) -> str:
+        return value.isoformat()
+
+
+class InventoryOut(BaseModel):
+    total_categories: int
+    total_weight: Decimal  # 全部在库品类入库合计
+    total_quantity: int
+    items: list[InventoryItemOut]
+    recent: list[InventoryFlowOut]  # 最近入库流水，上限 20 条
+
+    @field_serializer("total_weight")
+    def _serialize_weight(self, value: Decimal) -> str:
+        return str(value)
+
+
 class TodaySettlementOut(BaseModel):
     count: int
     total: Decimal

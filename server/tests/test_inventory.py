@@ -207,3 +207,108 @@ def test_flow_links_settlement(client, db_connection):
     assert settlement is not None
     assert settlement.order_id == order["id"]
     assert settlement.amount == Decimal("1.60")
+
+
+def _make_two_leaves_same_parent(db: Session, parent_name: str, leaves: list[tuple[str, str]]) -> list[Category]:
+    """同一大类下造多个已定价叶子品类，返回叶子列表。"""
+    parent = Category(name=parent_name, pricing_type="weight")
+    db.add(parent)
+    db.flush()
+    day = date.today().isoformat()
+    price_list = db.scalar(select(PriceList).where(PriceList.effective_date == day))
+    if price_list is None:
+        price_list = PriceList(effective_date=day)
+        db.add(price_list)
+        db.flush()
+    result = []
+    for name, price in leaves:
+        category = Category(name=name, parent_id=parent.id, pricing_type="weight")
+        db.add(category)
+        db.flush()
+        db.add(PriceItem(
+            price_list_id=price_list.id,
+            category_id=category.id,
+            unit_price=Decimal(price),
+            unit="kg",
+        ))
+        result.append(category)
+    db.flush()
+    return result
+
+
+def test_inventory_aggregates_by_category(client, db_connection):
+    _clear(db_connection)
+    paper, news = _make_two_leaves_same_parent(
+        db_connection, "测试库存大类-废纸", [("聚合纸板", "0.80"), ("聚合报纸", "1.20")]
+    )
+    ac = _make_priced_category(db_connection, "聚合空调", "150", pricing_type="unit")
+
+    resp = client.post("/api/settlements", headers=ADMIN, json={
+        "items": [
+            {"category_id": paper.id, "weight": "5"},
+            {"category_id": news.id, "weight": "2"},
+            {"category_id": ac.id, "quantity": 1},
+        ],
+        "method": "cash",
+    })
+    assert resp.status_code == 200, resp.text
+    order_no = resp.json()["order_no"]
+
+    resp = client.get("/api/inventory", headers=ADMIN)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+
+    paper_row = next(i for i in body["items"] if i["category_id"] == paper.id)
+    assert paper_row["name"] == "聚合纸板"
+    assert paper_row["parent_name"] == "测试库存大类-废纸"
+    assert paper_row["pricing_type"] == "weight"
+    assert paper_row["total_weight"] == "5.00"
+    assert paper_row["total_quantity"] == 0
+    news_row = next(i for i in body["items"] if i["category_id"] == news.id)
+    assert news_row["total_weight"] == "2.00"
+    ac_row = next(i for i in body["items"] if i["category_id"] == ac.id)
+    assert ac_row["total_quantity"] == 1
+    assert ac_row["total_weight"] == "0.00"
+    assert ac_row["last_in_at"]
+
+    assert body["total_categories"] == 3
+    assert body["total_weight"] == "7.00"
+    assert body["total_quantity"] == 1
+
+    hits = [r for r in body["recent"] if order_no in (r["note"] or "")]
+    assert len(hits) == 3
+    assert all(r["direction"] == "in" for r in hits)
+    by_name = {r["category_name"]: r for r in hits}
+    assert by_name["聚合纸板"]["weight"] == "5.00"
+    assert by_name["聚合空调"]["weight"] is None
+    assert by_name["聚合空调"]["quantity"] == 1
+
+
+def test_inventory_excludes_failed_and_empty(client, db_connection):
+    _clear(db_connection)
+    unpriced_parent = Category(name="测试库存大类-未定价", pricing_type="weight")
+    db_connection.add(unpriced_parent)
+    db_connection.flush()
+    unpriced = Category(name="库存未定价", parent_id=unpriced_parent.id, pricing_type="weight")
+    db_connection.add(unpriced)
+    db_connection.flush()
+
+    resp = client.post("/api/settlements", headers=ADMIN, json={
+        "items": [{"category_id": unpriced.id, "weight": "1"}],
+        "method": "cash",
+    })
+    assert resp.status_code == 422
+
+    resp = client.get("/api/inventory", headers=ADMIN)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["items"] == []
+    assert body["recent"] == []
+    assert body["total_categories"] == 0
+    assert body["total_weight"] == "0.00"
+    assert body["total_quantity"] == 0
+
+
+def test_inventory_requires_admin(client, db_connection):
+    _clear(db_connection)
+    assert client.get("/api/inventory").status_code == 401
