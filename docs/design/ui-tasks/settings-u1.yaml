@@ -1,0 +1,62 @@
+schema_version: 1
+id: settings-u1
+title: 设置页：品类管理（dir-1-admin 模块五原型）+ 站点信息表单（站长账号改造，三项偏差登记 UI_CONTRACT）
+ui_level: U1
+stage: verification
+created_at: '2026-12-08T14:36:20+08:00'
+updated_at: '2026-12-08T14:40:54+08:00'
+scope:
+  routes: []
+  states:
+  - default
+  - loading
+  - empty
+  - error
+  viewports:
+  - 1440x900
+  - 390x844
+design_authority:
+  owner: TODO
+  sources: []
+  approved_direction: ''
+visual_direction:
+  id: dir-1-liubai-trust
+  name: 留白信任
+  tier: approved-baseline
+  selection: project_baseline
+  selection_note: ''
+  baseline_change: false
+skill_governance:
+  requested_skill: ''
+  automatic_skills:
+  - project-ui-rules
+  - ui-visual-direction-registry
+  - ui-accessibility-check
+  - ui-screenshot-check
+  explicit_skills: []
+constraints:
+  allow_new_dependencies: false
+  baseline_update_requires_approval: true
+approvals:
+  visual_direction: not_required
+  design_rfc: not_required
+  release: pending
+evidence:
+  screenshots:
+  - qa/settings/impl-settings.png
+  - qa/settings/proto-settings.png
+  visual_qa_report: docs/design/qa/settings-u1.md
+  accessibility_reports:
+  - qa/settings/accessibility.md
+  notes:
+  - at: '2026-12-08T14:40:53+08:00'
+    note: 实现截图：uvicorn 8000 + vite 5173 真数据态
+  - at: '2026-12-08T14:40:54+08:00'
+    note: 原型截图：dir-1-admin.html 模块五（Playwright 点导航「设置」）
+  - at: '2026-12-08T14:40:54+08:00'
+    note: visual-qa + accessibility 归档；三项偏差已登记 UI_CONTRACT
+requirements:
+  requires_ui_contract: true
+  requires_direction_approval: false
+  requires_visual_evidence: true
+  description: Local UI change within the approved design system.

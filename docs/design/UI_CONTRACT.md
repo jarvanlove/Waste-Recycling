@@ -30,6 +30,8 @@ Lower-priority sources must not override higher-priority sources.
 - Screenshot location: docs/design/qa/
 - Accessibility verification command: 对比度人工核对 + Playwright 快照
 - 库存模块（admin /inventory）无高保真原型（dir-1-admin 五模块不含库存），2026-12-08 用户裁定为有意差异；视觉由 dir-1 留白信任语言 + LedgerView 既有版式块推导（inventory-u1，对照源记录于 qa/inventory/visual-qa.md）
+- 设置模块（admin /settings）对照 dir-1-admin 模块五原型，登记三项有意偏差（2026-12-08 用户裁定，settings-u1）：① 品类行与编辑弹窗不含单价字段（定价归价目表模块）② 原型「站长账号」（改密码）改造为站点信息表单（站名/营业时间/地址/电话）③ 操作列含删除按钮（原型无删除，删除仅无引用时可用）
+- 小程序我的页/下单页新增电话行（dir-1-mp-pages 原型无站点电话），2026-12-08 登记为有意推导：电话来自 GET /api/site 单例，无电话时不渲染
 
 ## Visual Direction Baseline
 

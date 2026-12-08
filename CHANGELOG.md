@@ -1,5 +1,29 @@
 # CHANGELOG
 
+## [0.9.0-settings] - 2026-12-08
+
+### 功能
+- 站点信息单例：`site_settings` 表（CHECK id=1）+ 迁移 `50bc1cd6309e` 插默认行；`GET /api/site` 公开（缺行回退默认值不 500），`PUT /api/site` admin 四字段全量覆盖幂等（schemas 校验 strip/拒 NUL/长度上限）
+- 品类管理 API（整组 admin）：平铺列表带 `has_refs`/`child_count`（价目/订单明细/库存流水/子品类四路 group-by 同源，GET 置灰与 DELETE 检查一致）；新增大类（pricing_type 占位）与叶子（防三级、同名同父 422、sort 递增）；改名 + 改计价方式（PUT 同步当日 price_items.unit kg/台，历史快照不动）；删除仅无引用，否则 422 带构成明细
+- 管理端「设置」页真页（替换骨架）：品类管理按 dir-1-admin 模块五原型（分组细线表 + modeTag + 编辑/添加弹窗手写 radio + 添加品类按钮），操作列新增删除（无引用才可删，二次确认，被引用置灰带原因 title）；大类组头可编辑/删除；添加弹窗支持「新建大类」
+- 站点信息表单（原型「站长账号」按裁定改造）：站名/营业时间/地址/电话四行下划线输入 + 墨绿实底保存 + 绿色 hint
+- 小程序站点信息下沉：`app onLaunch` 拉 `/api/site` 存 globalData；新增 `utils/site.js`（loadSite + siteOf，失败回退 config.SITE 常量）；mine/sell onShow 拉取 setData，orders/order-detail 经 siteOf 取站名；我的页关于区与下单页站点卡新增电话行（有电话才显示）
+- verify-orders.sh 扩展：站点信息 PUT→GET 回环（唯一标记 + PUT 401 + GET 公开）；品类全回环（建大类→同名 422→建叶子→改名→定价→改计价同步 unit→has_refs→大类带子类 422→价目引用 422→无引用删除→删后 404）；尾部新增 test-site.mjs；两轮全量 PASSED
+
+### 设计原理
+- 站长账号 = 站点信息（用户裁定 2026-12-08）：V1 不做密码管理，管理端令牌为既有准入方式；设置页补齐的是「小程序上展示什么」
+- has_refs 包含子品类计数：大类带子类即不可删，前端删除键置灰与 DELETE 422 同源同判
+- GET 置灰与 DELETE 检查共用 `_ref_counts(db)`：四路聚合一次查询集，避免两处口径漂移
+- PUT 改计价方式只同步当日价目 unit：消除最显眼的 kg/台 计量错位；历史价目与流水快照不动（对账依赖快照）
+- 小程序消费点不全等待 onLaunch 异步结果：页面 onShow 各自 loadSite（mine/sell 入 data 即刷新），orders/order-detail 渲染时 siteOf 取值（兜底常量保证首屏不白）
+
+### 注意事项
+- seed 幂等 upsert 会复活被删品类（既有行为，接受）：验收脚本一律用唯一标记品类，不用 seed 品类做删除用例
+- 品类表无 DB 唯一约束：层级恒两层 + 应用层 422 撞名检查（与 seed upsert 语义共存）
+- 设置页三项原型偏差登记 UI_CONTRACT Project Facts：行内无价格、编辑弹窗无单价（定价归价目表模块）、站长账号改站点信息表单、删除按钮为新增
+- 小程序电话行为推导登记：dir-1-mp-pages 原型无站点电话行，wx:if 有电话才渲染
+- 删除品类为物理删除：仅无引用（价目/订单/库存流水/子品类均为 0）时放行，422 detail 带构成
+
 ## [0.8.0-inventory] - 2026-12-08
 
 ### 功能
