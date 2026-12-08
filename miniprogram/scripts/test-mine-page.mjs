@@ -7,6 +7,7 @@ const require = createRequire(import.meta.url);
 
 // --- wx / Page 桩 ---
 global.wx = { showModal(opts) { opts.success({ confirm: true }); } };
+global.getApp = () => ({ globalData: { site: null } });
 let pageConfig = null;
 global.Page = (cfg) => { pageConfig = cfg; };
 
@@ -37,18 +38,21 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 const A1 = { id: 1, tag: "家", text: "建设一路 128 号", contact: "陈 138" };
 const A2 = { id: 2, tag: "父母家", text: "和平大道 66 号", contact: "陈父 139" };
 
-// --- 1. 地址与记录独立：订单接口 503 不拖累地址列表更新 ---
+// --- 1. 地址与记录独立：订单接口 503 不拖累地址列表更新（站点信息请求同时发出，失败由 site.js 内部吞掉）---
 {
   pending = [];
   const page = makePage();
   page.onShow();
-  assert.strictEqual(pending.length, 2, "onShow 并发拉地址+订单");
+  assert.strictEqual(pending.length, 3, "onShow 并发拉站点+地址+订单");
+  const siteReq = pending.find((p) => p.url === "/api/site");
   const addrReq = pending.find((p) => p.url === "/api/addresses");
   const orderReq = pending.find((p) => p.url === "/api/orders/mine");
+  siteReq.reject({ statusCode: 503 }); // loadSite 内部回退本地常量，页面无感
   addrReq.resolve({ items: [A1] });
   orderReq.reject({ statusCode: 503 });
   await flush();
   assert.deepStrictEqual(page.data.addresses, [A1], "订单失败不得阻止地址更新");
+  assert.deepStrictEqual(page.data.site, require("../config.js").SITE, "站点请求失败回退本地常量");
   assert.strictEqual(page.data.loadFailed, false, "地址成功就不算页级失败");
   assert.strictEqual(page.data.recFailed, true, "记录区独立显示失败");
 }

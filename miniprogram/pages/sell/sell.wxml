@@ -124,6 +124,7 @@
         <view class="station-name">{{site.name}}</view>
         <view class="station-addr">{{site.addr}}
 营业 {{site.hours}} · 到站报手机尾号即可</view>
+        <view class="station-phone" wx:if="{{site.phone}}">联系电话 {{site.phone}}</view>
         <view class="nav-btn" bindtap="onCopyAddr">复制地址去导航</view>
         <view class="nav-hint">{{hint}}</view>
       </view>

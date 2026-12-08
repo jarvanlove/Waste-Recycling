@@ -1,6 +1,6 @@
 const { request } = require("../../utils/request.js");
 const { statusMeta, methodLine, timeText, settleMethodText } = require("../../utils/order-view.js");
-const config = require("../../config.js");
+const { siteOf } = require("../../utils/site.js");
 
 function trimWeight(weight) {
   const n = Number(weight);
@@ -45,7 +45,7 @@ Page({
             statusLabel: meta.label,
             statusCls: meta.cls,
             no: order.order_no,
-            method: methodLine(order, config.SITE.name),
+            method: methodLine(order, siteOf(getApp().globalData).name),
             address: order.address,
             steps,
             cancelled: order.status === "cancelled",

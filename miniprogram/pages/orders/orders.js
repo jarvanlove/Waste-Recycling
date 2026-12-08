@@ -1,6 +1,6 @@
 const { request } = require("../../utils/request.js");
 const { groupByStatus, summaryLine, methodLine, statusMeta, timeText, amountView } = require("../../utils/order-view.js");
-const config = require("../../config.js");
+const { siteOf } = require("../../utils/site.js");
 
 Page({
   data: {
@@ -33,7 +33,7 @@ Page({
                 no: o.order_no,
                 time: timeText(o.created_at),
                 summary: summaryLine(o),
-                method: methodLine(o, config.SITE.name),
+                method: methodLine(o, siteOf(getApp().globalData).name),
                 total: amountView(o).value,
                 amountLabel: amountView(o).label,  // 有结算记录为实付，否则预估
               };

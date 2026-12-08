@@ -1,6 +1,7 @@
 const { request } = require("../../utils/request.js");
 const { groupPrices } = require("../../utils/group-prices.js");
 const { togglePick, setQty, buildItems, estimatedTotal, topMovers, lineAmountText, validateForSubmit, resolveSubmitAddress, reconcileAddrSel, applyPrefill, MANUAL_ADDRESS } = require("../../utils/order-form.js");
+const { loadSite } = require("../../utils/site.js");
 const config = require("../../config.js");
 
 Page({
@@ -38,6 +39,7 @@ Page({
   onShow() {
     this.loadPrices();
     this.loadAddresses();
+    loadSite(getApp().globalData).then((site) => this.setData({ site }));
   },
   loadAddresses() {
     // 地址簿拉取失败不阻塞下单：静默落回手输。

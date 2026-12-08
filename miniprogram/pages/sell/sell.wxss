@@ -375,6 +375,12 @@
   line-height: 1.6;
 }
 
+.station-phone {
+  font-size: 28rpx;
+  color: #55534c;
+  margin-top: 8rpx;
+}
+
 .nav-btn {
   margin-top: 24rpx;
   height: 88rpx;

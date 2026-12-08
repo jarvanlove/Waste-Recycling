@@ -70,6 +70,10 @@
       <view>{{site.name}}</view>
     </view>
   </view>
+  <view class="about-row" wx:if="{{site.phone}}">
+    <text class="about-label">联系电话</text>
+    <text class="about-value">{{site.phone}}</text>
+  </view>
 
   <view class="footnote">结算金额以实际称重日价目为准，站长付款后记账。</view>
 </view>

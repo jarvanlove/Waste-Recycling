@@ -1,7 +1,7 @@
 const config = {
   BASE_URL: "http://localhost:8000",
   MOCK_LOGIN: true,
-  // 站点信息（V1 客户端常量；后续"设置"模块下沉到服务端）
+  // 站点信息兜底常量：app onLaunch 拉 /api/site 成功后由 globalData.site 取代（utils/site.js siteOf）
   SITE: {
     name: "青山回收站",
     addr: "青山区 建设一路 128 号",
