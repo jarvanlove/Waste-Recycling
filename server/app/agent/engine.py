@@ -1,13 +1,27 @@
-"""Agent 问一问：规则引擎报价问答（V1 确定性，不接 LLM）。
+"""Agent 问一问：规则引擎兜底 + LLM 增强（0.10.0 接线，规则兜底语义不变）。
 
 answer() 是纯函数：消息 + 今日价目 → 报价文案 / 按件草稿卡片。
-V2 换 LLM 时由 agent.client.ChatClient 驱动、tools 查价，answer() 接口语义不变。
+answer_with_llm() 用 agent.client.ChatClient 驱动、get_today_prices tool 查价，
+LLM 只负责自然语言回复；草稿卡片仍由 answer() 的规则匹配生成（金额不经过 LLM）。
+LLM 任何异常 → logging.warning + 回退 answer()，接口契约不变。
 
 匹配 = 品类名 containment + 括号别名的派生命中（「黄板纸（纸皮）」可被
 「黄板纸（纸皮）」「黄板纸」「纸皮」三种问法命中），不写死全站别名表 ——
 品类树是站长自定义的，引擎跟着价目走。
 """
+import json
+import logging
 import re
+
+from app.agent.tools import TOOL_SPECS
+
+_SYSTEM_PROMPT = (
+    "你是废品回收站的报价助手，居民在手机上随口问价。铁律：\n"
+    "1. 任何价格必须调用 get_today_prices 查询，禁止凭记忆编造价格；\n"
+    "2. 报价一律以实际称重日价为准；\n"
+    "3. 按件品类可按「单价×数量」给预估；\n"
+    "4. 回答简短口语化，一两句话说清，不堆砌。"
+)
 
 _QTY_WORDS = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
 
@@ -69,3 +83,49 @@ def answer(message: str, items: list[dict]) -> dict:
             "price_text": f"预估 ¥{amount:.2f}",
         }
     return {"reply": reply, "card": card}
+
+
+def _tool_match(query: str, items: list[dict]) -> list[dict]:
+    """tool 查价用双向 containment：查询词含品类名，或品类名含查询词（「纸板」⊂「黄板纸」）。"""
+    query = (query or "").strip()
+    if not query:
+        return []
+    hits: list[dict] = []
+    for item in items:
+        if any(c in query or query in c for c in _candidates(item["category_name"])):
+            hits.append(item)
+    return hits
+
+
+def answer_with_llm(message: str, items: list[dict], client) -> dict:
+    """LLM 生成回复；卡片仍走 answer() 规则匹配。任何 client 异常 → 回退规则引擎。"""
+    if not items:
+        return answer(message, items)
+    tools = [spec for spec in TOOL_SPECS if spec["function"]["name"] == "get_today_prices"]
+
+    def execute(name: str, args: dict) -> str:
+        hits = _tool_match(str((args or {}).get("category_name", "")), items)
+        return json.dumps(
+            [
+                {
+                    "category_name": h["category_name"],
+                    "parent_name": h["parent_name"],
+                    "unit_price": h["unit_price"],
+                    "unit": h["unit"],
+                    "pricing_type": h["pricing_type"],
+                }
+                for h in hits
+            ],
+            ensure_ascii=False,
+        )
+
+    messages = [
+        {"role": "system", "content": _SYSTEM_PROMPT},
+        {"role": "user", "content": (message or "").strip()},
+    ]
+    try:
+        reply = client.chat(messages, tools=tools, execute=execute)
+    except Exception:
+        logging.warning("agent llm failed, fallback to rule engine", exc_info=True)
+        return answer(message, items)
+    return {"reply": reply, "card": answer(message, items)["card"]}

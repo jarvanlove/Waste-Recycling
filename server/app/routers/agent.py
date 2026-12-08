@@ -6,7 +6,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.agent.engine import answer
+from app.agent.client import ChatClient
+from app.agent.engine import answer, answer_with_llm
+from app.config import get_settings
 from app.database import get_db
 from app.deps import get_current_user
 from app.models.entities import Category, PriceItem, User
@@ -33,7 +35,7 @@ class ChatOut(BaseModel):
 
 @router.post("/chat")
 def chat(payload: ChatIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> ChatOut:
-    """规则引擎报价问答：消息 + 今日价目 → 报价文案 / 按件草稿卡片。"""
+    """报价问答：已配置 OPENAI_* 走 LLM（规则兜底），否则纯规则引擎。"""
     price_list = _latest_price_list(db, date.today())
     items: list[dict] = []
     if price_list is not None:
@@ -51,5 +53,14 @@ def chat(payload: ChatIn, db: Session = Depends(get_db), user: User = Depends(ge
                 "unit": price_item.unit,
                 "pricing_type": category.pricing_type,
             })
-    result = answer(payload.message, items)
+    settings = get_settings()
+    if settings.openai_api_key and settings.openai_base_url:
+        client = ChatClient(
+            base_url=settings.openai_base_url,
+            api_key=settings.openai_api_key,
+            model=settings.openai_model,
+        )
+        result = answer_with_llm(payload.message, items, client)
+    else:
+        result = answer(payload.message, items)
     return ChatOut(**result)

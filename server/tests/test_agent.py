@@ -1,11 +1,15 @@
+import json
 from datetime import date
 from decimal import Decimal
 
+import pytest
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
+from app.agent import engine
 from app.agent.client import ChatClient
 from app.agent.tools import TOOL_SPECS
+from app.config import Settings
 from app.models.entities import Category, PriceChangeLog, PriceItem, PriceList
 
 USER = {"X-Openid": "test-openid-agent"}
@@ -124,3 +128,189 @@ def test_chat_requires_auth_and_length(client, db_connection):
     _seed_today(db_connection, _DEFAULT_ROWS)
     assert client.post("/api/agent/chat", json={"message": "纸皮"}).status_code == 401
     assert client.post("/api/agent/chat", headers=USER, json={"message": "字" * 201}).status_code == 422
+
+
+# ---------- LLM 路径（0.10.0）：Fake 注入，零触网 ----------
+
+
+class _FakeToolCall:
+    def __init__(self, call_id: str, name: str, arguments: str):
+        self.id = call_id
+        self.function = type("F", (), {"name": name, "arguments": arguments})()
+
+
+class _FakeResp:
+    def __init__(self, content=None, tool_calls=None):
+        message = type("M", (), {"content": content, "tool_calls": tool_calls})()
+        self.choices = [type("C", (), {"message": message})()]
+
+
+class _FakeCompletions:
+    """按 script 顺序吐响应，记录每次 create 的入参。"""
+
+    def __init__(self, script: list):
+        self.script = list(script)
+        self.calls: list[dict] = []
+
+    def create(self, model, messages, tools=None, tool_choice=None, max_tokens=None, temperature=None):
+        self.calls.append({"model": model, "messages": [dict(m) for m in messages], "tools": tools})
+        return self.script.pop(0)
+
+
+def _client_with(script: list) -> tuple[ChatClient, _FakeCompletions]:
+    comps = _FakeCompletions(script)
+    fake_openai = type("O", (), {"chat": type("Ch", (), {"completions": comps})()})()
+    return ChatClient(base_url="https://x", api_key="k", model="m", client=fake_openai), comps
+
+
+def test_client_returns_direct_text():
+    c, comps = _client_with([_FakeResp(content=" 你好 ")])
+    assert c.chat([{"role": "user", "content": "hi"}]) == "你好"
+    assert comps.calls[0]["model"] == "m"
+
+
+def test_client_tool_loop_executes_and_continues():
+    calls = [_FakeToolCall("call_1", "get_today_prices", '{"category_name": "纸皮"}')]
+    c, comps = _client_with([
+        _FakeResp(content=None, tool_calls=calls),
+        _FakeResp(content="纸皮今日 ¥1.20/kg"),
+    ])
+    seen: list[tuple[str, dict]] = []
+
+    def execute(name, args):
+        seen.append((name, args))
+        return json.dumps([{"category_name": "黄板纸（纸皮）"}], ensure_ascii=False)
+
+    out = c.chat([{"role": "user", "content": "纸皮多少钱"}], tools=[{"type": "function"}], execute=execute)
+    assert out == "纸皮今日 ¥1.20/kg"
+    assert seen == [("get_today_prices", {"category_name": "纸皮"})]
+    second = comps.calls[1]["messages"]
+    assert any(m.get("role") == "tool" and "黄板纸" in m.get("content", "") for m in second)
+    assert second[-1]["tool_call_id"] == "call_1"
+
+
+def test_client_max_rounds_returns_last_round_text():
+    script = [
+        _FakeResp(content=f"第{i}轮", tool_calls=[_FakeToolCall(f"c{i}", "get_today_prices", "{}")])
+        for i in range(3)
+    ]
+    c, comps = _client_with(script)
+    out = c.chat(
+        [{"role": "user", "content": "hi"}],
+        tools=[{"type": "function"}],
+        execute=lambda name, args: "[]",
+        max_rounds=2,
+    )
+    assert out == "第1轮"
+    assert len(comps.calls) == 2
+
+
+def test_client_empty_response_raises():
+    c, _ = _client_with([_FakeResp(content=None)])
+    with pytest.raises(ValueError):
+        c.chat([{"role": "user", "content": "hi"}])
+
+
+class FakeChatClient:
+    """answer_with_llm 用的假 client：记录 tools，可选跑一遍 execute，可选抛错。"""
+
+    def __init__(self, reply: str = "旧空调今日 ¥150.00/台，按件一口价。以实际称重日价为准。", error: Exception | None = None):
+        self.reply = reply
+        self.error = error
+        self.calls: list[dict] = []
+
+    def chat(self, messages, tools=None, execute=None, max_rounds=4):
+        self.calls.append({"messages": messages, "tools": tools})
+        if self.error:
+            raise self.error
+        if execute:
+            execute("get_today_prices", {"category_name": "旧空调"})
+        return self.reply
+
+
+def _patch_llm_settings(monkeypatch, api_key: str = "sk-test", base_url: str = "https://api.test"):
+    settings = Settings(
+        database_url="postgresql://x:x@localhost/x",
+        openai_api_key=api_key,
+        openai_base_url=base_url,
+        openai_model="m",
+    )
+    monkeypatch.setattr("app.routers.agent.get_settings", lambda: settings)
+
+
+def test_llm_path_uses_client_and_attaches_card(client, db_connection, monkeypatch):
+    _clear(db_connection)
+    _seed_today(db_connection, _DEFAULT_ROWS)
+    fake = FakeChatClient()
+    _patch_llm_settings(monkeypatch)
+    monkeypatch.setattr("app.routers.agent.ChatClient", lambda **kwargs: fake)
+    body = client.post("/api/agent/chat", headers=USER, json={"message": "旧空调多少钱"}).json()
+    assert body["reply"] == fake.reply
+    assert len(fake.calls) == 1
+    assert [t["function"]["name"] for t in fake.calls[0]["tools"]] == ["get_today_prices"]
+    card = body["card"]
+    assert card is not None
+    assert card["category_name"] == "旧空调"
+    assert card["quantity"] == 1
+
+
+def test_llm_error_falls_back_to_rule(client, db_connection, monkeypatch):
+    _clear(db_connection)
+    _seed_today(db_connection, _DEFAULT_ROWS)
+    _patch_llm_settings(monkeypatch)
+    monkeypatch.setattr("app.routers.agent.ChatClient", lambda **kwargs: FakeChatClient(error=RuntimeError("boom")))
+    resp = client.post("/api/agent/chat", headers=USER, json={"message": "纸皮多少钱"})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert "黄板纸（纸皮）" in body["reply"]
+    assert "以实际称重日价为准" in body["reply"]
+    assert body["card"] is None
+
+
+def test_no_key_uses_rule_engine(client, db_connection, monkeypatch):
+    _clear(db_connection)
+    _seed_today(db_connection, _DEFAULT_ROWS)
+    _patch_llm_settings(monkeypatch, api_key="", base_url="")
+
+    def _must_not_construct(**kwargs):
+        raise AssertionError("未配置 OPENAI_* 不应构造 LLM client")
+
+    monkeypatch.setattr("app.routers.agent.ChatClient", _must_not_construct)
+    body = client.post("/api/agent/chat", headers=USER, json={"message": "纸皮多少钱"}).json()
+    assert "黄板纸（纸皮）" in body["reply"]
+
+
+def test_llm_tool_execute_matches_bidirectionally():
+    items = [
+        {
+            "category_id": 1,
+            "category_name": "黄板纸（纸皮）",
+            "parent_name": "纸类",
+            "unit_price": "1.20",
+            "unit": "kg",
+            "pricing_type": "weight",
+        },
+        {
+            "category_id": 2,
+            "category_name": "废铁",
+            "parent_name": "金属",
+            "unit_price": "1.50",
+            "unit": "kg",
+            "pricing_type": "weight",
+        },
+    ]
+
+    class Recorder:
+        def chat(self, messages, tools=None, execute=None, max_rounds=4):
+            # 反向：查询词「铁」⊂ 品类名「废铁」
+            rows = json.loads(execute("get_today_prices", {"category_name": "铁"}))
+            assert [r["category_name"] for r in rows] == ["废铁"]
+            # 正向：别名「纸皮」⊂ 查询词
+            rows = json.loads(execute("get_today_prices", {"category_name": "纸皮"}))
+            assert [r["category_name"] for r in rows] == ["黄板纸（纸皮）"]
+            assert json.loads(execute("get_today_prices", {"category_name": "不存在的"})) == []
+            assert json.loads(execute("get_today_prices", {"category_name": " "})) == []
+            return "ok"
+
+    result = engine.answer_with_llm("纸皮多少钱", items, Recorder())
+    assert result == {"reply": "ok", "card": None}

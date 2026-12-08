@@ -1,10 +1,65 @@
-class ChatClient:
-    """OpenAI 兼容聊天客户端封装（V1.2 接入真实调用）。"""
+"""OpenAI 兼容聊天客户端封装：单轮直答 + tool 本地执行循环。
 
-    def __init__(self, base_url: str, api_key: str, model: str):
+- client 可注入（测试用 Fake），未注入时惰性建 openai.OpenAI（timeout 15s）
+- 网络错/5xx/超时透传 openai 异常，不在本层吞 —— 由 engine 统一兜底规则引擎
+"""
+import json
+
+
+class ChatClient:
+    def __init__(self, base_url: str, api_key: str, model: str, client=None):
         self.base_url = base_url
         self.api_key = api_key
         self.model = model
+        self._client = client
 
-    def chat(self, messages: list[dict]) -> str:
-        raise NotImplementedError("wired in V1.2")
+    def _ensure(self):
+        if self._client is None:
+            from openai import OpenAI
+
+            self._client = OpenAI(base_url=self.base_url, api_key=self.api_key, timeout=15)
+        return self._client
+
+    def chat(self, messages: list[dict], tools: list[dict] | None = None,
+             execute=None, max_rounds: int = 4) -> str:
+        """跑 tool 循环，返回最终文本。无文本且无 tool_calls → ValueError（上层兜底）。"""
+        msgs = [dict(m) for m in messages]
+        last_text = ""
+        for _ in range(max_rounds):
+            resp = self._ensure().chat.completions.create(
+                model=self.model,
+                messages=msgs,
+                tools=tools,
+                tool_choice="auto" if tools else None,
+                max_tokens=400,
+                temperature=0.3,
+            )
+            msg = resp.choices[0].message
+            text = (msg.content or "").strip()
+            calls = msg.tool_calls or []
+            if not calls:
+                if text:
+                    return text
+                raise ValueError("LLM 返回空响应")
+            if execute is None:
+                raise ValueError("LLM 请求工具但未提供 execute")
+            msgs.append({
+                "role": "assistant",
+                "content": msg.content,
+                "tool_calls": [
+                    {
+                        "id": c.id,
+                        "type": "function",
+                        "function": {"name": c.function.name, "arguments": c.function.arguments},
+                    }
+                    for c in calls
+                ],
+            })
+            for c in calls:
+                args = json.loads(c.function.arguments or "{}")
+                output = execute(c.function.name, args)
+                msgs.append({"role": "tool", "tool_call_id": c.id, "content": str(output)})
+            last_text = text
+        if not last_text:
+            raise ValueError("LLM 工具轮次超限且未给出文本")
+        return last_text

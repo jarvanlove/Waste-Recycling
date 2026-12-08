@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## [0.10.0-agent-llm] - 2026-12-08
+
+### 功能
+- 问一问接真实 LLM（OpenAI 兼容，默认 DeepSeek）：`ChatClient`（openai SDK，timeout 15s / max_tokens 400 / temperature 0.3，client 可注入）+ tool 本地执行循环（max_rounds 4，结果以 tool 消息回灌续轮）
+- `answer_with_llm(message, items, client)`：system prompt 铁律（报价必须调 `get_today_prices`、禁止编造价格、以实际称重日价为准、简短口语）；只注册 `get_today_prices` tool（`get_order` 留 spec 不注册）；tool 查价走双向 containment 匹配（「铁」⊂「废铁」也能命中）；LLM 只出文案，按件草稿卡片仍由规则 `_match`/`_parse_qty` 生成（金额不经过 LLM）
+- router 接线：`OPENAI_API_KEY` + `OPENAI_BASE_URL` 均非空走 LLM，否则纯规则引擎；`ChatOut{reply, card}` 契约与小程序零改动；`.env` 填入 key 即启用
+- 兜底语义：LLM 任何异常（超时/5xx/解析失败/空响应）→ `logging.warning` + 回退规则引擎 `answer()`，接口表现与未配置一致
+
+### 设计原理
+- 价目数据不进 prompt、只经 tool 返回：LLM 无编造价格的数据源；卡片预填金额不经 LLM，关键路径（下单草稿）不依赖 LLM 正确性
+- 空价目短路不进 LLM：保持「今日价目还没更新」确定性文案，不产生无谓调用
+- 测试零触网：client 注入 FakeOpenAI 造 tool_calls 序列（多轮循环/max_rounds 截断/空响应抛错），router 层 monkeypatch settings + ChatClient 工厂
+
+### 注意事项
+- **对抗审查本轮缺席**（用户裁定 2026-12-08）：codex 三镜头审查因系统内存压力中止，本切片未经对抗审查直接交付；后续切片启动时如需补审，diff 基线为本提交
+- `get_order` tool 已留 spec 未注册：订单查询语义（居民查自己的单）留待后续切片
+- LLM 已配置时的真实回答质量依赖用户自备 key（`.env` 的 `OPENAI_*`），自动验收只覆盖无 key 的规则兜底路径；有 key 的人工冒烟见 TESTING.md
+- 无迁移、无表结构变更：纯应用层接线，回滚 = 撤代码 + 清空 `.env` 的 `OPENAI_*`
+
 ## [0.9.1-ops] - 2026-12-08
 
 ### 功能

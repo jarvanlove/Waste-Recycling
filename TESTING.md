@@ -6,10 +6,12 @@
 
 ```bash
 cd server
-./.venv/Scripts/python.exe -m pytest -q            # 单元/接口测试（当前 107 例）
+./.venv/Scripts/python.exe -m pytest -q            # 单元/接口测试（当前 115 例；agent LLM 用例 Fake 注入零触网）
 ./.venv/Scripts/alembic.exe current                # 必须是 (head)
 # 迁移改动强制往返验证：先 downgrade -1 再 upgrade head（deploy 前必跑）
 ./.venv/Scripts/python.exe scripts/seed_categories.py --with-demo-prices
+# Agent LLM 冒烟（可选，需 .env 配好 OPENAI_API_KEY + OPENAI_BASE_URL）：小程序问一问发「旧空调多少钱」，
+# 期望 LLM 口语化回复 + 按件卡片照常出现；未配置/调用失败时静默走规则引擎（无需额外验证）
 ```
 
 管理端（`admin/`）：
