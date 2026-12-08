@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.models.entities import (
     Address,
     Category,
+    InventoryFlow,
     Order,
     OrderItem,
     PriceChangeLog,
@@ -19,6 +20,7 @@ H = {"X-Openid": "test-openid-addr"}
 
 def _clear(db: Session) -> None:
     db.execute(delete(Address))
+    db.execute(delete(InventoryFlow))
     db.execute(delete(Settlement))
     db.execute(delete(OrderItem))
     db.execute(delete(Order))

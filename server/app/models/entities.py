@@ -109,12 +109,19 @@ class Sale(Base):
 
 
 class InventoryFlow(Base):
+    """库存流水：入库=收货（结算自动写入），V1 只记流水不做精细库存。
+
+    按重品类记 weight、quantity 为 NULL；按件品类记 quantity、weight 为 NULL。
+    """
+
     __tablename__ = "inventory_flows"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"))
     direction: Mapped[str]  # "in" | "out"
-    weight: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    weight: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    quantity: Mapped[int | None]
+    settlement_id: Mapped[int | None] = mapped_column(ForeignKey("settlements.id"))
     note: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
