@@ -6,7 +6,14 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.entities import Category, Order, OrderItem, PriceItem, Settlement
+from app.models.entities import (
+    Category,
+    InventoryFlow,
+    Order,
+    OrderItem,
+    PriceItem,
+    Settlement,
+)
 from app.routers.prices import _latest_price_list
 from app.schemas import SettlementCreateIn, SettlementOut, TodaySettlementOut
 
@@ -80,6 +87,10 @@ def create_settlement(payload: SettlementCreateIn, db: Session = Depends(get_db)
             db.rollback()
             raise HTTPException(status_code=409, detail="只有已接单的订单才能称重结算")
 
+    settlement = Settlement(order_id=order.id, method=payload.method, amount=total)
+    db.add(settlement)
+    db.flush()  # 拿 settlement.id；409 显式 rollback 分支已安全通过
+
     for category, weight, quantity, unit_price, amount in prepared:
         db.add(OrderItem(
             order_id=order.id,
@@ -90,7 +101,14 @@ def create_settlement(payload: SettlementCreateIn, db: Session = Depends(get_db)
             unit_price=unit_price,
             amount=amount,
         ))
-    db.add(Settlement(order_id=order.id, method=payload.method, amount=total))
+        db.add(InventoryFlow(
+            category_id=category.id,
+            direction="in",
+            weight=weight,
+            quantity=quantity,
+            settlement_id=settlement.id,
+            note=f"{order.order_no} 结算入库",
+        ))
     db.commit()
     return SettlementOut(order_id=order.id, order_no=order.order_no, amount=total, method=payload.method)
 

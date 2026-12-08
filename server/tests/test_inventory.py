@@ -1,0 +1,209 @@
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from app.models.entities import (
+    Category,
+    InventoryFlow,
+    Order,
+    OrderItem,
+    PriceChangeLog,
+    PriceItem,
+    PriceList,
+    Settlement,
+    User,
+)
+
+ADMIN = {"X-Admin-Token": "test-admin-token"}
+USER = {"X-Openid": "test-openid-inv"}
+
+
+def _clear(db: Session) -> None:
+    db.execute(delete(InventoryFlow))
+    db.execute(delete(Settlement))
+    db.execute(delete(OrderItem))
+    db.execute(delete(Order))
+    db.execute(delete(User).where(User.openid.like("test-openid-%")))
+    db.execute(delete(PriceChangeLog))
+    db.execute(delete(PriceItem))
+    db.execute(delete(PriceList))
+    db.flush()
+
+
+def _make_priced_category(
+    db: Session,
+    name: str,
+    price: str,
+    pricing_type: str = "weight",
+) -> Category:
+    parent = Category(name=f"测试库存大类-{name}", pricing_type=pricing_type)
+    db.add(parent)
+    db.flush()
+    category = Category(name=name, parent_id=parent.id, pricing_type=pricing_type)
+    db.add(category)
+    db.flush()
+    day = date.today().isoformat()
+    price_list = db.scalar(select(PriceList).where(PriceList.effective_date == day))
+    if price_list is None:
+        price_list = PriceList(effective_date=day)
+        db.add(price_list)
+        db.flush()
+    db.add(PriceItem(
+        price_list_id=price_list.id,
+        category_id=category.id,
+        unit_price=Decimal(price),
+        unit="台" if pricing_type == "unit" else "kg",
+    ))
+    db.flush()
+    return category
+
+
+def _accepted_order(client, db: Session, category_id, weight="10") -> dict:
+    resp = client.post("/api/orders", headers=USER, json={
+        "type": "pickup",
+        "address": "翠湖苑 3 栋 502",
+        "time_slot": "今天下午 14:00–17:00",
+        "items": [{"category_id": category_id, "weight": weight}],
+    })
+    assert resp.status_code == 200, resp.text
+    order = resp.json()
+    resp = client.post(f"/api/admin/orders/{order['id']}/accept", headers=ADMIN)
+    assert resp.status_code == 200, resp.text
+    return order
+
+
+def test_walkin_settlement_writes_in_flows(client, db_connection):
+    _clear(db_connection)
+    paper = _make_priced_category(db_connection, "库存纸板", "0.80")
+    ac = _make_priced_category(db_connection, "库存空调", "150", pricing_type="unit")
+
+    resp = client.post("/api/settlements", headers=ADMIN, json={
+        "items": [
+            {"category_id": paper.id, "weight": "5.55"},
+            {"category_id": ac.id, "quantity": 1},
+        ],
+        "method": "cash",
+    })
+    assert resp.status_code == 200, resp.text
+    order_no = resp.json()["order_no"]
+
+    flows = db_connection.scalars(select(InventoryFlow)).all()
+    assert len(flows) == 2
+    assert all(f.direction == "in" for f in flows)
+    by_cat = {f.category_id: f for f in flows}
+    paper_flow = by_cat[paper.id]
+    assert paper_flow.weight == Decimal("5.55")
+    assert paper_flow.quantity is None
+    assert paper_flow.settlement_id is not None
+    assert paper_flow.note == f"{order_no} 结算入库"
+    ac_flow = by_cat[ac.id]
+    assert ac_flow.weight is None
+    assert ac_flow.quantity == 1
+    assert {f.settlement_id for f in flows} == {paper_flow.settlement_id}
+
+
+def test_pickup_settlement_writes_in_flows(client, db_connection):
+    _clear(db_connection)
+    paper = _make_priced_category(db_connection, "库存纸板", "0.80")
+    order = _accepted_order(client, db_connection, paper.id, weight="10")
+
+    resp = client.post("/api/settlements", headers=ADMIN, json={
+        "order_id": order["id"],
+        "items": [{"category_id": paper.id, "weight": "9.5"}],
+        "method": "wechat_transfer",
+    })
+    assert resp.status_code == 200, resp.text
+
+    flows = db_connection.scalars(select(InventoryFlow)).all()
+    assert len(flows) == 1
+    assert flows[0].direction == "in"
+    assert flows[0].weight == Decimal("9.5")
+    assert flows[0].note == f"{order['order_no']} 结算入库"
+
+
+def test_failed_settlement_leaves_no_flows(client, db_connection):
+    _clear(db_connection)
+    paper = _make_priced_category(db_connection, "库存纸板", "0.80")
+    priced_id = paper.id
+    unpriced_parent = Category(name="测试库存大类-未定价", pricing_type="weight")
+    db_connection.add(unpriced_parent)
+    db_connection.flush()
+    unpriced = Category(name="库存未定价", parent_id=unpriced_parent.id, pricing_type="weight")
+    db_connection.add(unpriced)
+    db_connection.flush()
+
+    def flow_count() -> int:
+        return db_connection.scalar(select(func.count(InventoryFlow.id)))
+
+    # pending / done / cancelled 三种 409
+    resp = client.post("/api/orders", headers=USER, json={
+        "type": "pickup",
+        "address": "翠湖苑 3 栋 502",
+        "time_slot": "今天下午 14:00–17:00",
+        "items": [{"category_id": priced_id, "weight": "1"}],
+    })
+    assert resp.status_code == 200, resp.text
+    pending_order = resp.json()
+    resp = client.post("/api/settlements", headers=ADMIN, json={
+        "order_id": pending_order["id"],
+        "items": [{"category_id": priced_id, "weight": "1"}],
+        "method": "cash",
+    })
+    assert resp.status_code == 409
+    assert flow_count() == 0
+
+    done_order = _accepted_order(client, db_connection, priced_id, weight="1")
+    resp = client.post("/api/settlements", headers=ADMIN, json={
+        "order_id": done_order["id"],
+        "items": [{"category_id": priced_id, "weight": "1"}],
+        "method": "cash",
+    })
+    assert resp.status_code == 200, resp.text
+    assert flow_count() == 1  # 成功结算本身写一条
+    resp = client.post("/api/settlements", headers=ADMIN, json={
+        "order_id": done_order["id"],
+        "items": [{"category_id": priced_id, "weight": "1"}],
+        "method": "cash",
+    })
+    assert resp.status_code == 409
+    assert flow_count() == 1  # 重复结算不再新增
+
+    cancelled = _accepted_order(client, db_connection, priced_id, weight="1")
+    resp = client.post(f"/api/admin/orders/{cancelled['id']}/cancel", headers=ADMIN)
+    assert resp.status_code == 200, resp.text
+    resp = client.post("/api/settlements", headers=ADMIN, json={
+        "order_id": cancelled["id"],
+        "items": [{"category_id": priced_id, "weight": "1"}],
+        "method": "cash",
+    })
+    assert resp.status_code == 409
+    assert flow_count() == 1
+
+    # 422：未定价品类且未手填单价
+    resp = client.post("/api/settlements", headers=ADMIN, json={
+        "items": [{"category_id": unpriced.id, "weight": "1"}],
+        "method": "cash",
+    })
+    assert resp.status_code == 422
+    assert flow_count() == 1
+
+
+def test_flow_links_settlement(client, db_connection):
+    _clear(db_connection)
+    paper = _make_priced_category(db_connection, "库存纸板", "0.80")
+    order = _accepted_order(client, db_connection, paper.id, weight="10")
+
+    resp = client.post("/api/settlements", headers=ADMIN, json={
+        "order_id": order["id"],
+        "items": [{"category_id": paper.id, "weight": "2"}],
+        "method": "cash",
+    })
+    assert resp.status_code == 200, resp.text
+
+    flow = db_connection.scalar(select(InventoryFlow))
+    settlement = db_connection.get(Settlement, flow.settlement_id)
+    assert settlement is not None
+    assert settlement.order_id == order["id"]
+    assert settlement.amount == Decimal("1.60")
