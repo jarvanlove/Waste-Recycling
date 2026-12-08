@@ -1,1 +1,39 @@
-<view class="page">问价助手（骨架）</view>
+<view class="page">
+  <view class="head-note">AI 报价问答 · 数据来自今日价目（{{dateText}}）</view>
+
+  <scroll-view class="chat-scroll" scroll-y scroll-into-view="{{scrollInto}}" scroll-with-animation>
+    <view class="msg-list">
+      <view
+        wx:for="{{messages}}"
+        wx:key="index"
+        class="msg-row {{item.from === 'user' ? 'msg-row-user' : 'msg-row-agent'}}"
+      >
+        <view class="bubble {{item.from === 'user' ? 'bubble-user' : 'bubble-agent'}}">
+          <view class="bubble-text">{{item.text}}</view>
+          <view wx:if="{{item.card}}" class="draft-card" data-idx="{{index}}" bindtap="onCardTap">
+            <view class="card-title">下单草稿已填好</view>
+            <view class="card-body">
+              <text class="card-item">{{item.card.category_name}} ×{{item.card.quantity}}</text>
+              <text class="card-price">{{item.card.price_text}}</text>
+            </view>
+            <view class="card-action">{{item.cardAction || '点这张卡片 → 预填下单页'}}</view>
+          </view>
+        </view>
+      </view>
+      <view wx:if="{{typing}}" class="typing">正在输入<text class="typing-dots">…</text></view>
+    </view>
+    <view id="end-{{messages.length}}" class="chat-end"></view>
+  </scroll-view>
+
+  <view class="input-bar">
+    <input
+      class="chat-input"
+      value="{{input}}"
+      placeholder="问一句，比如：旧空调多少钱"
+      confirm-type="send"
+      bindinput="onInput"
+      bindconfirm="onSend"
+    />
+    <view class="send-btn" bindtap="onSend">发送</view>
+  </view>
+</view>

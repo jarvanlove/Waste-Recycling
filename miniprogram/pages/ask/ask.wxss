@@ -1,3 +1,157 @@
+/* 与原型 04 问一问一致（design-demos/dir-1-mp-pages.html chatStyles L2281-2386，px×2→rpx） */
+
 .page {
-  padding: 32rpx;
+  background: #fafaf7;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 顶部注：AI 报价问答 · 数据来自今日价目 */
+.head-note {
+  padding: 28rpx 40rpx 0;
+  font-size: 28rpx;
+  color: #55534c;
+  line-height: 1.8;
+}
+
+/* 消息列 */
+.chat-scroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.msg-list {
+  padding: 32rpx 32rpx 16rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 28rpx;
+}
+
+.msg-row {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.msg-row-user {
+  justify-content: flex-end;
+}
+
+.bubble {
+  max-width: 80%;
+  padding: 20rpx 26rpx;
+  font-size: 28rpx;
+  line-height: 1.7;
+  color: #1a1a18;
+  box-sizing: border-box;
+}
+
+.bubble-agent {
+  background: #ffffff;
+  border: 2rpx solid rgba(26, 26, 24, 0.1);
+}
+
+.bubble-user {
+  background: transparent;
+  border: 2rpx solid #2f5d3a;
+}
+
+.bubble-text {
+  white-space: pre-line;
+}
+
+/* 下单草稿卡片 */
+.draft-card {
+  margin-top: 20rpx;
+  border: 2rpx solid rgba(26, 26, 24, 0.16);
+  background: #fafaf7;
+  border-radius: 12rpx;
+  padding: 24rpx 28rpx;
+}
+
+.card-title {
+  font-size: 24rpx;
+  color: #55534c;
+  letter-spacing: 0.15em;
+}
+
+.card-body {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 16rpx;
+}
+
+.card-item {
+  font-size: 28rpx;
+}
+
+.card-price {
+  font-family: "Noto Serif SC", serif;
+  font-size: 36rpx;
+  font-weight: 600;
+  color: #2f5d3a;
+  letter-spacing: 0.015em;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-action {
+  font-size: 24rpx;
+  color: #2f5d3a;
+  margin-top: 20rpx;
+  letter-spacing: 0.05em;
+}
+
+/* 正在输入 */
+.typing {
+  font-size: 24rpx;
+  color: #55534c;
+  padding: 0 32rpx 16rpx;
+}
+
+.typing-dots {
+  letter-spacing: 4rpx;
+}
+
+.chat-end {
+  height: 1rpx;
+}
+
+/* 底部输入栏 */
+.input-bar {
+  background: #fafaf7;
+  border-top: 2rpx solid rgba(26, 26, 24, 0.16);
+  padding: 20rpx 24rpx;
+  display: flex;
+  gap: 16rpx;
+}
+
+.chat-input {
+  flex: 1;
+  height: 88rpx;
+  border: 2rpx solid rgba(26, 26, 24, 0.16);
+  border-radius: 6rpx;
+  background: #ffffff;
+  padding: 0 24rpx;
+  font-size: 28rpx;
+  color: #1a1a18;
+  box-sizing: border-box;
+}
+
+.send-btn {
+  width: 136rpx;
+  height: 88rpx;
+  background: #2f5d3a;
+  color: #ffffff;
+  border-radius: 6rpx;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28rpx;
+  letter-spacing: 0.1em;
+}
+
+.send-btn:active {
+  opacity: 0.85;
 }
