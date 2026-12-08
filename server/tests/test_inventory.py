@@ -254,6 +254,13 @@ def test_inventory_aggregates_by_category(client, db_connection):
     assert resp.status_code == 200, resp.text
     order_no = resp.json()["order_no"]
 
+    # 同品类第二次结算：累计必须累加（防 SUM 被误改成 MAX 后测试仍绿）
+    resp = client.post("/api/settlements", headers=ADMIN, json={
+        "items": [{"category_id": paper.id, "weight": "1"}],
+        "method": "cash",
+    })
+    assert resp.status_code == 200, resp.text
+
     resp = client.get("/api/inventory", headers=ADMIN)
     assert resp.status_code == 200, resp.text
     body = resp.json()
@@ -262,7 +269,7 @@ def test_inventory_aggregates_by_category(client, db_connection):
     assert paper_row["name"] == "聚合纸板"
     assert paper_row["parent_name"] == "测试库存大类-废纸"
     assert paper_row["pricing_type"] == "weight"
-    assert paper_row["total_weight"] == "5.00"
+    assert paper_row["total_weight"] == "6.00"
     assert paper_row["total_quantity"] == 0
     news_row = next(i for i in body["items"] if i["category_id"] == news.id)
     assert news_row["total_weight"] == "2.00"
@@ -272,7 +279,7 @@ def test_inventory_aggregates_by_category(client, db_connection):
     assert ac_row["last_in_at"]
 
     assert body["total_categories"] == 3
-    assert body["total_weight"] == "7.00"
+    assert body["total_weight"] == "8.00"
     assert body["total_quantity"] == 1
 
     hits = [r for r in body["recent"] if order_no in (r["note"] or "")]
@@ -312,3 +319,19 @@ def test_inventory_excludes_failed_and_empty(client, db_connection):
 def test_inventory_requires_admin(client, db_connection):
     _clear(db_connection)
     assert client.get("/api/inventory").status_code == 401
+
+
+def test_inventory_ignores_outbound_only_categories(client, db_connection):
+    _clear(db_connection)
+    paper = _make_priced_category(db_connection, "库存纸板", "0.80")
+    # 仅有出库流水的品类不进聚合（否则 last_in_at 为 NULL 会 500）
+    db_connection.add(InventoryFlow(
+        category_id=paper.id, direction="out", weight=Decimal("1.00"), note="测试出库",
+    ))
+    db_connection.flush()
+
+    resp = client.get("/api/inventory", headers=ADMIN)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["items"] == []
+    assert body["recent"] == []

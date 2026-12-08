@@ -42,15 +42,14 @@ curl -s -X POST -H "$AH" "$BASE/api/admin/orders/$OID2/accept" | grep -q '"statu
 curl -s -X POST -H "$AH" -H "Content-Type: application/json" "$BASE/api/settlements" \
   -d "{\"order_id\":$OID2,\"items\":[{\"category_id\":$CID,\"weight\":\"2.8\"}],\"method\":\"cash\"}" | grep -q '"amount"'
 curl -s -H "X-Openid: verify-smoke-user" "$BASE/api/orders/$OID2" | grep -q '"settled_amount"'
-# 到店散客开单 + 今日摘要
-curl -s -X POST -H "$AH" -H "Content-Type: application/json" "$BASE/api/settlements" \
-  -d "{\"items\":[{\"category_id\":$CID,\"weight\":\"1.5\"}],\"method\":\"wechat_transfer\"}" | grep -q '"order_no":"R'
+# 到店散客开单 + 今日摘要（order_no 留给库存回环复用，不重复开单）
+WALKIN_NO=$(curl -s -X POST -H "$AH" -H "Content-Type: application/json" "$BASE/api/settlements" \
+  -d "{\"items\":[{\"category_id\":$CID,\"weight\":\"1.5\"}],\"method\":\"wechat_transfer\"}" \
+  | "$PY" -c "import sys,json;no=json.load(sys.stdin)['order_no'];assert no.startswith('R');print(no)")
 curl -s -H "$AH" "$BASE/api/settlements/today" | grep -q '"count"'
 
 # 库存回环：结算自动写入库流水 → 聚合与最近入库可查（以本轮唯一 order_no 为锚，脚本对累积库可重复跑）
-INV_NO=$(curl -s -X POST -H "$AH" -H "Content-Type: application/json" "$BASE/api/settlements" \
-  -d "{\"items\":[{\"category_id\":$CID,\"weight\":\"1.5\"}],\"method\":\"wechat_transfer\"}" \
-  | "$PY" -c "import sys,json;print(json.load(sys.stdin)['order_no'])")
+INV_NO="$WALKIN_NO"
 export INV_NO
 curl -s -H "$AH" "$BASE/api/inventory" | "$PY" -c "
 import os, sys, json

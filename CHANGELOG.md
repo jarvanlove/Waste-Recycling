@@ -18,10 +18,12 @@
 - inventory_flows 骨架期已建表：本切片零新建表，只加列 + 首次写入
 
 ### 注意事项
-- weight/quantity 互 NULL 口径：按重 weight 非空 quantity NULL，按件反之；聚合两者恒返回（coalesce 0），前端按 pricing_type 选一显示，按件行不显示 "0.00 kg"（vitest 断言）
-- 库存页只列有入库流水的品类（区别于价目表全量品类语义）；空簿由空态文案承接
-- recent 上限 20 条（与流水账 100 条同思路防膨胀）；接口向前兼容（删该字段前端无感）
+- weight/quantity 互 NULL 口径：按重 weight 非空 quantity NULL，按件反之；聚合两者恒返回（coalesce 0），前端结余显示按流水数据驱动（quantity>0 → 台，否则 kg），按件行不显示 "0.00 kg"（vitest 断言）——品类改型（seed 可原地改 pricing_type）后历史计量不被隐藏
+- 库存页只列有入库流水的品类（WHERE direction="in" 提前到分组前；区别于价目表全量品类语义）；空簿由空态文案承接
+- recent 上限 20 条（与流水账 100 条同思路防膨胀）；行内带品类名前缀，同单多品类可区分；接口向前兼容（删该字段前端无感）
 - 测试 _clear 必须先删 InventoryFlow 再删 Settlement（新 FK 约束）
+- 已知接受（对抗审查裁决）：结算响应丢失后重试会重复入账（幂等键留 V2）；汇总与 recent 两查询在 READ COMMITTED 下极端并发可差一笔（只读看板下次加载自愈，不引第二连接——与 conftest 单事务架构不兼容）；时间戳 naive 无时区为全站既有惯例；390px 视口不保证（桌面站长端）
+- 迁移 downgrade 有防护：存在 weight=NULL 行时报错拒绝，不静默破坏按件入库数据
 
 ## [0.7.0-agent-ask] - 2026-12-08
 

@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import case, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, aliased
 
 from app.database import get_db
@@ -17,23 +17,25 @@ _RECENT_LIMIT = 20
 def inventory(db: Session = Depends(get_db)) -> InventoryOut:
     Parent = aliased(Category)
 
-    in_weight = case((InventoryFlow.direction == "in", InventoryFlow.weight), else_=0)
-    in_qty = case((InventoryFlow.direction == "in", InventoryFlow.quantity), else_=0)
-    in_at = case((InventoryFlow.direction == "in", InventoryFlow.created_at))
-
+    # 注意：汇总与最近入库列表是两个查询（READ COMMITTED 各自取快照），极端并发下同一响应
+    # 可能相差一笔刚提交的结算；只读看板下次加载自愈，不为快照一致性引入第二条连接
+    # （conftest 单事务测试架构与独立连接的 REPEATABLE READ 不兼容，成本大于收益）
     rows = db.execute(
         select(
             Category.id,
             Category.name,
             Category.pricing_type,
             Parent.name.label("parent_name"),
-            func.coalesce(func.sum(in_weight), 0).label("total_weight"),
-            func.coalesce(func.sum(in_qty), 0).label("total_quantity"),
-            func.max(in_at).label("last_in_at"),
+            func.coalesce(func.sum(InventoryFlow.weight), 0).label("total_weight"),
+            func.coalesce(func.sum(InventoryFlow.quantity), 0).label("total_quantity"),
+            func.max(InventoryFlow.created_at).label("last_in_at"),
         )
         .join(Parent, Parent.id == Category.parent_id)
         .join(InventoryFlow, InventoryFlow.category_id == Category.id)  # inner：只列有入库流水的品类
-        .where(Category.parent_id.isnot(None))  # 只统计叶子品类（与结算口径一致）
+        .where(
+            Category.parent_id.isnot(None),  # 只统计叶子品类（与结算口径一致）
+            InventoryFlow.direction == "in",  # 出库切片落地后此处自然排除 out
+        )
         .group_by(Category.id, Parent.name)
         .order_by(Parent.name, Category.name)
     ).all()
@@ -71,10 +73,12 @@ def inventory(db: Session = Depends(get_db)) -> InventoryOut:
         for flow, category_name in recent_rows
     ]
 
+    total_weight = sum((item.total_weight for item in items), Decimal("0")).quantize(Decimal("0.01"))
+    total_quantity = sum(item.total_quantity for item in items)
     return InventoryOut(
         total_categories=len(items),
-        total_weight=sum((item.total_weight for item in items), Decimal("0")).quantize(Decimal("0.01")),
-        total_quantity=sum(item.total_quantity for item in items),
+        total_weight=total_weight,
+        total_quantity=total_quantity,
         items=items,
         recent=recent,
     )

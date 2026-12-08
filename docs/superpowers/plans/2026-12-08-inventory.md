@@ -27,6 +27,7 @@
 - Task 3 `GET /api/inventory`：聚合 + recent 20；401 无 token。`commit d817c51`
 - Task 4 库存页 InventoryView.vue：汇总三格（数量语义）/按大类分组表/最近入库/空态/失败重试；菜单+路由；vitest 4 用例。`commit d34627d`
 - Task 5 治理：inventory-u1 yaml + qa/inventory/ 证据 + verify-orders.sh 库存段（本轮 order_no 锚定，幂等可重跑）+ CHANGELOG 0.8.0
+- 对抗审查修复轮（codex ×3 镜头，详见 qa/inventory/visual-qa.md）：聚合 direction 过滤提前 + 删 CASE、downgrade 防护、结余单位数据驱动、recent 加品类名、重试 loading+catch、verify 复用 order_no、累计断言加强（SUM 防误改 MAX）、out-only 品类 500 修复
 
 ## Top 3 风险（已全部 mitigation 落地）
 

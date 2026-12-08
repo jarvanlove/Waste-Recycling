@@ -4,6 +4,7 @@ import { fetchInventory, type Inventory, type InventoryItem } from "../api/inven
 
 const data = ref<Inventory | null>(null);
 const errorMsg = ref("");
+const loading = ref(false);
 
 const now = new Date();
 const dateNote = `${now.getMonth() + 1}月${now.getDate()}日`;
@@ -11,17 +12,23 @@ const dateNote = `${now.getMonth() + 1}月${now.getDate()}日`;
 let reloadSeq = 0; // 只允许最新一轮 GET 更新页面（防旧响应盖新）
 async function reload() {
   const my = ++reloadSeq;
-  const resp = await fetchInventory();
-  if (my === reloadSeq) {
-    data.value = resp;
-    errorMsg.value = "";
+  loading.value = true;
+  try {
+    const resp = await fetchInventory();
+    if (my === reloadSeq) {
+      data.value = resp;
+      errorMsg.value = "";
+    }
+  } finally {
+    if (my === reloadSeq) loading.value = false;
   }
 }
-onMounted(() => {
+function onRetry() {
   reload().catch(() => {
     errorMsg.value = "库存加载失败，请重试";
   });
-});
+}
+onMounted(onRetry);
 
 function fmtTime(iso: string): string {
   const d = new Date(iso);
@@ -33,9 +40,12 @@ function fmtTime(iso: string): string {
   return `${d.getMonth() + 1}月${d.getDate()}日 ${hm}`;
 }
 
-// 结余显示：按重 → "12.50 kg"，按件 → "3 台"
+// 结余显示按流水数据而非品类当前计价方式：
+// seed 可原地改 pricing_type，品类改型后历史入库的计量不应被隐藏
 function stockText(item: InventoryItem): string {
-  return item.pricing_type === "weight" ? `${item.total_weight} kg` : `${item.total_quantity} 台`;
+  return Number(item.total_quantity) > 0
+    ? `${item.total_quantity} 台`
+    : `${item.total_weight} kg`;
 }
 
 // 按大类分组（服务端已按 parent_name、name 排序）
@@ -62,7 +72,9 @@ const groups = computed(() => {
 
     <div v-if="errorMsg" class="error-line">
       {{ errorMsg }}
-      <button class="retry-btn" @click="reload">重试</button>
+      <button class="retry-btn" :disabled="loading" @click="onRetry">
+        {{ loading ? "加载中…" : "重试" }}
+      </button>
     </div>
 
     <template v-if="data">
@@ -104,7 +116,8 @@ const groups = computed(() => {
       <template v-if="data.recent.length > 0">
         <div class="section-head">最近入库</div>
         <div v-for="flow in data.recent" :key="flow.id" class="tr tr-recent">
-          <span class="c-name c-note">{{ flow.note }}</span>
+          <span class="c-name c-note">{{ flow.category_name }} · {{ flow.note }}</span>
+
           <span class="c-last c-recent-meta">
             {{ flow.weight != null ? `${flow.weight} kg` : `${flow.quantity} 台` }} · {{ fmtTime(flow.created_at) }}
           </span>

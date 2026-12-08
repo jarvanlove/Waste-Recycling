@@ -58,10 +58,10 @@ describe("InventoryView 库存页（无原型基线，dir-1 语言推导）", ()
     expect(text).toContain("5.00 kg");
     expect(text).toContain("2.50 kg");
     expect(text).toContain("今天 14:20");
-    // 最近入库段
+    // 最近入库段（带品类名，同单多品类时可区分）
     expect(text).toContain("最近入库");
-    expect(text).toContain("R20261208-0003 结算入库");
-    expect(text).toContain("R20261208-0002 结算入库");
+    expect(text).toContain("黄板纸 · R20261208-0003 结算入库");
+    expect(text).toContain("旧空调 · R20261208-0002 结算入库");
   });
 
   it("shows unit-priced rows in 台, never as 0.00 kg", async () => {
