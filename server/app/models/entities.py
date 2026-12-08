@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, Numeric, UniqueConstraint, func
+from sqlalchemy import CheckConstraint, ForeignKey, Numeric, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -124,6 +124,19 @@ class InventoryFlow(Base):
     settlement_id: Mapped[int | None] = mapped_column(ForeignKey("settlements.id"))
     note: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class SiteSettings(Base):
+    """站点信息单例：全站仅一行（id 恒为 1）。小程序与管理员共读，管理端可编辑。"""
+
+    __tablename__ = "site_settings"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_site_settings_singleton"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(default="青山回收站")
+    hours: Mapped[str] = mapped_column(default="周一至周日 8:30–19:30")
+    addr: Mapped[str] = mapped_column(default="青山区 建设一路 128 号")
+    phone: Mapped[str] = mapped_column(default="")
 
 
 class AgentSession(Base):

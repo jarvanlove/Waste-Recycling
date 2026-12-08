@@ -297,6 +297,78 @@ class AddressesOut(BaseModel):
     items: list[AddressOut]
 
 
+class SiteOut(BaseModel):
+    name: str
+    hours: str
+    addr: str
+    phone: str
+
+
+class SiteIn(BaseModel):
+    name: str = Field(min_length=1, max_length=20)
+    hours: str = Field(min_length=1, max_length=40)
+    addr: str = Field(min_length=1, max_length=80)
+    phone: str = Field(default="", max_length=20)
+
+    @field_validator("name", "hours", "addr", "phone")
+    @classmethod
+    def _strip_and_reject_nul(cls, value: str) -> str:
+        value = value.strip()
+        if "\x00" in value:
+            raise ValueError("站点信息含非法字符")  # NUL 会让 psycopg 写库抛 DataError → 500
+        return value
+
+
+class CategoryOut(BaseModel):
+    id: int
+    name: str
+    parent_id: int | None
+    pricing_type: Literal["weight", "unit"]
+    sort: int
+    has_refs: bool
+    child_count: int
+
+
+class CategoriesTreeOut(BaseModel):
+    items: list[CategoryOut]
+
+
+class CategoryIn(BaseModel):
+    name: str = Field(min_length=1, max_length=20)
+    parent_id: int | None = None
+    pricing_type: Literal["weight", "unit"] = "weight"
+
+    @field_validator("name")
+    @classmethod
+    def _strip_and_reject_nul(cls, value: str) -> str:
+        value = value.strip()
+        if "\x00" in value:
+            raise ValueError("品类名含非法字符")
+        return value
+
+
+class CategoryUpdateIn(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=20)
+    pricing_type: Literal["weight", "unit"] | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _strip_and_reject_nul(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        value = value.strip()
+        if "\x00" in value:
+            raise ValueError("品类名含非法字符")
+        return value
+
+    @model_validator(mode="after")
+    def _at_least_one_field(self):
+        if self.name is None and self.pricing_type is None:
+            raise ValueError("至少提供一项修改")
+        return self
+
+
+
 class SaleCreateIn(BaseModel):
     amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
     memo: str

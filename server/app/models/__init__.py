@@ -9,6 +9,7 @@ from app.models.entities import (
     PriceItem,
     PriceList,
     Settlement,
+    SiteSettings,
     User,
 )
 
@@ -23,5 +24,6 @@ __all__ = [
     "PriceItem",
     "PriceList",
     "Settlement",
+    "SiteSettings",
     "User",
 ]
