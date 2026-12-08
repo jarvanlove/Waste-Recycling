@@ -47,6 +47,23 @@ curl -s -X POST -H "$AH" -H "Content-Type: application/json" "$BASE/api/settleme
   -d "{\"items\":[{\"category_id\":$CID,\"weight\":\"1.5\"}],\"method\":\"wechat_transfer\"}" | grep -q '"order_no":"R'
 curl -s -H "$AH" "$BASE/api/settlements/today" | grep -q '"count"'
 
+# 库存回环：结算自动写入库流水 → 聚合与最近入库可查（以本轮唯一 order_no 为锚，脚本对累积库可重复跑）
+INV_NO=$(curl -s -X POST -H "$AH" -H "Content-Type: application/json" "$BASE/api/settlements" \
+  -d "{\"items\":[{\"category_id\":$CID,\"weight\":\"1.5\"}],\"method\":\"wechat_transfer\"}" \
+  | "$PY" -c "import sys,json;print(json.load(sys.stdin)['order_no'])")
+export INV_NO
+curl -s -H "$AH" "$BASE/api/inventory" | "$PY" -c "
+import os, sys, json
+no = os.environ['INV_NO']
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+row = next((i for i in body['items'] if '$CID' == str(i['category_id'])), None)
+assert row is not None, '结算品类必须出现在库存聚合'
+assert row['total_weight'] != '0.00', '结算品类累计入库不得为 0'
+hits = [r for r in body['recent'] if no in (r['note'] or '')]
+assert len(hits) == 1 and hits[0]['direction'] == 'in' and hits[0]['weight'] == '1.50', '本轮结算必须产生一条 1.50kg 入库流水'
+"
+test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/inventory")" = "401"
+
 # 卖货登记 + 流水账回环（中文 body 走文件避免 Git Bash 参数编码；每轮唯一摘要防止旧记录冒充成功）
 SALE_MARK="回环$(date +%s)"
 SALE_JSON=$(mktemp)

@@ -29,6 +29,7 @@ Lower-priority sources must not override higher-priority sources.
 - Browser verification command: Playwright 截图（docs/design/qa/<task-id>/）
 - Screenshot location: docs/design/qa/
 - Accessibility verification command: 对比度人工核对 + Playwright 快照
+- 库存模块（admin /inventory）无高保真原型（dir-1-admin 五模块不含库存），2026-12-08 用户裁定为有意差异；视觉由 dir-1 留白信任语言 + LedgerView 既有版式块推导（inventory-u1，对照源记录于 qa/inventory/visual-qa.md）
 
 ## Visual Direction Baseline
 

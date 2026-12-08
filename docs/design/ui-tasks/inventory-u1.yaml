@@ -1,0 +1,55 @@
+schema_version: 1
+id: inventory-u1
+title: 库存模块：汇总三格+按大类结余表+最近入库流水
+ui_level: U1
+stage: verification
+created_at: '2026-12-08T12:51:22+08:00'
+updated_at: '2026-12-08T12:51:52+08:00'
+scope:
+  routes: []
+  states:
+  - default
+  - loading
+  - empty
+  - error
+  viewports:
+  - 1440x900
+  - 390x844
+design_authority:
+  owner: TODO
+  sources: []
+  approved_direction: ''
+visual_direction:
+  id: dir-1-liubai-trust
+  name: 留白信任
+  tier: approved-baseline
+  selection: project_baseline
+  selection_note: ''
+  baseline_change: false
+skill_governance:
+  requested_skill: ''
+  automatic_skills:
+  - project-ui-rules
+  - ui-visual-direction-registry
+  - ui-accessibility-check
+  - ui-screenshot-check
+  explicit_skills: []
+constraints:
+  allow_new_dependencies: false
+  baseline_update_requires_approval: true
+approvals:
+  visual_direction: not_required
+  design_rfc: not_required
+  release: pending
+evidence:
+  screenshots:
+  - qa/inventory/impl-inventory.png
+  visual_qa_report: qa/inventory/visual-qa.md
+  accessibility_reports:
+  - qa/inventory/accessibility.md
+  notes: []
+requirements:
+  requires_ui_contract: true
+  requires_direction_approval: false
+  requires_visual_evidence: true
+  description: Local UI change within the approved design system.

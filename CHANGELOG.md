@@ -1,5 +1,28 @@
 # CHANGELOG
 
+## [0.8.0-inventory] - 2026-12-08
+
+### 功能
+- 结算自动入库：POST /api/settlements 成功（上门单 + 到店散客 walkin 两模式）按明细逐品类自动写 inventory_flows 入库流水——按重品类记 weight、按件品类记 quantity（互 NULL），settlement_id 溯源到结算单，note 为「R… 结算入库」
+- 迁移 `2f3002b828c2`：inventory_flows 加 quantity/settlement_id FK，weight 改可空（骨架期建表无业务写入，直接启用）
+- 库存聚合 API：`GET /api/inventory`（require_admin）——按大类分组聚合入库合计（func.sum(case(direction=="in")) 过滤，为出库留口）、在库品类/总重/总件汇总、最近入库流水上限 20 条（倒序）；只列有入库流水的叶子品类（inner join）
+- 管理端「库存」页（菜单第六项，价目表后）：模块头 + 汇总三格（在库品类 N / 在库总重 X.XX kg 衬线 / 在库总件 N 台墨绿）+ 按大类分组结余表（品类/结余 kg|台/最近入库 今天 HH:mm）+ 最近入库段（note + 量·时间）+ 空态「暂无入库记录，结算成功后自动入库」+ 失败横幅重试（reloadSeq 防旧响应盖新）；样式全走 tokens.css 变量（新增 --error 归并既有 #8a3b2e）
+- verify-orders.sh 扩展库存回环：本轮唯一 order_no 锚定 recent 流水断言（1.50kg、direction=in）+ 聚合行非 0 + 401；对累积库可重复跑
+- UI 治理 U1 证据 qa/inventory/（impl 截图 + visual-qa + accessibility，inventory-u1 关闭通过）
+
+### 设计原理
+- 仅自动入库（范围裁定）：V1 不做出库，sales 卖货保持金额+摘要不动；聚合 direction 过滤为未来出库切片留口
+- 库存页无原型（用户裁定 2026-12-08）：dir-1-admin 五模块无库存，版式由 dir-1 留白信任语言 + LedgerView 既有块推导，登记 UI_CONTRACT Project Facts 防误判偏差
+- 汇总三格为数量而非金额：库存页语义是「有多少货」不是「多少钱」
+- 结算/流水同生共死：Settlement 构造在 409 显式 rollback 分支之后 flush，OrderItem 与 InventoryFlow 同一循环、唯一 commit 点
+- inventory_flows 骨架期已建表：本切片零新建表，只加列 + 首次写入
+
+### 注意事项
+- weight/quantity 互 NULL 口径：按重 weight 非空 quantity NULL，按件反之；聚合两者恒返回（coalesce 0），前端按 pricing_type 选一显示，按件行不显示 "0.00 kg"（vitest 断言）
+- 库存页只列有入库流水的品类（区别于价目表全量品类语义）；空簿由空态文案承接
+- recent 上限 20 条（与流水账 100 条同思路防膨胀）；接口向前兼容（删该字段前端无感）
+- 测试 _clear 必须先删 InventoryFlow 再删 Settlement（新 FK 约束）
+
 ## [0.7.0-agent-ask] - 2026-12-08
 
 ### 功能
