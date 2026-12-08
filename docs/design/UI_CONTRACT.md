@@ -32,6 +32,8 @@ Lower-priority sources must not override higher-priority sources.
 - 库存模块（admin /inventory）无高保真原型（dir-1-admin 五模块不含库存），2026-12-08 用户裁定为有意差异；视觉由 dir-1 留白信任语言 + LedgerView 既有版式块推导（inventory-u1，对照源记录于 qa/inventory/visual-qa.md）
 - 设置模块（admin /settings）对照 dir-1-admin 模块五原型，登记三项有意偏差（2026-12-08 用户裁定，settings-u1）：① 品类行与编辑弹窗不含单价字段（定价归价目表模块）② 原型「站长账号」（改密码）改造为站点信息表单（站名/营业时间/地址/电话）③ 操作列含删除按钮（原型无删除，删除仅无引用时可用）
 - 小程序我的页/下单页新增电话行（dir-1-mp-pages 原型无站点电话），2026-12-08 登记为有意推导：电话来自 GET /api/site 单例，无电话时不渲染
+- 0.11.0（2026-12-08）：流水账卖货弹窗新增「出库品类（可选）」**自绘下拉**（UI 铁律：禁原生 select，button+listbox、键盘可达）+ 按计价方式出 称重/数量 输入（挂品类 = 卖货同时记出库流水，超结余 422 服务端文案上屏，挂品类时按钮明示「入账并出库」）；库存页「最近入库」段更名「最近流水」并加 出库/入库 文字方向标、聚合改净结余口径，品类表时间列保留「最近入库」语义。两页均无原型基线或原型无该入口，属 dir-1 语言推导（ledger-u1 / inventory-u1，截图与 QA 报告已更新）
+- 0.11.0 审查修复轮（2026-12-08，codex ×3 判定 CONTESTED → 全项修复）：结算台新增「结果未明锁单」交互态（异常分支，证据为 vitest 用例）；下拉 Enter 按聚焦项选中；幂等键 getRandomValues 兜底（LAN HTTP 非安全上下文）。驳回登记（留后续切片）：计价方式变更存量守卫、卖货幂等键、flow.sale_id 对账外键
 
 ## Visual Direction Baseline
 
@@ -46,6 +48,7 @@ The first approved U1+ direction becomes the project baseline. U1 and U2 work mu
 ## Implementation Boundaries
 
 - Reuse approved project components and tokens before adding a new visual value.
+- **UI 铁律（2026-12-08 用户裁定）：管理端所有组件自绘，禁止浏览器原生控件外观**——原生 `<select>` 的系统展开层无论怎么加样式都算违规；radio/checkbox 须隐藏 input + 自绘圆点且键盘可达（SettingsView/LedgerView 先例）；下拉用自绘 listbox（LedgerView 卖货弹窗先例）。样式零新增 hex，键盘可达（focus-visible、方向键/Esc）。
 - Do not change information architecture or visual direction during implementation.
 - Do not install a UI library, icon set, font, or visual baseline without an approved Design RFC.
 - Do not update a Golden Screen or screenshot baseline without explicit approval.

@@ -1,0 +1,1458 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index a633598..afba83b 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,5 +1,29 @@
+ # CHANGELOG
+ 
++## [0.11.0-sale-outbound-idempotency] - 2026-12-08
++
++### 功能
++- 卖货登记扩展为可挂品类的出库：`POST /api/sales` 可选 `category_id + weight/quantity`（计价方式↔weight/quantity 互斥校验镜像结算台），挂品类时**同一事务**写 Sale + InventoryFlow(direction="out")——卖货即减库存，一笔两账；不挂品类保持 0.5.0 纯记账行为，payload 向后兼容
++- 结余守卫：出库超出当前净结余 → 422（结余措辞提示），Sale 与出库流水均不落库
++- 库存聚合改净结余口径：结余 = SUM(in) − SUM(out)（CASE 表达式），汇总三格同口径；「最近入库」更名「最近流水」双向展示（limit 20），行首 出库/入库 文字方向标；表头「最近入库」→「最近变动」
++- 结算幂等键：`settlements.idempotency_key` 可空唯一列（迁移 `7a3c9f2e1b04`）；请求带 key 时检查前置——命中即返回原 SettlementOut（网络重试从 409 变成功重放，散客开单不再重复入账）；commit 包 IntegrityError 兜底（并发竞争重取胜者结果）；空白 key 视同未传
++- 管理端：卖货弹窗新增「出库品类（可选）」下拉 + 按计价方式出 称重/数量 输入 + 后果提示；结算台账单生命周期幂等键（`crypto.randomUUID()`，仅账单清空时轮换，失败重试同键重放）
++- verify-orders.sh 追加两段：卖货出库回环（净结余差值 −0.50、出库流水 direction=out、超结余 422）+ 结算幂等回环（同 key 重放同单号）；pytest 115 → 128，vitest 43 → 47
++
++### 设计原理
++- 幂等键全局唯一而非 (key, order_id) 复合：散客 order_id 为 NULL，Postgres unique 视 NULL 互异，复合约束护不住最需要护的散客重试；UUID 碰撞可忽略
++- key 检查先于订单状态校验：重试的语义是「拿回原成功结果」，409（订单已 done）对自动重试是错误信号
++- 净结余用 CASE 而非 WHERE 过滤：出库后品类仍须在聚合中（结余变小而非消失）；HAVING last_in_at IS NOT NULL 保留 0.8.0 的纯出库排除守卫（防 last_in_at NULL 渲染 500）
++- 结余守卫走同事务 SUM：单管理员低并发可接受（同 inventory.py 读模型 READ COMMITTED 取舍，0.8.0 已裁定）
++- 一笔两账沿用三账同源：Sale 与 out-flow 单 commit 点，无中间态
++
++### 注意事项
++- conftest 单事务架构测不了 IntegrityError 竞态与 READ COMMITTED 偏斜：竞态代码保持最小对称（预查→插入→捕获→重取），已由对抗审查重点核验
++- 纯出库品类（API 已不可能造出，仅手插数据）仍不进聚合但会出现在最近流水；负结余仅可能来自直接 DB 操作，stockText 显示为空
++- `crypto.randomUUID()` 依赖浏览器原生 API（jsdom/Node 19+ 均有），未加生产 fallback
++- 迁移先行于代码部署（DEPLOYMENT 既有顺序）；已验证 upgrade → downgrade -1 → upgrade head 往返
++- 0.8.0 接受项「结算重试幂等键」与 PRODUCT_SPEC V2 非目标「出库/销售减库存」本切片回填完毕
++
+ ## [0.10.0-agent-llm] - 2026-12-08
+ 
+ ### 功能
+diff --git a/PRODUCT_SPEC.md b/PRODUCT_SPEC.md
+index fa7181c..5b9aa6e 100644
+--- a/PRODUCT_SPEC.md
++++ b/PRODUCT_SPEC.md
+@@ -24,9 +24,6 @@ Must have（V1，已全部落地，2026-12-08）：
+ Explicitly not doing unless added to `TASKS.md`:
+ 
+ - 真实微信登录（V1 为 mock 登录开关；资质申请用户自行办理，不在代码范围）
+-- 出库/销售减库存（inventory_flows 已留 direction=out 口，V2）
+-- 结算重试幂等键（已登记接受项，V2）
+-- Agent 接真实 LLM（client.py 已留位，V2 换 answer() 实现）
+ - 会员体系、派单优化、拍照识图估价（V2/V3）
+ - 微信支付的线上收付（V1 结算为线下转账/现金记账）
+ 
+@@ -68,3 +65,4 @@ Do not update this file for routine implementation details, refactors, or bug fi
+ |---|---|---|---|
+ | 2026-11-26 | Project control files initialized | Attach project to ObsidianToWiki AI workflow | Documentation/control-plane only |
+ | 2026-12-08 | V1 范围与双主流程填实 | V1 五模块落地后固化 spec，明确 V2 非目标 | 文档对齐现状，无行为变更 |
++| 2026-12-08 | 出库减库存 + 结算幂等键移出非目标 | 0.11.0 回填两项 V2 接受项（卖货挂品类即出库、结算幂等键重放） | 库存净结余语义；重试安全 |
+diff --git a/README.md b/README.md
+index f7c2bb0..536b797 100644
+--- a/README.md
++++ b/README.md
+@@ -15,15 +15,15 @@
+ | 价目表 | 按大类分组每日价目（按重 kg / 按件 台），调价留痕、发布生效、涨跌对比 | 0.2.0 |
+ | 订单流 | 小程序下单（估重/报件数 + 地址簿 + 上门时段），看板接单/完成，居民可取消 | 0.3.0 / 0.4.0 |
+ | 称重结算 | 上门单按实际称重结算（可手改单价），到店散客直接开单收款（微信/现金） | 0.4.0 |
+-| 流水账 | 收货支出与卖货收入并列，今日/本周汇总，卖货登记 | 0.5.0 |
+-| 库存 | 结算自动写入库流水，按大类聚合结余与最近入库 | 0.8.0 |
++| 流水账 | 收货支出与卖货收入并列，今日/本周汇总，卖货登记（可挂品类即出库） | 0.5.0 / 0.11.0 |
++| 库存 | 结算自动入库 + 卖货出库，净结余聚合，双向最近流水 | 0.8.0 / 0.11.0 |
+ | 基础设置 | 品类管理（增删改/计价方式/引用守卫删除）、站点信息（小程序实时生效） | 0.9.0 |
+ | 问一问 | LLM 报价问答（未配置/异常自动回退规则引擎），按件品类出草稿卡片一键预填下单 | 0.7.0 / 0.10.0 |
+ 
+ ## 技术栈
+ 
+-- **后端**：Python 3.10+ / FastAPI / SQLAlchemy 2 / Alembic / PostgreSQL 16 / pytest（115 例）
+-- **管理端**：Vue 3 `<script setup>` / Vite 5 / Element Plus / vitest（43 例）/ 自研 tokens.css 设计变量（留白信任语言）
++- **后端**：Python 3.10+ / FastAPI / SQLAlchemy 2 / Alembic / PostgreSQL 16 / pytest（128 例）
++- **管理端**：Vue 3 `<script setup>` / Vite 5 / Element Plus / vitest（47 例）/ 自研 tokens.css 设计变量（留白信任语言）
+ - **小程序**：微信原生（无框架）/ node 纯函数断言脚本 11 个
+ - **设计**：高保真原型单文件（`design-demos/`），方向一「留白信任」盲选定稿，页面实现逐屏对照
+ 
+@@ -61,7 +61,7 @@ cd admin && npm run dev          # http://localhost:5173，/api 代理到 8000
+ # 4. 小程序：微信开发者工具导入 miniprogram/（appid: touristappid，已关 urlCheck）
+ 
+ # 5. 测试与验收
+-cd server && ./.venv/Scripts/python.exe -m pytest -q    # 115 例
++cd server && ./.venv/Scripts/python.exe -m pytest -q    # 128 例
+ cd admin && npm test                                    # 43 例
+ bash scripts/verify-orders.sh                           # 全链路验收（前置 PG 在线，自起 8010）
+ 
+@@ -89,12 +89,12 @@ cd server && ./.venv/Scripts/alembic.exe upgrade head
+ | [DEPLOYMENT.md](DEPLOYMENT.md) | 店里 Windows 单机部署步骤、环境变量、回滚 |
+ | [OPERATIONS.md](OPERATIONS.md) | 健康检查、常见事故、备份恢复 |
+ | [TESTING.md](TESTING.md) | 全部验证命令与最小验证矩阵 |
+-| [CHANGELOG.md](CHANGELOG.md) | 版本级变更记录（0.2.0 → 0.10.0） |
++| [CHANGELOG.md](CHANGELOG.md) | 版本级变更记录（0.2.0 → 0.11.0） |
+ 
+ ## 路线图
+ 
+ - **V1（已交付）**：下单 → 接单 → 称重 → 结算 → 记账 → 库存 全链路闭环；问一问 LLM 接线（0.10.0，规则兜底）
+-- **V2 候选**（见 TASKS.md）：库存出库 + 结算幂等键、真实微信登录、按 category_id 选品重构
++- **V2 进行中**：库存出库 + 结算幂等键（0.11.0 已交付）；候选——真实微信登录、按 category_id 选品重构
+ - **V3**：库存供应链深化（多门店/派单暂不纳入）
+ 
+ ## 说明
+diff --git a/TASKS.md b/TASKS.md
+index 6cc736a..bf3ba63 100644
+--- a/TASKS.md
++++ b/TASKS.md
+@@ -8,8 +8,7 @@
+ 
+ V2 候选（仅记录，启动前先立项进 plan）：
+ 
+-- Agent 接真实 LLM（client.py 已留位，规则引擎兜底语义不变）
+-- 库存出库（direction=out 已留口）+ 结算重试幂等键（CHANGELOG 0.9.0 接受项）
++- ~~库存出库（direction=out 已留口）+ 结算重试幂等键（CHANGELOG 0.9.0 接受项）~~（0.11.0 已交付，2026-12-08）
+ - 真实微信登录替换 MOCK 开关（资质事务用户自行办理）
+ - 小程序下单页按 category_id 选品重构（CHANGELOG 0.9.0 接受项）
+ 
+diff --git a/TESTING.md b/TESTING.md
+index 684bf2a..c50e8bf 100644
+--- a/TESTING.md
++++ b/TESTING.md
+@@ -6,7 +6,7 @@
+ 
+ ```bash
+ cd server
+-./.venv/Scripts/python.exe -m pytest -q            # 单元/接口测试（当前 115 例；agent LLM 用例 Fake 注入零触网）
++./.venv/Scripts/python.exe -m pytest -q            # 单元/接口测试（当前 128 例；agent LLM 用例 Fake 注入零触网）
+ ./.venv/Scripts/alembic.exe current                # 必须是 (head)
+ # 迁移改动强制往返验证：先 downgrade -1 再 upgrade head（deploy 前必跑）
+ ./.venv/Scripts/python.exe scripts/seed_categories.py --with-demo-prices
+@@ -18,7 +18,7 @@ cd server
+ 
+ ```bash
+ cd admin
+-npm test          # vitest（当前 43 例）
++npm test          # vitest（当前 47 例）
+ npm run build     # 生产构建（chunk 大小警告为既有项）
+ ```
+ 
+diff --git a/admin/src/api/ledger.ts b/admin/src/api/ledger.ts
+index 49eadd2..c84c555 100644
+--- a/admin/src/api/ledger.ts
++++ b/admin/src/api/ledger.ts
+@@ -39,6 +39,9 @@ export async function createSale(payload: {
+   amount: string;
+   memo: string;
+   method: "wechat_transfer" | "cash";
++  category_id?: number; // 挂品类 = 同时记出库流水（0.11.0）
++  weight?: string;
++  quantity?: number;
+ }): Promise<SaleResult> {
+   const resp = await http.post<SaleResult>("/sales", payload);
+   return resp.data;
+diff --git a/admin/src/api/settlements.ts b/admin/src/api/settlements.ts
+index 5098cd9..7ef0375 100644
+--- a/admin/src/api/settlements.ts
++++ b/admin/src/api/settlements.ts
+@@ -11,6 +11,7 @@ export interface SettlementPayload {
+   order_id: number | null;
+   items: SettleItemIn[];
+   method: "wechat_transfer" | "cash";
++  idempotency_key?: string; // 账单生命周期内固定：网络重试重放同键，服务端返回原结算
+ }
+ 
+ export interface SettlementResult {
+diff --git a/admin/src/views/DeskView.vue b/admin/src/views/DeskView.vue
+index c8d16e8..3462c47 100644
+--- a/admin/src/views/DeskView.vue
++++ b/admin/src/views/DeskView.vue
+@@ -35,6 +35,9 @@ const paying = ref(false);
+ const msg = ref("");
+ const summary = ref<TodaySummary | null>(null);
+ const completingOrder = ref<{ id: number; orderNo: string } | null>(null);
++// 幂等键不变量：一张账单一个键。只在账单清空（resetOrder：再开一单/路由切换）时重新生成；
++// 入账失败账单保留，重试用同键 → 服务端重放原结算而非重复入账
++const idempotencyKey = ref(crypto.randomUUID());
+ let lineKey = 0;
+ 
+ const now = new Date();
+@@ -166,6 +169,7 @@ async function confirmPay() {
+       order_id: completingOrder.value ? completingOrder.value.id : null,
+       items,
+       method: payMethod.value,
++      idempotency_key: idempotencyKey.value,
+     });
+     paid.value = {
+       orderNo: result.order_no,
+@@ -188,6 +192,7 @@ function resetOrder() {
+   priceEdit.value = "";
+   msg.value = "";
+   completingOrder.value = null;
++  idempotencyKey.value = crypto.randomUUID(); // 新账单换新键（见上方幂等键不变量注释）
+ }
+ 
+ async function loadOrder(orderId: number) {
+diff --git a/admin/src/views/InventoryView.vue b/admin/src/views/InventoryView.vue
+index 3f49128..4caa196 100644
+--- a/admin/src/views/InventoryView.vue
++++ b/admin/src/views/InventoryView.vue
+@@ -99,7 +99,7 @@ const groups = computed(() => {
+       <div class="tr-head">
+         <span class="c-name">品类</span>
+         <span class="c-stock c-stock-head">结余</span>
+-        <span class="c-last">最近入库</span>
++        <span class="c-last">最近变动</span>
+       </div>
+       <template v-if="groups.length > 0">
+         <template v-for="g in groups" :key="g.parent">
+@@ -113,11 +113,16 @@ const groups = computed(() => {
+       </template>
+       <div v-else class="tr-empty">暂无入库记录，结算成功后自动入库</div>
+ 
+-      <!-- 最近入库流水 -->
++      <!-- 最近流水（入库 + 出库，0.11.0 起双向） -->
+       <template v-if="data.recent.length > 0">
+-        <div class="section-head">最近入库</div>
++        <div class="section-head">最近流水</div>
+         <div v-for="flow in data.recent" :key="flow.id" class="tr tr-recent">
+-          <span class="c-name c-note">{{ flow.category_name }} · {{ flow.note }}</span>
++          <span class="c-name c-note">
++            <span class="flow-dir" :class="{ 'flow-dir-out': flow.direction === 'out' }">
++              {{ flow.direction === "out" ? "出库" : "入库" }}
++            </span>
++            {{ flow.category_name }} · {{ flow.note }}
++          </span>
+ 
+           <span class="c-last c-recent-meta">
+             {{ flow.weight != null ? `${flow.weight} kg` : `${flow.quantity} 台` }} · {{ fmtTime(flow.created_at) }}
+@@ -295,6 +300,22 @@ const groups = computed(() => {
+   font-size: 13px;
+ }
+ 
++.flow-dir {
++  display: inline-block;
++  margin-right: 8px;
++  font-size: 11px;
++  letter-spacing: 0.15em;
++  color: var(--ink-soft);
++  border: 1px solid var(--hairline);
++  padding: 1px 6px;
++  border-radius: var(--radius-control);
++}
++
++.flow-dir-out {
++  color: var(--error);
++  border-color: var(--error);
++}
++
+ .c-recent-meta {
+   font-size: 12px;
+ }
+diff --git a/admin/src/views/LedgerView.vue b/admin/src/views/LedgerView.vue
+index 323a503..72e68e4 100644
+--- a/admin/src/views/LedgerView.vue
++++ b/admin/src/views/LedgerView.vue
+@@ -1,6 +1,7 @@
+ <script setup lang="ts">
+ import { computed, onMounted, ref } from "vue";
+ import { createSale, fetchLedger, type Ledger } from "../api/ledger";
++import { fetchCategoryList, type CategoryItem } from "../api/categories";
+ 
+ const ledger = ref<Ledger | null>(null);
+ const errorMsg = ref("");
+@@ -13,6 +14,11 @@ const saleMemo = ref("");
+ const saleMethod = ref<"wechat_transfer" | "cash">("wechat_transfer");
+ const saleMsg = ref("");
+ const saving = ref(false);
++// 挂品类 = 卖货同时记出库流水（0.11.0）；null = 纯记账不碰库存
++const saleCategories = ref<CategoryItem[] | null>(null);
++const saleCategoryId = ref<number | null>(null);
++const saleWeight = ref("");
++const saleQuantity = ref("");
+ 
+ const now = new Date();
+ const dateNote = `${now.getMonth() + 1}月${now.getDate()}日`;
+@@ -59,9 +65,25 @@ function openSale() {
+   saleMemo.value = "";
+   saleMethod.value = "wechat_transfer";
+   saleMsg.value = "";
++  saleCategoryId.value = null;
++  saleWeight.value = "";
++  saleQuantity.value = "";
+   saleOpen.value = true;
++  if (saleCategories.value === null) {
++    fetchCategoryList()
++      .then((list) => {
++        saleCategories.value = list.items;
++      })
++      .catch(() => {
++        saleCategories.value = []; // 品类加载失败不阻塞纯记账卖货
++      });
++  }
+ }
+ 
++const leafCategories = computed(() => (saleCategories.value ?? []).filter((c) => c.parent_id !== null));
++const saleCategory = computed(() => leafCategories.value.find((c) => c.id === saleCategoryId.value) ?? null);
++const saleIsWeight = computed(() => saleCategory.value?.pricing_type === "weight");
++
+ async function submitSale() {
+   if (saving.value) return;
+   saleMsg.value = "";
+@@ -78,13 +100,32 @@ async function submitSale() {
+     saleMsg.value = "请填写摘要";
+     return;
+   }
++  const payload: Parameters<typeof createSale>[0] = {
++    amount: amount.toFixed(2),
++    memo: saleMemo.value.trim(),
++    method: saleMethod.value,
++  };
++  if (saleCategory.value) {
++    const qtyText = saleIsWeight.value ? String(saleWeight.value).trim() : String(saleQuantity.value).trim();
++    if (saleIsWeight.value) {
++      if (!/^\d+(\.\d{1,2})?$/.test(qtyText) || Number(qtyText) <= 0) {
++        saleMsg.value = "请填写出库称重（最多两位小数）";
++        return;
++      }
++      payload.category_id = saleCategory.value.id;
++      payload.weight = qtyText;
++    } else {
++      if (!/^\d+$/.test(qtyText) || Number(qtyText) <= 0) {
++        saleMsg.value = "请填写出库数量（整数）";
++        return;
++      }
++      payload.category_id = saleCategory.value.id;
++      payload.quantity = Number(qtyText);
++    }
++  }
+   saving.value = true;
+   try {
+-    await createSale({
+-      amount: amount.toFixed(2),
+-      memo: saleMemo.value.trim(),
+-      method: saleMethod.value,
+-    });
++    await createSale(payload);
+     saleOpen.value = false;
+     paidNotice.value = `已入账 ¥ ${fmtMoney(amount)}（${methodText(saleMethod.value)}）`;
+     errorMsg.value = "";
+@@ -192,6 +233,31 @@ async function submitSale() {
+         <div class="modal-title">记一笔卖货</div>
+         <div class="field-label">金额 ¥</div>
+         <input v-model="saleAmount" class="sale-amount-input" type="text" inputmode="decimal" placeholder="0.00" />
++        <div class="field-label">出库品类（可选）</div>
++        <select v-model.number="saleCategoryId" class="sale-cat-select">
++          <option :value="null">不关联品类（只记流水）</option>
++          <option v-for="c in leafCategories" :key="c.id" :value="c.id">{{ c.name }}</option>
++        </select>
++        <template v-if="saleCategory">
++          <div class="field-label">{{ saleIsWeight ? "出库称重 kg" : "出库数量 台" }}</div>
++          <input
++            v-if="saleIsWeight"
++            v-model="saleWeight"
++            class="sale-qty-input"
++            type="text"
++            inputmode="decimal"
++            placeholder="0.00"
++          />
++          <input
++            v-else
++            v-model="saleQuantity"
++            class="sale-qty-input"
++            type="text"
++            inputmode="numeric"
++            placeholder="0"
++          />
++          <div class="sale-hint">将同时记一笔出库流水并扣减库存结余</div>
++        </template>
+         <div class="field-label">摘要</div>
+         <input v-model="saleMemo" class="sale-memo-input" type="text" placeholder="卖给下游打包站（黄板纸 1.2 吨）" />
+         <div class="field-label">结算方式</div>
+@@ -507,6 +573,40 @@ async function submitSale() {
+   font-family: inherit;
+ }
+ 
++.sale-cat-select {
++  width: 100%;
++  margin-top: 8px;
++  border: none;
++  border-bottom: 1px solid rgba(26, 26, 24, 0.16);
++  background: transparent;
++  font-size: 14px;
++  color: #1a1a18;
++  padding: 8px 0;
++  outline: none;
++  font-family: inherit;
++  cursor: pointer;
++}
++
++.sale-qty-input {
++  width: 100%;
++  margin-top: 8px;
++  border: none;
++  border-bottom: 1px solid rgba(26, 26, 24, 0.16);
++  background: transparent;
++  font-family: "Noto Serif SC", serif;
++  font-size: 20px;
++  color: #1a1a18;
++  padding: 4px 0;
++  outline: none;
++  font-variant-numeric: tabular-nums;
++}
++
++.sale-hint {
++  margin-top: 6px;
++  font-size: 12px;
++  color: #55534c;
++}
++
+ .radio-row {
+   display: flex;
+   gap: 20px;
+diff --git a/admin/src/views/__tests__/desk.test.ts b/admin/src/views/__tests__/desk.test.ts
+index 4e3a59e..af9080a 100644
+--- a/admin/src/views/__tests__/desk.test.ts
++++ b/admin/src/views/__tests__/desk.test.ts
+@@ -92,11 +92,16 @@ describe("DeskView 原型结构", () => {
+     const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
+     await payBtn!.trigger("click");
+     await flushPromises();
+-    expect(createSettlement).toHaveBeenCalledWith({
+-      order_id: null,
+-      items: [{ category_id: 1, weight: "5.55" }], // 未手改单价不带 override，服务端取称重日价
+-      method: "wechat_transfer",
+-    });
++    expect(createSettlement).toHaveBeenCalledWith(
++      expect.objectContaining({
++        order_id: null,
++        items: [{ category_id: 1, weight: "5.55" }], // 未手改单价不带 override，服务端取称重日价
++        method: "wechat_transfer",
++      }),
++    );
++    const firstKey = (createSettlement as ReturnType<typeof vi.fn>).mock.calls[0][0]
++      .idempotency_key as string;
++    expect(firstKey).toMatch(/^[0-9a-f-]{36}$/);
+     // 已入账盒
+     expect(wrapper.text()).toContain("已入账");
+     expect(wrapper.text()).toContain("R20261203-0099");
+@@ -131,11 +136,13 @@ describe("DeskView 原型结构", () => {
+     const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
+     await payBtn!.trigger("click");
+     await flushPromises();
+-    expect(createSettlement).toHaveBeenCalledWith({
+-      order_id: null,
+-      items: [{ category_id: 1, weight: "4", unit_price: "0.75" }],
+-      method: "wechat_transfer",
+-    });
++    expect(createSettlement).toHaveBeenCalledWith(
++      expect.objectContaining({
++        order_id: null,
++        items: [{ category_id: 1, weight: "4", unit_price: "0.75" }],
++        method: "wechat_transfer",
++      }),
++    );
+   });
+ 
+   it("preloads an accepted order from ?order= priced at today's list, pays without override", async () => {
+@@ -152,11 +159,13 @@ describe("DeskView 原型结构", () => {
+     const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
+     await payBtn!.trigger("click");
+     await flushPromises();
+-    expect(createSettlement).toHaveBeenCalledWith({
+-      order_id: 12,
+-      items: [{ category_id: 2, quantity: 1 }], // 未手改不带 unit_price，服务端按今日价目
+-      method: "wechat_transfer",
+-    });
++    expect(createSettlement).toHaveBeenCalledWith(
++      expect.objectContaining({
++        order_id: 12,
++        items: [{ category_id: 2, quantity: 1 }], // 未手改不带 unit_price，服务端按今日价目
++        method: "wechat_transfer",
++      }),
++    );
+   });
+ 
+   it("blocks payment when the ?order= preload fails instead of degrading to walk-in", async () => {
+@@ -208,11 +217,46 @@ describe("DeskView 原型结构", () => {
+     const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
+     await payBtn!.trigger("click");
+     await flushPromises();
+-    expect(createSettlement).toHaveBeenCalledWith({
+-      order_id: null,
+-      items: [{ category_id: 1, weight: "2" }],
+-      method: "wechat_transfer",
++    expect(createSettlement).toHaveBeenCalledWith(
++      expect.objectContaining({
++        order_id: null,
++        items: [{ category_id: 1, weight: "2" }],
++        method: "wechat_transfer",
++      }),
++    );
++  });
++
++  it("reuses the same idempotency key when a failed payment is retried, rotates after 再开一单", async () => {
++    const wrapper = mountView();
++    await flushPromises();
++    await wrapper.find(".big-input").setValue("2");
++    await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
++
++    (createSettlement as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("network"));
++    let payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
++    await payBtn!.trigger("click");
++    await flushPromises();
++    expect(wrapper.text()).toContain("入账失败，请重试");
++
++    // 账单未清空：重试必须复用同键（服务端幂等重放），不得换新键重复入账
++    (createSettlement as ReturnType<typeof vi.fn>).mockResolvedValue({
++      order_id: 99, order_no: "R20261203-0099", amount: "1.60", method: "wechat_transfer",
+     });
++    payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
++    await payBtn!.trigger("click");
++    await flushPromises();
++    const calls = (createSettlement as ReturnType<typeof vi.fn>).mock.calls;
++    expect(calls[1][0].idempotency_key).toBe(calls[0][0].idempotency_key);
++
++    // 再开一单 = 新账单换新键
++    await wrapper.findAll("button").find((b) => b.text() === "再开一单")!.trigger("click");
++    await wrapper.find(".big-input").setValue("1");
++    await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
++    payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
++    await payBtn!.trigger("click");
++    await flushPromises();
++    const calls2 = (createSettlement as ReturnType<typeof vi.fn>).mock.calls;
++    expect(calls2[2][0].idempotency_key).not.toBe(calls2[0][0].idempotency_key);
+   });
+ 
+   it("rejects an overridden price with more than two decimals", async () => {
+diff --git a/admin/src/views/__tests__/inventory.test.ts b/admin/src/views/__tests__/inventory.test.ts
+index a599fd5..651536e 100644
+--- a/admin/src/views/__tests__/inventory.test.ts
++++ b/admin/src/views/__tests__/inventory.test.ts
+@@ -58,12 +58,29 @@ describe("InventoryView 库存页（无原型基线，dir-1 语言推导）", ()
+     expect(text).toContain("5.00 kg");
+     expect(text).toContain("2.50 kg");
+     expect(text).toContain("今天 14:20");
+-    // 最近入库段（带品类名，同单多品类时可区分）
+-    expect(text).toContain("最近入库");
++    // 最近流水段（双向，带品类名与方向标，同单多品类时可区分）
++    expect(text).toContain("最近流水");
++    expect(text).toContain("入库");
+     expect(text).toContain("黄板纸 · R20261208-0003 结算入库");
+     expect(text).toContain("旧空调 · R20261208-0002 结算入库");
+   });
+ 
++  it("marks outbound flows with 出库 badge in 最近流水", async () => {
++    (fetchInventory as ReturnType<typeof vi.fn>).mockResolvedValue({
++      ...INV,
++      recent: [
++        { id: 9, category_name: "黄板纸", direction: "out", weight: "1.00", quantity: null, note: "卖货出库 · 打包站拉走", created_at: "2026-12-08T16:40:00" },
++        ...INV.recent,
++      ],
++    });
++    const wrapper = mountView();
++    await flushPromises();
++    const text = wrapper.text();
++    expect(text).toContain("最近流水");
++    expect(text).toContain("出库");
++    expect(text).toContain("黄板纸 · 卖货出库 · 打包站拉走");
++  });
++
+   it("shows unit-priced rows in 台, never as 0.00 kg", async () => {
+     const wrapper = mountView();
+     await flushPromises();
+diff --git a/admin/src/views/__tests__/ledger.test.ts b/admin/src/views/__tests__/ledger.test.ts
+index dee1e0c..26e8fe4 100644
+--- a/admin/src/views/__tests__/ledger.test.ts
++++ b/admin/src/views/__tests__/ledger.test.ts
+@@ -26,7 +26,18 @@ vi.mock("../../api/ledger", () => ({
+   }),
+ }));
+ 
++vi.mock("../../api/categories", () => ({
++  fetchCategoryList: vi.fn().mockResolvedValue({
++    items: [
++      { id: 11, name: "纸类", parent_id: null, pricing_type: "weight", sort: 1, has_refs: true, child_count: 1 },
++      { id: 1, name: "黄板纸", parent_id: 11, pricing_type: "weight", sort: 1, has_refs: true, child_count: 0 },
++      { id: 2, name: "旧空调", parent_id: 12, pricing_type: "unit", sort: 1, has_refs: true, child_count: 0 },
++    ],
++  }),
++}));
++
+ import { createSale, fetchLedger } from "../../api/ledger";
++import { fetchCategoryList } from "../../api/categories";
+ import LedgerView from "../LedgerView.vue";
+ 
+ function mountView() {
+@@ -85,6 +96,56 @@ describe("LedgerView 原型结构", () => {
+     for (const r of rects) expect(Number(r.attributes("height"))).toBeGreaterThanOrEqual(0);
+   });
+ 
++  it("records a category-linked sale with outbound weight (0.11.0 卖货出库)", async () => {
++    const wrapper = mountView();
++    await flushPromises();
++    await wrapper.findAll("button").find((b) => b.text().includes("记一笔卖货"))!.trigger("click");
++    await flushPromises();
++    expect(fetchCategoryList).toHaveBeenCalled();
++
++    const select = wrapper.find(".sale-cat-select");
++    expect(select.exists()).toBe(true);
++    expect(wrapper.text()).toContain("不关联品类");
++    await select.setValue("1"); // 黄板纸（按重）
++    expect(wrapper.text()).toContain("出库称重 kg");
++    await wrapper.find(".sale-qty-input").setValue("120.5");
++    await wrapper.find(".sale-amount-input").setValue("500");
++    await wrapper.find(".sale-memo-input").setValue("卖给打包站");
++    await wrapper.findAll("button").find((b) => b.text() === "确认入账")!.trigger("click");
++    await flushPromises();
++    expect(createSale).toHaveBeenCalledWith({
++      amount: "500.00",
++      memo: "卖给打包站",
++      method: "wechat_transfer",
++      category_id: 1,
++      weight: "120.5",
++    });
++  });
++
++  it("switches to quantity input for unit-priced category and rejects fraction", async () => {
++    const wrapper = mountView();
++    await flushPromises();
++    await wrapper.findAll("button").find((b) => b.text().includes("记一笔卖货"))!.trigger("click");
++    await flushPromises();
++    await wrapper.find(".sale-cat-select").setValue("2"); // 旧空调（按件）
++    expect(wrapper.text()).toContain("出库数量 台");
++
++    await wrapper.find(".sale-qty-input").setValue("1.5");
++    await wrapper.find(".sale-amount-input").setValue("300");
++    await wrapper.find(".sale-memo-input").setValue("两台批发");
++    await wrapper.findAll("button").find((b) => b.text() === "确认入账")!.trigger("click");
++    await flushPromises();
++    expect(createSale).not.toHaveBeenCalled();
++    expect(wrapper.text()).toContain("请填写出库数量（整数）");
++
++    await wrapper.find(".sale-qty-input").setValue("2");
++    await wrapper.findAll("button").find((b) => b.text() === "确认入账")!.trigger("click");
++    await flushPromises();
++    expect(createSale).toHaveBeenCalledWith(
++      expect.objectContaining({ category_id: 2, quantity: 2 }),
++    );
++  });
++
+   it("records a sale through the modal and refetches the ledger", async () => {
+     const wrapper = mountView();
+     await flushPromises();
+diff --git a/docs/design/UI_CONTRACT.md b/docs/design/UI_CONTRACT.md
+index 8eb31de..8ff2880 100644
+--- a/docs/design/UI_CONTRACT.md
++++ b/docs/design/UI_CONTRACT.md
+@@ -32,6 +32,7 @@ Lower-priority sources must not override higher-priority sources.
+ - 库存模块（admin /inventory）无高保真原型（dir-1-admin 五模块不含库存），2026-12-08 用户裁定为有意差异；视觉由 dir-1 留白信任语言 + LedgerView 既有版式块推导（inventory-u1，对照源记录于 qa/inventory/visual-qa.md）
+ - 设置模块（admin /settings）对照 dir-1-admin 模块五原型，登记三项有意偏差（2026-12-08 用户裁定，settings-u1）：① 品类行与编辑弹窗不含单价字段（定价归价目表模块）② 原型「站长账号」（改密码）改造为站点信息表单（站名/营业时间/地址/电话）③ 操作列含删除按钮（原型无删除，删除仅无引用时可用）
+ - 小程序我的页/下单页新增电话行（dir-1-mp-pages 原型无站点电话），2026-12-08 登记为有意推导：电话来自 GET /api/site 单例，无电话时不渲染
++- 0.11.0（2026-12-08）：流水账卖货弹窗新增「出库品类（可选）」下拉 + 按计价方式出 称重/数量 输入（挂品类 = 卖货同时记出库流水，超结余 422 服务端文案上屏）；库存页「最近入库」更名「最近流水」并加 出库/入库 文字方向标、聚合改净结余口径。两页均无原型基线或原型无该入口，属 dir-1 语言推导（ledger-u1 / inventory-u1，截图与 QA 报告已更新）
+ 
+ ## Visual Direction Baseline
+ 
+diff --git a/docs/design/ui-tasks/inventory-u1.yaml b/docs/design/ui-tasks/inventory-u1.yaml
+index 56cb672..e408ffd 100644
+--- a/docs/design/ui-tasks/inventory-u1.yaml
++++ b/docs/design/ui-tasks/inventory-u1.yaml
+@@ -1,10 +1,10 @@
+ schema_version: 1
+ id: inventory-u1
+-title: 库存模块：汇总三格+按大类结余表+最近入库流水
++title: 库存模块：汇总三格+按大类结余表（净结余）+最近流水（双向，0.11.0）
+ ui_level: U1
+ stage: verification
+ created_at: '2026-12-08T12:51:22+08:00'
+-updated_at: '2026-12-08T12:51:52+08:00'
++updated_at: '2026-12-08T17:52:00+08:00'
+ scope:
+   routes: []
+   states:
+@@ -44,6 +44,8 @@ approvals:
+ evidence:
+   screenshots:
+   - qa/inventory/impl-inventory.png
++  - qa/inventory/impl-recent-flows.png
++  - qa/inventory/impl-recent-flows-390.png
+   visual_qa_report: qa/inventory/visual-qa.md
+   accessibility_reports:
+   - qa/inventory/accessibility.md
+diff --git a/docs/design/ui-tasks/ledger-u1.yaml b/docs/design/ui-tasks/ledger-u1.yaml
+index e3c467f..f4b49f3 100644
+--- a/docs/design/ui-tasks/ledger-u1.yaml
++++ b/docs/design/ui-tasks/ledger-u1.yaml
+@@ -1,10 +1,10 @@
+ schema_version: 1
+ id: ledger-u1
+-title: 流水账模块：汇总三格+流水表+本周收支图+卖货登记
++title: 流水账模块：汇总三格+流水表+本周收支图+卖货登记（可挂品类出库，0.11.0）
+ ui_level: U1
+ stage: verification
+ created_at: '2026-12-03T18:08:27+08:00'
+-updated_at: '2026-12-03T18:08:33+08:00'
++updated_at: '2026-12-08T17:52:00+08:00'
+ scope:
+   routes: []
+   states:
+@@ -45,6 +45,8 @@ evidence:
+   screenshots:
+   - qa/ledger/impl-ledger.png
+   - qa/ledger/proto-ledger.png
++  - qa/ledger/impl-sale-outbound.png
++  - qa/ledger/impl-sale-outbound-390.png
+   visual_qa_report: qa/ledger/visual-qa.md
+   accessibility_reports:
+   - qa/ledger/accessibility.md
+diff --git a/qa/inventory/accessibility.md b/qa/inventory/accessibility.md
+index 2776e7d..ba75733 100644
+--- a/qa/inventory/accessibility.md
++++ b/qa/inventory/accessibility.md
+@@ -8,3 +8,4 @@
+ - 防旧响应：reloadSeq 序号防迟到的旧响应覆盖新数据（失败重试后数据一致）。
+ - 原生语义：按钮均为原生 `<button>`；表头与行为 div flex 行（与流水账/结算台同裁定：数据量小、视觉原型驱动，V1 不上 table 语义）。
+ - 已知限制：无焦点管理需求（无弹窗）；与流水账一致的自绘行无 ARIA 表格角色（V1 接受）。
++- 0.11.0：出库方向标「出库」为 11px 文字徽章（非仅颜色区分，与「入库」文字并列）；--error #8A3B2E 徽章文字于纸白 ≥ 4.5:1。
+diff --git a/qa/inventory/impl-recent-flows-390.png b/qa/inventory/impl-recent-flows-390.png
+new file mode 100644
+index 0000000..89146d6
+Binary files /dev/null and b/qa/inventory/impl-recent-flows-390.png differ
+diff --git a/qa/inventory/impl-recent-flows.png b/qa/inventory/impl-recent-flows.png
+new file mode 100644
+index 0000000..8163d6e
+Binary files /dev/null and b/qa/inventory/impl-recent-flows.png differ
+diff --git a/qa/inventory/visual-qa.md b/qa/inventory/visual-qa.md
+index 3b172d6..ff5d564 100644
+--- a/qa/inventory/visual-qa.md
++++ b/qa/inventory/visual-qa.md
+@@ -32,3 +32,15 @@
+ - verify 脚本库存段复用散客开单的 order_no，不再重复 POST 同一 1.5kg 结算
+ - 迁移 downgrade 加防护：存在 weight=NULL 行时明确报错而非迁移中途失败
+ - 已知接受：结算重试幂等（响应丢失重试会重复入账，幂等键留 V2）；READ COMMITTED 两查询快照差（只读看板下次加载自愈）；naive 时间戳无时区（全站既有惯例）；390px 视口（桌面站长端，沿用前切片 QA 口径）
++
++## 0.11.0 更新（2026-12-08）：净结余 + 最近流水双向
++
++| 项 | 实现 | 结论 |
++|---|---|---|
++| 聚合语义：结余 = 入库 − 出库（CASE 净额，汇总三格同口径） | impl-recent-flows.png：纸板 46.10 kg = 累计入库 − 两笔出库 | ✅ |
++| 「最近入库」段更名「最近流水」，行首方向标：入库（ink-soft 细框）/ 出库（--error 红框） | 截图第 1、4 行为出库标 | ✅ |
++| 表头「最近入库」→「最近变动」（last_in_at 仍只反映入库时刻） | 截图品类表头 | ⚠️ 语义澄清非偏差 |
++| HAVING 守卫：纯出库品类不进聚合（last_in_at NULL 曾致 500，0.8.0 修复的回归守卫保留） | pytest test_inventory_outbound_only_category_excluded_from_items_but_shown_in_recent | ✅ |
++| 390px 视口 | impl-recent-flows-390.png（桌面站长端沿用前切片 QA 口径） | ✅ |
++
++有意差异新增：出库方向标用 --error 红色（存量 token，非新增 hex）——库存语境里「出去」需要与入库区分，红=离开为 dir-1 语境内推导，非警示含义。
+diff --git a/qa/ledger/accessibility.md b/qa/ledger/accessibility.md
+index 7860fd8..4f46b7b 100644
+--- a/qa/ledger/accessibility.md
++++ b/qa/ledger/accessibility.md
+@@ -8,3 +8,4 @@
+ - 防误触：入账中禁用按钮并显示"入账中…"；弹窗点击遮罩可关闭。
+ - 原生语义：按钮均为原生 `<button>`，输入为原生 `<input>`；周图为装饰性 SVG（数据在表格与汇总中均可读，不依赖图形）。
+ - 已知限制：自绘 radio 无 role="radio"（沿用结算台裁定，V1 接受）；弹窗无焦点陷阱（沿用前裁定）。
++- 0.11.0：出库品类为原生 `<select>`（键盘可达）；选中品类后重量/数量输入有文字 label（出库称重 kg / 出库数量 台）；hint 文字说明后果（记出库流水扣减结余）。
+diff --git a/qa/ledger/impl-sale-outbound-390.png b/qa/ledger/impl-sale-outbound-390.png
+new file mode 100644
+index 0000000..ccc9919
+Binary files /dev/null and b/qa/ledger/impl-sale-outbound-390.png differ
+diff --git a/qa/ledger/impl-sale-outbound.png b/qa/ledger/impl-sale-outbound.png
+new file mode 100644
+index 0000000..3b3a4eb
+Binary files /dev/null and b/qa/ledger/impl-sale-outbound.png differ
+diff --git a/qa/ledger/visual-qa.md b/qa/ledger/visual-qa.md
+index b5e6030..5ad3a58 100644
+--- a/qa/ledger/visual-qa.md
++++ b/qa/ledger/visual-qa.md
+@@ -22,3 +22,15 @@
+ 2. 收货付款摘要为"明细摘要 · 地址头"或"到店散客 · 明细"，客户姓名电话不进摘要（隐私）
+ 3. 本周=ISO 周一至今非满 7 天（原型演示日恰为周日）
+ 4. 截图数据为开发库真实数据（verify 脚本多轮回环产生的重复演示单），非布局问题
++
++## 0.11.0 更新（2026-12-08）：卖货登记可挂品类出库
++
++| 项 | 实现 | 结论 |
++|---|---|---|
++| 卖货弹窗新增「出库品类（可选）」下拉（首项「不关联品类（只记流水）」，叶子品类） | impl-sale-outbound.png | ⚠️ 有意差异（原型无录入入口，0.5.0 裁定延续） |
++| 选中品类后按计价方式显示「出库称重 kg」/「出库数量 台」输入 + 提示「将同时记一笔出库流水并扣减库存结余」 | 同上；按件只收整数（客户端校验 + 服务端 422 双保险） | ✅ |
++| 不选品类 = 0.5.0 旧行为（纯记账不碰库存），payload 向后兼容 | pytest test_sale_without_category_writes_no_flow | ✅ |
++| 结余不足 422（服务端裁决文案直接上屏，走既有 saleMsg 通道） | pytest test_sale_over_balance_422 | ✅ |
++| 390px 视口 | impl-sale-outbound-390.png | ✅ |
++
++有意差异新增：品类下拉样式（下划线 select、无新增 hex）沿用弹窗既有输入语言；不展示当前结余（结余属于库存页语义，弹窗保持轻）。
+diff --git a/scripts/verify-orders.sh b/scripts/verify-orders.sh
+index 2a5ea67..c22ec5e 100644
+--- a/scripts/verify-orders.sh
++++ b/scripts/verify-orders.sh
+@@ -81,6 +81,52 @@ assert hit and hit[0]['kind'] == 'income' and hit[0]['amount'] == '1850.00', '
+ test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/ledger")" = "401"
+ test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$AH" -H 'Content-Type: application/json' "$BASE/api/sales" -d '{"amount":"0","memo":"x","method":"cash"}')" = "422"
+ 
++# 卖货出库回环（0.11.0）：挂品类卖货扣减净结余，超结余 422；中文 body 走文件
++OUT_MARK="出库回环$(date +%s)"
++OUT_JSON=$(mktemp)
++printf '%s' "{\"amount\":\"50.00\",\"memo\":\"验收出库 ${OUT_MARK}\",\"method\":\"cash\",\"category_id\":$CID,\"weight\":\"0.50\"}" > "$OUT_JSON"
++BEFORE=$(curl -s -H "$AH" "$BASE/api/inventory" | "$PY" -c "
++import sys, json
++body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
++row = next((i for i in body['items'] if '$CID' == str(i['category_id'])), None)
++print(row['total_weight'] if row else '0.00')
++")
++curl -s -X POST -H "$AH" -H "Content-Type: application/json" --data-binary @"$OUT_JSON" "$BASE/api/sales" | grep -q "\"memo\":\"验收出库 ${OUT_MARK}\""
++rm -f "$OUT_JSON"
++export OUT_MARK BEFORE
++curl -s -H "$AH" "$BASE/api/inventory" | "$PY" -c "
++import os, sys, json
++from decimal import Decimal
++mark = os.environ['OUT_MARK']
++before = Decimal(os.environ['BEFORE'])
++body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
++row = next((i for i in body['items'] if '$CID' == str(i['category_id'])), None)
++assert row is not None, '出库后品类仍须在库存聚合中'
++assert Decimal(row['total_weight']) == before - Decimal('0.50'), f'净结余须扣减 0.50（{before} → {row[\"total_weight\"]}）'
++hit = [r for r in body['recent'] if mark in (r['note'] or '')]
++assert len(hit) == 1 and hit[0]['direction'] == 'out' and hit[0]['weight'] == '0.50', '本轮卖货必须产生一条 0.50kg 出库流水'
++"
++OVER_JSON=$(mktemp)
++printf '%s' "{\"amount\":\"1.00\",\"memo\":\"验收超卖\",\"method\":\"cash\",\"category_id\":$CID,\"weight\":\"999999\"}" > "$OVER_JSON"
++test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$AH" -H "Content-Type: application/json" --data-binary @"$OVER_JSON" "$BASE/api/sales")" = "422"
++rm -f "$OVER_JSON"
++
++# 结算幂等回环（0.11.0）：同 key 重放返回原结算，今日摘要只计一笔；无 key 两次散客仍各建一单
++IDEM_KEY="verify-idem-$(date +%s)"
++IDEM_JSON=$(mktemp)
++printf '%s' "{\"items\":[{\"category_id\":$CID,\"weight\":\"0.10\"}],\"method\":\"cash\",\"idempotency_key\":\"$IDEM_KEY\"}" > "$IDEM_JSON"
++S1=$(curl -s -X POST -H "$AH" -H "Content-Type: application/json" --data-binary @"$IDEM_JSON" "$BASE/api/settlements")
++S2=$(curl -s -X POST -H "$AH" -H "Content-Type: application/json" --data-binary @"$IDEM_JSON" "$BASE/api/settlements")
++rm -f "$IDEM_JSON"
++export S1 S2
++"$PY" -c "
++import os, sys, json
++s1 = json.loads(os.environ['S1'])
++s2 = json.loads(os.environ['S2'])
++assert s1 == s2, f'同 key 重放必须整体返回原结算: {s1} vs {s2}'
++assert s1['order_no'].startswith('R'), '散客结算必须有 R 单号'
++"
++
+ # 地址簿回环（中文 body 走文件；每轮唯一标记防止旧记录冒充成功）
+ ADDR_MARK="回环$(date +%s)"
+ ADDR_JSON=$(mktemp)
+diff --git a/server/alembic/versions/7a3c9f2e1b04_settlements_idempotency_key.py b/server/alembic/versions/7a3c9f2e1b04_settlements_idempotency_key.py
+new file mode 100644
+index 0000000..94c843f
+--- /dev/null
++++ b/server/alembic/versions/7a3c9f2e1b04_settlements_idempotency_key.py
+@@ -0,0 +1,31 @@
++"""settlements idempotency key
++
++Revision ID: 7a3c9f2e1b04
++Revises: 50bc1cd6309e
++Create Date: 2026-12-08 17:40:00.000000
++
++"""
++from typing import Sequence, Union
++
++from alembic import op
++import sqlalchemy as sa
++
++
++# revision identifiers, used by Alembic.
++revision: str = '7a3c9f2e1b04'
++down_revision: Union[str, Sequence[str], None] = '50bc1cd6309e'
++branch_labels: Union[str, Sequence[str], None] = None
++depends_on: Union[str, Sequence[str], None] = None
++
++
++def upgrade() -> None:
++    """Upgrade schema."""
++    # 客户端幂等键：网络重试重放时按 key 返回原结算。多 NULL 共存（Postgres unique 语义）。
++    op.add_column('settlements', sa.Column('idempotency_key', sa.String(length=64), nullable=True))
++    op.create_unique_constraint('uq_settlements_idempotency_key', 'settlements', ['idempotency_key'])
++
++
++def downgrade() -> None:
++    """Downgrade schema."""
++    op.drop_constraint('uq_settlements_idempotency_key', 'settlements', type_='unique')
++    op.drop_column('settlements', 'idempotency_key')
+diff --git a/server/app/models/entities.py b/server/app/models/entities.py
+index c7ea92d..5351294 100644
+--- a/server/app/models/entities.py
++++ b/server/app/models/entities.py
+@@ -93,6 +93,7 @@ class Settlement(Base):
+     order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id"))
+     method: Mapped[str]  # "wechat_transfer" | "cash"
+     amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
++    idempotency_key: Mapped[str | None] = mapped_column(unique=True)  # 客户端幂等键：重放返回原结算
+     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+ 
+ 
+diff --git a/server/app/routers/inventory.py b/server/app/routers/inventory.py
+index b2b15c8..25e4770 100644
+--- a/server/app/routers/inventory.py
++++ b/server/app/routers/inventory.py
+@@ -1,7 +1,7 @@
+ from decimal import Decimal
+ 
+ from fastapi import APIRouter, Depends
+-from sqlalchemy import func, select
++from sqlalchemy import case, func, select
+ from sqlalchemy.orm import Session, aliased
+ 
+ from app.database import get_db
+@@ -20,23 +20,30 @@ def inventory(db: Session = Depends(get_db)) -> InventoryOut:
+     # 注意：汇总与最近入库列表是两个查询（READ COMMITTED 各自取快照），极端并发下同一响应
+     # 可能相差一笔刚提交的结算；只读看板下次加载自愈，不为快照一致性引入第二条连接
+     # （conftest 单事务测试架构与独立连接的 REPEATABLE READ 不兼容，成本大于收益）
++    # 净结余语义（0.11.0 出库落地）：in − out；只列发生过入库的品类（HAVING 守卫：
++    # 纯出库属数据异常，API 已不可能造出，保留排除以防 last_in_at 为 NULL 渲染炸）
++    last_in = func.max(case((InventoryFlow.direction == "in", InventoryFlow.created_at)))
+     rows = db.execute(
+         select(
+             Category.id,
+             Category.name,
+             Category.pricing_type,
+             Parent.name.label("parent_name"),
+-            func.coalesce(func.sum(InventoryFlow.weight), 0).label("total_weight"),
+-            func.coalesce(func.sum(InventoryFlow.quantity), 0).label("total_quantity"),
+-            func.max(InventoryFlow.created_at).label("last_in_at"),
++            func.coalesce(func.sum(
++                case((InventoryFlow.direction == "in", InventoryFlow.weight), else_=-InventoryFlow.weight)
++            ), 0).label("total_weight"),
++            func.coalesce(func.sum(
++                case((InventoryFlow.direction == "in", InventoryFlow.quantity), else_=-InventoryFlow.quantity)
++            ), 0).label("total_quantity"),
++            last_in.label("last_in_at"),
+         )
+         .join(Parent, Parent.id == Category.parent_id)
+-        .join(InventoryFlow, InventoryFlow.category_id == Category.id)  # inner：只列有入库流水的品类
++        .join(InventoryFlow, InventoryFlow.category_id == Category.id)  # inner：只列有流水的品类
+         .where(
+             Category.parent_id.isnot(None),  # 只统计叶子品类（与结算口径一致）
+-            InventoryFlow.direction == "in",  # 出库切片落地后此处自然排除 out
+         )
+         .group_by(Category.id, Parent.name)
++        .having(last_in.isnot(None))
+         .order_by(Parent.name, Category.name)
+     ).all()
+ 
+@@ -56,7 +63,6 @@ def inventory(db: Session = Depends(get_db)) -> InventoryOut:
+     recent_rows = db.execute(
+         select(InventoryFlow, Category.name)
+         .join(Category, Category.id == InventoryFlow.category_id)
+-        .where(InventoryFlow.direction == "in")
+         .order_by(InventoryFlow.created_at.desc(), InventoryFlow.id.desc())
+         .limit(_RECENT_LIMIT)
+     ).all()
+diff --git a/server/app/routers/sales.py b/server/app/routers/sales.py
+index 8706ca6..44930bc 100644
+--- a/server/app/routers/sales.py
++++ b/server/app/routers/sales.py
+@@ -1,18 +1,58 @@
+-from fastapi import APIRouter, Depends
++from decimal import Decimal
++
++from fastapi import APIRouter, Depends, HTTPException
++from sqlalchemy import case, func, select
+ from sqlalchemy.orm import Session
+ 
+ from app.database import get_db
+-from app.models.entities import Sale
++from app.models.entities import Category, InventoryFlow, Sale
+ from app.schemas import SaleCreateIn, SaleOut
+ 
+ router = APIRouter()
+ 
+ 
++def _balance(db: Session, category_id: int, pricing_type: str):
++    """净结余 = SUM(direction=in) - SUM(direction=out)。单管理员低并发：同事务内 SUM 即可
++    （与 inventory.py 读模型的 READ COMMITTED 取舍一致）。"""
++    column = InventoryFlow.weight if pricing_type == "weight" else InventoryFlow.quantity
++    return db.scalar(
++        select(func.coalesce(func.sum(
++            case((InventoryFlow.direction == "in", column), else_=-column)
++        ), 0)).where(InventoryFlow.category_id == category_id)
++    )
++
++
+ @router.post("")
+ def create_sale(payload: SaleCreateIn, db: Session = Depends(get_db)) -> SaleOut:
+-    """卖货登记：卖给下游的收入（金额+摘要+方式，一单到底）。"""
++    """卖货登记：金额+摘要+方式；挂品类时同事务写出库流水（卖货即减库存，一笔两账）。"""
++    category: Category | None = None
++    if payload.category_id is not None:
++        category = db.get(Category, payload.category_id)
++        if category is None or category.parent_id is None:
++            raise HTTPException(status_code=404, detail=f"品类不存在: {payload.category_id}")
++        if category.pricing_type == "weight":
++            if payload.weight is None or payload.quantity is not None:
++                raise HTTPException(status_code=422, detail=f"品类「{category.name}」按重计价，请填写称重")
++        else:
++            if payload.quantity is None or payload.weight is not None:
++                raise HTTPException(status_code=422, detail=f"品类「{category.name}」按件计价，请填写数量")
++        balance = Decimal(_balance(db, category.id, category.pricing_type))
++        if category.pricing_type == "weight":
++            if payload.weight > balance:
++                raise HTTPException(status_code=422, detail=f"品类「{category.name}」结余不足（结余 {balance} kg）")
++        elif payload.quantity > int(balance):
++            raise HTTPException(status_code=422, detail=f"品类「{category.name}」结余不足（结余 {int(balance)} 台）")
+     sale = Sale(amount=payload.amount, memo=payload.memo, method=payload.method)
+     db.add(sale)
++    if category is not None:
++        db.add(InventoryFlow(
++            category_id=category.id,
++            direction="out",
++            weight=payload.weight,
++            quantity=payload.quantity,
++            settlement_id=None,
++            note=f"卖货出库 · {payload.memo}",
++        ))
+     db.commit()
+     db.refresh(sale)
+     return SaleOut(
+diff --git a/server/app/routers/settlements.py b/server/app/routers/settlements.py
+index a40ac4a..edef9ab 100644
+--- a/server/app/routers/settlements.py
++++ b/server/app/routers/settlements.py
+@@ -3,6 +3,7 @@ from decimal import ROUND_HALF_UP, Decimal
+ 
+ from fastapi import APIRouter, Depends, HTTPException
+ from sqlalchemy import delete, select, update
++from sqlalchemy.exc import IntegrityError
+ from sqlalchemy.orm import Session
+ 
+ from app.database import get_db
+@@ -51,6 +52,15 @@ def _prepare_items(db: Session, items_in, prices: dict[int, PriceItem]):
+ 
+ @router.post("")
+ def create_settlement(payload: SettlementCreateIn, db: Session = Depends(get_db)) -> SettlementOut:
++    if payload.idempotency_key:
++        # 幂等重放优先于一切校验：网络重试拿到的是原成功结果，而非订单状态 409
++        existing = db.scalar(select(Settlement).where(Settlement.idempotency_key == payload.idempotency_key))
++        if existing is not None:
++            existing_order = db.get(Order, existing.order_id)
++            return SettlementOut(
++                order_id=existing_order.id, order_no=existing_order.order_no,
++                amount=existing.amount, method=existing.method,
++            )
+     today = date.today()
+     price_list = _latest_price_list(db, today)
+     prices: dict[int, PriceItem] = {}
+@@ -87,7 +97,10 @@ def create_settlement(payload: SettlementCreateIn, db: Session = Depends(get_db)
+             db.rollback()
+             raise HTTPException(status_code=409, detail="只有已接单的订单才能称重结算")
+ 
+-    settlement = Settlement(order_id=order.id, method=payload.method, amount=total)
++    settlement = Settlement(
++        order_id=order.id, method=payload.method, amount=total,
++        idempotency_key=payload.idempotency_key,
++    )
+     db.add(settlement)
+     db.flush()  # 拿 settlement.id；409 显式 rollback 分支已安全通过
+ 
+@@ -109,7 +122,21 @@ def create_settlement(payload: SettlementCreateIn, db: Session = Depends(get_db)
+             settlement_id=settlement.id,
+             note=f"{order.order_no} 结算入库",
+         ))
+-    db.commit()
++    try:
++        db.commit()
++    except IntegrityError:
++        # 并发插入竞争兜底：另一请求已用同 key 落库，重放其结果（无关完整性错误继续上抛 500）
++        db.rollback()
++        if not payload.idempotency_key:
++            raise
++        winner = db.scalar(select(Settlement).where(Settlement.idempotency_key == payload.idempotency_key))
++        if winner is None:
++            raise
++        winner_order = db.get(Order, winner.order_id)
++        return SettlementOut(
++            order_id=winner_order.id, order_no=winner_order.order_no,
++            amount=winner.amount, method=winner.method,
++        )
+     return SettlementOut(order_id=order.id, order_no=order.order_no, amount=total, method=payload.method)
+ 
+ 
+diff --git a/server/app/schemas.py b/server/app/schemas.py
+index 2291225..4d94b32 100644
+--- a/server/app/schemas.py
++++ b/server/app/schemas.py
+@@ -210,6 +210,15 @@ class SettlementCreateIn(BaseModel):
+     order_id: int | None = None  # None=到店散客开单；给出=上门单称重完成
+     items: list[SettleItemIn]
+     method: Literal["wechat_transfer", "cash"]
++    idempotency_key: str | None = Field(default=None, max_length=64)
++
++    @field_validator("idempotency_key", mode="before")
++    @classmethod
++    def _key(cls, value):
++        if not isinstance(value, str):
++            return value
++        value = value.strip()
++        return value or None  # 空白 key 视同未传，简化客户端分支
+ 
+     @model_validator(mode="after")
+     def _check(self) -> "SettlementCreateIn":
+@@ -378,6 +387,9 @@ class SaleCreateIn(BaseModel):
+     amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+     memo: str
+     method: Literal["wechat_transfer", "cash"]
++    category_id: int | None = None  # 挂品类 = 同时记出库流水（0.11.0）；None = 纯收入记账
++    weight: Decimal | None = Field(default=None, gt=0, max_digits=10, decimal_places=2)
++    quantity: int | None = Field(default=None, gt=0, le=9999)
+ 
+     @field_validator("memo")
+     @classmethod
+diff --git a/server/tests/test_inventory.py b/server/tests/test_inventory.py
+index 1ed6486..adadb8f 100644
+--- a/server/tests/test_inventory.py
++++ b/server/tests/test_inventory.py
+@@ -321,10 +321,11 @@ def test_inventory_requires_admin(client, db_connection):
+     assert client.get("/api/inventory").status_code == 401
+ 
+ 
+-def test_inventory_ignores_outbound_only_categories(client, db_connection):
++def test_inventory_outbound_only_category_excluded_from_items_but_shown_in_recent(client, db_connection):
+     _clear(db_connection)
+     paper = _make_priced_category(db_connection, "库存纸板", "0.80")
+-    # 仅有出库流水的品类不进聚合（否则 last_in_at 为 NULL 会 500）
++    # 纯出库属数据异常（API 已不可能造出）：items 仍排除（否则 last_in_at 为 NULL 会 500），
++    # recent 双向展示（0.11.0 起出库也是合法流水）
+     db_connection.add(InventoryFlow(
+         category_id=paper.id, direction="out", weight=Decimal("1.00"), note="测试出库",
+     ))
+@@ -334,4 +335,27 @@ def test_inventory_ignores_outbound_only_categories(client, db_connection):
+     assert resp.status_code == 200, resp.text
+     body = resp.json()
+     assert body["items"] == []
+-    assert body["recent"] == []
++    assert len(body["recent"]) == 1
++    assert body["recent"][0]["direction"] == "out"
++
++
++def test_inventory_nets_outbound(client, db_connection):
++    """净结余语义：in 3.00 − out 1.00 = 2.00；recent 双向按时间倒序。"""
++    _clear(db_connection)
++    paper = _make_priced_category(db_connection, "净额纸板", "0.80")
++    resp = client.post("/api/settlements", headers=ADMIN, json={
++        "items": [{"category_id": paper.id, "weight": "3"}], "method": "cash",
++    })
++    assert resp.status_code == 200, resp.text
++    assert client.post("/api/sales", headers=ADMIN, json={
++        "amount": "10.00", "memo": "净额出库", "method": "cash",
++        "category_id": paper.id, "weight": "1",
++    }).status_code == 200
++
++    body = client.get("/api/inventory", headers=ADMIN).json()
++    row = next(i for i in body["items"] if i["category_id"] == paper.id)
++    assert row["total_weight"] == "2.00"
++    assert body["total_weight"] == "2.00"
++    directions = [f["direction"] for f in body["recent"]]
++    assert directions.count("out") == 1
++    assert directions.count("in") == 1
+diff --git a/server/tests/test_sales.py b/server/tests/test_sales.py
+index 03606b1..80d1094 100644
+--- a/server/tests/test_sales.py
++++ b/server/tests/test_sales.py
+@@ -1,14 +1,78 @@
++from datetime import date
++from decimal import Decimal
++
+ from sqlalchemy import delete, func, select
+ from sqlalchemy.orm import Session
+ 
+-from app.models.entities import Sale
++from app.models.entities import (
++    Category,
++    InventoryFlow,
++    Order,
++    OrderItem,
++    PriceChangeLog,
++    PriceItem,
++    PriceList,
++    Sale,
++    Settlement,
++    User,
++)
+ 
+ ADMIN = {"X-Admin-Token": "test-admin-token"}
++USER = {"X-Openid": "test-openid-sale"}
+ 
+ 
+ def _clear(db: Session) -> None:
++    db.execute(delete(InventoryFlow))
++    db.execute(delete(Settlement))
+     db.execute(delete(Sale))
++    db.execute(delete(OrderItem))
++    db.execute(delete(Order))
++    db.execute(delete(User).where(User.openid.like("test-openid-%")))
++    db.execute(delete(PriceChangeLog))
++    db.execute(delete(PriceItem))
++    db.execute(delete(PriceList))
++    db.flush()
++
++
++def _make_priced_category(
++    db: Session,
++    name: str,
++    price: str,
++    pricing_type: str = "weight",
++) -> Category:
++    parent = Category(name=f"测试卖货大类-{name}", pricing_type=pricing_type)
++    db.add(parent)
+     db.flush()
++    category = Category(name=name, parent_id=parent.id, pricing_type=pricing_type)
++    db.add(category)
++    db.flush()
++    day = date.today().isoformat()
++    price_list = db.scalar(select(PriceList).where(PriceList.effective_date == day))
++    if price_list is None:
++        price_list = PriceList(effective_date=day)
++        db.add(price_list)
++        db.flush()
++    db.add(PriceItem(
++        price_list_id=price_list.id,
++        category_id=category.id,
++        unit_price=Decimal(price),
++        unit="台" if pricing_type == "unit" else "kg",
++    ))
++    db.flush()
++    return category
++
++
++def _settle_in(client, category_id, weight=None, quantity=None) -> None:
++    """经结算接口造一笔入库流水（也造出结余）。"""
++    item = {"category_id": category_id}
++    if weight is not None:
++        item["weight"] = weight
++    if quantity is not None:
++        item["quantity"] = quantity
++    resp = client.post("/api/settlements", headers=ADMIN, json={
++        "items": [item], "method": "cash",
++    })
++    assert resp.status_code == 200, resp.text
+ 
+ 
+ def test_create_sale(client, db_connection):
+@@ -41,3 +105,134 @@ def test_sale_validation(client, db_connection):
+     assert resp.status_code == 422, resp.text
+     assert client.post("/api/sales", json=base).status_code == 401
+     assert db_connection.scalar(select(func.count(Sale.id))) == 0
++
++
++# ---------- 卖货出库（0.11.0） ----------
++
++
++def test_sale_with_weight_category_writes_outbound_flow(client, db_connection):
++    _clear(db_connection)
++    paper = _make_priced_category(db_connection, "出库纸板", "0.80")
++    _settle_in(client, paper.id, weight="5")  # 结余 5 kg
++
++    resp = client.post("/api/sales", headers=ADMIN, json={
++        "amount": "120.00",
++        "memo": "打包站拉走黄板纸",
++        "method": "wechat_transfer",
++        "category_id": paper.id,
++        "weight": "3.5",
++    })
++    assert resp.status_code == 200, resp.text
++    assert resp.json()["amount"] == "120.00"
++    flow = db_connection.scalar(select(InventoryFlow).where(InventoryFlow.direction == "out"))
++    assert flow.category_id == paper.id
++    assert flow.weight == Decimal("3.50")
++    assert flow.quantity is None
++    assert flow.settlement_id is None
++    assert "打包站拉走黄板纸" in flow.note
++
++
++def test_sale_with_unit_category(client, db_connection):
++    _clear(db_connection)
++    ac = _make_priced_category(db_connection, "出库空调", "150.00", pricing_type="unit")
++    _settle_in(client, ac.id, quantity=2)  # 结余 2 台
++
++    resp = client.post("/api/sales", headers=ADMIN, json={
++        "amount": "300.00",
++        "memo": "旧空调两台批发",
++        "method": "cash",
++        "category_id": ac.id,
++        "quantity": 2,
++    })
++    assert resp.status_code == 200, resp.text
++    flow = db_connection.scalar(select(InventoryFlow).where(InventoryFlow.direction == "out"))
++    assert flow.quantity == 2
++    assert flow.weight is None
++
++
++def test_sale_without_category_writes_no_flow(client, db_connection):
++    _clear(db_connection)
++    resp = client.post("/api/sales", headers=ADMIN, json={
++        "amount": "100.00", "memo": "纯记账卖货", "method": "cash",
++    })
++    assert resp.status_code == 200, resp.text
++    assert db_connection.scalar(select(func.count(InventoryFlow.id))) == 0
++
++
++def test_sale_category_validation(client, db_connection):
++    _clear(db_connection)
++    paper = _make_priced_category(db_connection, "校验纸板", "0.80")
++    ac = _make_priced_category(db_connection, "校验空调", "150.00", pricing_type="unit")
++    parent = Category(name="测试卖货大类-孤大类", pricing_type="weight")
++    db_connection.add(parent)
++    db_connection.flush()
++
++    base = {"amount": "10.00", "memo": "校验", "method": "cash"}
++    # 品类不存在 / 大类 → 404
++    assert client.post("/api/sales", headers=ADMIN, json={
++        **base, "category_id": 999999, "weight": "1",
++    }).status_code == 404
++    assert client.post("/api/sales", headers=ADMIN, json={
++        **base, "category_id": parent.id, "weight": "1",
++    }).status_code == 404
++    # 计价方式与 weight/quantity 错配 → 422
++    assert client.post("/api/sales", headers=ADMIN, json={
++        **base, "category_id": paper.id, "quantity": 1,
++    }).status_code == 422
++    assert client.post("/api/sales", headers=ADMIN, json={
++        **base, "category_id": ac.id, "weight": "1",
++    }).status_code == 422
++    assert client.post("/api/sales", headers=ADMIN, json={
++        **base, "category_id": paper.id,
++    }).status_code == 422
++    assert client.post("/api/sales", headers=ADMIN, json={
++        **base, "category_id": paper.id, "weight": "0",
++    }).status_code == 422
++    assert db_connection.scalar(select(func.count(Sale.id))) == 0
++    assert db_connection.scalar(select(func.count(InventoryFlow.id))) == 0
++
++
++def test_sale_over_balance_422(client, db_connection):
++    _clear(db_connection)
++    paper = _make_priced_category(db_connection, "超卖纸板", "0.80")
++    _settle_in(client, paper.id, weight="2")  # 结余 2 kg
++
++    resp = client.post("/api/sales", headers=ADMIN, json={
++        "amount": "10.00",
++        "memo": "超出结余的出库",
++        "method": "cash",
++        "category_id": paper.id,
++        "weight": "2.01",
++    })
++    assert resp.status_code == 422, resp.text
++    assert "结余" in resp.json()["detail"]
++    assert db_connection.scalar(select(func.count(Sale.id))) == 0, "422 不落 Sale"
++    assert db_connection.scalar(select(func.count(InventoryFlow.id))) == 1, "422 不落出库流水（仅结算那笔 in）"
++
++
++def test_sale_exact_balance_ok(client, db_connection):
++    _clear(db_connection)
++    paper = _make_priced_category(db_connection, "恰好纸板", "0.80")
++    _settle_in(client, paper.id, weight="2")
++
++    resp = client.post("/api/sales", headers=ADMIN, json={
++        "amount": "10.00", "memo": "恰好出清", "method": "cash",
++        "category_id": paper.id, "weight": "2",
++    })
++    assert resp.status_code == 200, resp.text
++    body = client.get("/api/inventory", headers=ADMIN).json()
++    row = next(i for i in body["items"] if i["category_id"] == paper.id)
++    assert row["total_weight"] == "0.00", "净结余归零"
++
++
++def test_sale_outbound_appears_in_inventory_recent(client, db_connection):
++    _clear(db_connection)
++    paper = _make_priced_category(db_connection, "_recent纸板", "0.80")
++    _settle_in(client, paper.id, weight="5")
++    assert client.post("/api/sales", headers=ADMIN, json={
++        "amount": "10.00", "memo": "recent 出库", "method": "cash",
++        "category_id": paper.id, "weight": "1",
++    }).status_code == 200
++    body = client.get("/api/inventory", headers=ADMIN).json()
++    assert body["recent"][0]["direction"] == "out"
++    assert body["recent"][0]["weight"] == "1.00"
+diff --git a/server/tests/test_settlements.py b/server/tests/test_settlements.py
+index 7b7e96e..8b9d536 100644
+--- a/server/tests/test_settlements.py
++++ b/server/tests/test_settlements.py
+@@ -243,3 +243,86 @@ def test_today_summary_excludes_yesterday(client, db_connection):
+     body = client.get("/api/settlements/today", headers=ADMIN).json()
+     assert body["count"] == 1
+     assert body["total"] == "4.00"
++
++
++# ---------- 结算幂等键（0.11.0） ----------
++
++
++def test_walkin_idempotent_retry_returns_same(client, db_connection):
++    _clear(db_connection)
++    paper = _make_priced_category(db_connection, "幂等纸板", "0.80")
++    body = {
++        "items": [{"category_id": paper.id, "weight": "5"}],
++        "method": "cash",
++        "idempotency_key": "k-walkin-retry",
++    }
++    first = client.post("/api/settlements", headers=ADMIN, json=body)
++    assert first.status_code == 200, first.text
++    retry = client.post("/api/settlements", headers=ADMIN, json=body)
++    assert retry.status_code == 200, retry.text
++    assert retry.json() == first.json(), "重放返回原结算结果"
++    assert db_connection.scalar(select(func.count(Settlement.id))) == 1
++    assert db_connection.scalar(select(func.count(Order.id))) == 1
++
++
++def test_pickup_idempotent_retry_not_409(client, db_connection):
++    _clear(db_connection)
++    paper = _make_priced_category(db_connection, "幂等上门纸板", "0.80")
++    order = _accepted_order(client, db_connection, paper.id, weight="10")
++    body = {
++        "order_id": order["id"],
++        "items": [{"category_id": paper.id, "weight": "9.5"}],
++        "method": "wechat_transfer",
++        "idempotency_key": "k-pickup-retry",
++    }
++    first = client.post("/api/settlements", headers=ADMIN, json=body)
++    assert first.status_code == 200, first.text
++    retry = client.post("/api/settlements", headers=ADMIN, json=body)
++    assert retry.status_code == 200, retry.text
++    assert retry.json() == first.json(), "网络重试应重放原成功结果而非 409"
++    assert db_connection.get(Order, order["id"]).status == "done"
++    assert db_connection.scalar(select(func.count(Settlement.id))) == 1
++    assert db_connection.scalar(
++        select(func.count(InventoryFlow.id))
++    ) == 1, "重放不重复入库"
++
++
++def test_no_key_two_walkins_both_created(client, db_connection):
++    _clear(db_connection)
++    paper = _make_priced_category(db_connection, "无键纸板", "0.80")
++    body = {"items": [{"category_id": paper.id, "weight": "1"}], "method": "cash"}
++    for _ in range(2):
++        assert client.post("/api/settlements", headers=ADMIN, json=body).status_code == 200
++    assert db_connection.scalar(select(func.count(Settlement.id))) == 2, "无 key 保持旧行为"
++
++
++def test_idempotency_key_stripped_and_capped(client, db_connection):
++    _clear(db_connection)
++    paper = _make_priced_category(db_connection, "键格式纸板", "0.80")
++    resp = client.post("/api/settlements", headers=ADMIN, json={
++        "items": [{"category_id": paper.id, "weight": "1"}],
++        "method": "cash",
++        "idempotency_key": "  padded-key  ",
++    })
++    assert resp.status_code == 200, resp.text
++    stored = db_connection.scalar(select(Settlement.idempotency_key))
++    assert stored == "padded-key"
++
++    assert client.post("/api/settlements", headers=ADMIN, json={
++        "items": [{"category_id": paper.id, "weight": "1"}],
++        "method": "cash",
++        "idempotency_key": "x" * 65,
++    }).status_code == 422
++
++
++def test_different_keys_both_succeed(client, db_connection):
++    _clear(db_connection)
++    paper = _make_priced_category(db_connection, "异键纸板", "0.80")
++    for key in ("k-a", "k-b"):
++        resp = client.post("/api/settlements", headers=ADMIN, json={
++            "items": [{"category_id": paper.id, "weight": "1"}],
++            "method": "cash",
++            "idempotency_key": key,
++        })
++        assert resp.status_code == 200, resp.text
++    assert db_connection.scalar(select(func.count(Settlement.id))) == 2

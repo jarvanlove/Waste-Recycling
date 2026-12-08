@@ -4,7 +4,7 @@ title: 管理端订单看板与称重结算台页面（按 dir-1 原型）
 ui_level: U1
 stage: verification
 created_at: '2026-12-03T15:47:31+08:00'
-updated_at: '2026-12-03T15:55:59+08:00'
+updated_at: '2026-12-08T18:30:00+08:00'
 scope:
   routes: []
   states:
@@ -47,7 +47,8 @@ evidence:
   visual_qa_report: qa/admin-desk/visual-qa.md
   accessibility_reports:
   - qa/admin-desk/accessibility.md
-  notes: []
+  notes:
+  - 0.11.0 审查修复轮：结算结果未明（无响应错误）时账单锁定态——锁定提示条、明细/计量/方式全部禁编辑，只允许原样重试（同键重放）或再开一单；幂等键生成加 getRandomValues 兜底（LAN HTTP 非安全上下文）。证据以 vitest 用例（锁定禁改/原样重试/4xx 不锁定）为准；锁定态为异常分支无独立截图。
 requirements:
   requires_ui_contract: true
   requires_direction_approval: false

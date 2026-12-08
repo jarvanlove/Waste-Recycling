@@ -113,11 +113,16 @@ const groups = computed(() => {
       </template>
       <div v-else class="tr-empty">暂无入库记录，结算成功后自动入库</div>
 
-      <!-- 最近入库流水 -->
+      <!-- 最近流水（入库 + 出库，0.11.0 起双向） -->
       <template v-if="data.recent.length > 0">
-        <div class="section-head">最近入库</div>
+        <div class="section-head">最近流水</div>
         <div v-for="flow in data.recent" :key="flow.id" class="tr tr-recent">
-          <span class="c-name c-note">{{ flow.category_name }} · {{ flow.note }}</span>
+          <span class="c-name c-note">
+            <span class="flow-dir" :class="{ 'flow-dir-out': flow.direction === 'out' }">
+              {{ flow.direction === "out" ? "出库" : "入库" }}
+            </span>
+            {{ flow.category_name }} · {{ flow.note }}
+          </span>
 
           <span class="c-last c-recent-meta">
             {{ flow.weight != null ? `${flow.weight} kg` : `${flow.quantity} 台` }} · {{ fmtTime(flow.created_at) }}
@@ -293,6 +298,22 @@ const groups = computed(() => {
 
 .c-note {
   font-size: 13px;
+}
+
+.flow-dir {
+  display: inline-block;
+  margin-right: 8px;
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  color: var(--ink-soft);
+  border: 1px solid var(--hairline);
+  padding: 1px 6px;
+  border-radius: var(--radius-control);
+}
+
+.flow-dir-out {
+  color: var(--error);
+  border-color: var(--error);
 }
 
 .c-recent-meta {

@@ -6,7 +6,7 @@
 
 ```bash
 cd server
-./.venv/Scripts/python.exe -m pytest -q            # 单元/接口测试（当前 115 例；agent LLM 用例 Fake 注入零触网）
+./.venv/Scripts/python.exe -m pytest -q            # 单元/接口测试（当前 129 例；agent LLM 用例 Fake 注入零触网）
 ./.venv/Scripts/alembic.exe current                # 必须是 (head)
 # 迁移改动强制往返验证：先 downgrade -1 再 upgrade head（deploy 前必跑）
 ./.venv/Scripts/python.exe scripts/seed_categories.py --with-demo-prices
@@ -18,7 +18,7 @@ cd server
 
 ```bash
 cd admin
-npm test          # vitest（当前 43 例）
+npm test          # vitest（当前 52 例）
 npm run build     # 生产构建（chunk 大小警告为既有项）
 ```
 

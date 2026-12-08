@@ -92,11 +92,16 @@ describe("DeskView 原型结构", () => {
     const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
     await payBtn!.trigger("click");
     await flushPromises();
-    expect(createSettlement).toHaveBeenCalledWith({
-      order_id: null,
-      items: [{ category_id: 1, weight: "5.55" }], // 未手改单价不带 override，服务端取称重日价
-      method: "wechat_transfer",
-    });
+    expect(createSettlement).toHaveBeenCalledWith(
+      expect.objectContaining({
+        order_id: null,
+        items: [{ category_id: 1, weight: "5.55" }], // 未手改单价不带 override，服务端取称重日价
+        method: "wechat_transfer",
+      }),
+    );
+    const firstKey = (createSettlement as ReturnType<typeof vi.fn>).mock.calls[0][0]
+      .idempotency_key as string;
+    expect(firstKey).toMatch(/^[0-9a-f-]{36}$/);
     // 已入账盒
     expect(wrapper.text()).toContain("已入账");
     expect(wrapper.text()).toContain("R20261203-0099");
@@ -131,11 +136,13 @@ describe("DeskView 原型结构", () => {
     const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
     await payBtn!.trigger("click");
     await flushPromises();
-    expect(createSettlement).toHaveBeenCalledWith({
-      order_id: null,
-      items: [{ category_id: 1, weight: "4", unit_price: "0.75" }],
-      method: "wechat_transfer",
-    });
+    expect(createSettlement).toHaveBeenCalledWith(
+      expect.objectContaining({
+        order_id: null,
+        items: [{ category_id: 1, weight: "4", unit_price: "0.75" }],
+        method: "wechat_transfer",
+      }),
+    );
   });
 
   it("preloads an accepted order from ?order= priced at today's list, pays without override", async () => {
@@ -152,11 +159,13 @@ describe("DeskView 原型结构", () => {
     const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
     await payBtn!.trigger("click");
     await flushPromises();
-    expect(createSettlement).toHaveBeenCalledWith({
-      order_id: 12,
-      items: [{ category_id: 2, quantity: 1 }], // 未手改不带 unit_price，服务端按今日价目
-      method: "wechat_transfer",
-    });
+    expect(createSettlement).toHaveBeenCalledWith(
+      expect.objectContaining({
+        order_id: 12,
+        items: [{ category_id: 2, quantity: 1 }], // 未手改不带 unit_price，服务端按今日价目
+        method: "wechat_transfer",
+      }),
+    );
   });
 
   it("blocks payment when the ?order= preload fails instead of degrading to walk-in", async () => {
@@ -208,11 +217,103 @@ describe("DeskView 原型结构", () => {
     const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
     await payBtn!.trigger("click");
     await flushPromises();
-    expect(createSettlement).toHaveBeenCalledWith({
-      order_id: null,
-      items: [{ category_id: 1, weight: "2" }],
-      method: "wechat_transfer",
+    expect(createSettlement).toHaveBeenCalledWith(
+      expect.objectContaining({
+        order_id: null,
+        items: [{ category_id: 1, weight: "2" }],
+        method: "wechat_transfer",
+      }),
+    );
+  });
+
+  it("reuses the same idempotency key when a failed payment is retried, rotates after 再开一单", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find(".big-input").setValue("2");
+    await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
+
+    (createSettlement as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("network"));
+    let payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
+    await payBtn!.trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("结算结果未明");
+
+    // 账单未清空：重试必须复用同键（服务端幂等重放），不得换新键重复入账
+    (createSettlement as ReturnType<typeof vi.fn>).mockResolvedValue({
+      order_id: 99, order_no: "R20261203-0099", amount: "1.60", method: "wechat_transfer",
     });
+    payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
+    await payBtn!.trigger("click");
+    await flushPromises();
+    const calls = (createSettlement as ReturnType<typeof vi.fn>).mock.calls;
+    expect(calls[1][0].idempotency_key).toBe(calls[0][0].idempotency_key);
+
+    // 再开一单 = 新账单换新键
+    await wrapper.findAll("button").find((b) => b.text() === "再开一单")!.trigger("click");
+    await wrapper.find(".big-input").setValue("1");
+    await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
+    payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
+    await payBtn!.trigger("click");
+    await flushPromises();
+    const calls2 = (createSettlement as ReturnType<typeof vi.fn>).mock.calls;
+    expect(calls2[2][0].idempotency_key).not.toBe(calls2[0][0].idempotency_key);
+  });
+
+  it("locks the bill after an ambiguous failure: no edits, retry replays the identical payload", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find(".big-input").setValue("2");
+    await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
+    expect(wrapper.findAll(".bill-row").length).toBe(1);
+
+    (createSettlement as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("network"));
+    await wrapper.findAll("button").find((b) => b.text() === "确认收款")!.trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("账单已锁定");
+
+    // 锁定态：加明细 / 删行 / 换品类都被拦截，账单保持原样
+    await wrapper.find(".big-input").setValue("9");
+    await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
+    await wrapper.findAll("button").find((b) => b.text() === "×")!.trigger("click");
+    const ac = wrapper.findAll(".cat-item").find((c) => c.text().includes("旧空调"));
+    await ac!.trigger("click");
+    expect(wrapper.findAll(".bill-row").length).toBe(1);
+    expect(wrapper.text()).toContain("纸板");
+
+    // 原样重试：payload 与首请求逐字段相同（同键安全重放）
+    (createSettlement as ReturnType<typeof vi.fn>).mockResolvedValue({
+      order_id: 99, order_no: "R20261203-0099", amount: "1.60", method: "wechat_transfer",
+    });
+    await wrapper.findAll("button").find((b) => b.text() === "确认收款")!.trigger("click");
+    await flushPromises();
+    const calls = (createSettlement as ReturnType<typeof vi.fn>).mock.calls;
+    expect(calls[1][0]).toEqual(calls[0][0]);
+    expect(wrapper.text()).toContain("已入账");
+
+    // 再开一单后恢复可编辑
+    await wrapper.findAll("button").find((b) => b.text() === "再开一单")!.trigger("click");
+    await wrapper.find(".big-input").setValue("1");
+    await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
+    expect(wrapper.findAll(".bill-row").length).toBe(1);
+  });
+
+  it("keeps the bill editable when the server returns a definite 4xx error", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find(".big-input").setValue("2");
+    await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
+
+    (createSettlement as ReturnType<typeof vi.fn>).mockRejectedValueOnce({
+      response: { data: { detail: "合计金额超出可受理范围" } },
+    });
+    await wrapper.findAll("button").find((b) => b.text() === "确认收款")!.trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("合计金额超出可受理范围");
+    expect(wrapper.text()).not.toContain("账单已锁定"); // 服务端已有结论，允许改单
+
+    await wrapper.find(".big-input").setValue("1");
+    await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
+    expect(wrapper.text()).toContain("0.80"); // 0.80×1 覆盖旧行
   });
 
   it("rejects an overridden price with more than two decimals", async () => {

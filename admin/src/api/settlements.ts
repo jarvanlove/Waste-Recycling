@@ -11,6 +11,7 @@ export interface SettlementPayload {
   order_id: number | null;
   items: SettleItemIn[];
   method: "wechat_transfer" | "cash";
+  idempotency_key?: string; // 账单生命周期内固定：网络重试重放同键，服务端返回原结算
 }
 
 export interface SettlementResult {

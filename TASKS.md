@@ -8,8 +8,7 @@
 
 V2 候选（仅记录，启动前先立项进 plan）：
 
-- Agent 接真实 LLM（client.py 已留位，规则引擎兜底语义不变）
-- 库存出库（direction=out 已留口）+ 结算重试幂等键（CHANGELOG 0.9.0 接受项）
+- ~~库存出库（direction=out 已留口）+ 结算重试幂等键（CHANGELOG 0.9.0 接受项）~~（0.11.0 已交付，2026-12-08）
 - 真实微信登录替换 MOCK 开关（资质事务用户自行办理）
 - 小程序下单页按 category_id 选品重构（CHANGELOG 0.9.0 接受项）
 

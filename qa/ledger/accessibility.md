@@ -8,3 +8,4 @@
 - 防误触：入账中禁用按钮并显示"入账中…"；弹窗点击遮罩可关闭。
 - 原生语义：按钮均为原生 `<button>`，输入为原生 `<input>`；周图为装饰性 SVG（数据在表格与汇总中均可读，不依赖图形）。
 - 已知限制：自绘 radio 无 role="radio"（沿用结算台裁定，V1 接受）；弹窗无焦点陷阱（沿用前裁定）。
+- 0.11.0：出库品类为自绘下拉（UI 铁律禁原生 select）：button + listbox 面板，aria-expanded/aria-selected，Enter/Space 开合、方向键循环移动、Esc 关闭并回焦、focusout 外点关闭、focus-visible 轮廓；重量/数量输入有文字 label（出库称重 kg / 出库数量 台）；hint 文字说明后果（记出库流水扣减结余）。

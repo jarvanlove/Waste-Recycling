@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref } from "vue";
 import { createSale, fetchLedger, type Ledger } from "../api/ledger";
+import { fetchCategoryList, type CategoryItem } from "../api/categories";
 
 const ledger = ref<Ledger | null>(null);
 const errorMsg = ref("");
@@ -13,6 +14,89 @@ const saleMemo = ref("");
 const saleMethod = ref<"wechat_transfer" | "cash">("wechat_transfer");
 const saleMsg = ref("");
 const saving = ref(false);
+// 挂品类 = 卖货同时记出库流水（0.11.0）；null = 纯记账不碰库存
+// 自绘下拉（UI 铁律：禁原生 select）：button + listbox，方向键/Enter/Esc 键盘可达
+const saleCategories = ref<CategoryItem[] | null>(null);
+const saleCatError = ref(false); // 品类加载失败：弹窗内提示，重新打开弹窗自动重试
+const saleCategoryId = ref<number | null>(null);
+const saleWeight = ref("");
+const saleQuantity = ref("");
+const saleCatOpen = ref(false);
+const saleCatIndex = ref(0);
+const saleCatBtn = ref<HTMLButtonElement | null>(null);
+const saleCatMenu = ref<HTMLDivElement | null>(null);
+
+const catOptions = computed(() => [
+  { id: null as number | null, name: "不关联品类（只记收入）" },
+  ...leafCategories.value.map((c) => ({ id: c.id as number | null, name: c.name })),
+]);
+
+function catOptionEls(): HTMLButtonElement[] {
+  return Array.from(saleCatMenu.value?.querySelectorAll("button") ?? []);
+}
+
+function chooseCat(id: number | null) {
+  saleCategoryId.value = id;
+  saleCatOpen.value = false;
+  saleCatBtn.value?.focus();
+}
+
+function syncCatIndex() {
+  const i = catOptions.value.findIndex((o) => o.id === saleCategoryId.value);
+  saleCatIndex.value = i >= 0 ? i : 0;
+}
+
+async function openCatMenu() {
+  syncCatIndex();
+  saleCatOpen.value = true;
+  await nextTick();
+  catOptionEls()[saleCatIndex.value]?.focus();
+}
+
+function closeCatMenu() {
+  saleCatOpen.value = false;
+  saleCatBtn.value?.focus();
+}
+
+function onCatBtnKeydown(e: KeyboardEvent) {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    if (saleCatOpen.value) closeCatMenu();
+    else void openCatMenu();
+  } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    void openCatMenu();
+  } else if (e.key === "Escape" && saleCatOpen.value) {
+    closeCatMenu();
+  }
+}
+
+function onCatOptionKeydown(e: KeyboardEvent) {
+  const len = catOptions.value.length;
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    saleCatIndex.value = (saleCatIndex.value + 1) % len;
+    catOptionEls()[saleCatIndex.value]?.focus();
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    saleCatIndex.value = (saleCatIndex.value - 1 + len) % len;
+    catOptionEls()[saleCatIndex.value]?.focus();
+  } else if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    // 以事件源（聚焦中的选项）为准，而非 saleCatIndex —— Tab 移焦点不改 index（对抗审查 0.11.0）
+    const idx = catOptionEls().indexOf(e.target as HTMLButtonElement);
+    chooseCat(catOptions.value[idx >= 0 ? idx : saleCatIndex.value].id);
+  } else if (e.key === "Escape") {
+    e.preventDefault();
+    closeCatMenu();
+  }
+}
+
+function onCatWrapFocusout(e: FocusEvent) {
+  const next = e.relatedTarget as HTMLElement | null;
+  if (next && (next === saleCatBtn.value || saleCatMenu.value?.contains(next))) return;
+  saleCatOpen.value = false;
+}
 
 const now = new Date();
 const dateNote = `${now.getMonth() + 1}月${now.getDate()}日`;
@@ -59,8 +143,27 @@ function openSale() {
   saleMemo.value = "";
   saleMethod.value = "wechat_transfer";
   saleMsg.value = "";
+  saleCategoryId.value = null;
+  saleWeight.value = "";
+  saleQuantity.value = "";
+  saleCatOpen.value = false;
+  saleCatIndex.value = 0;
   saleOpen.value = true;
+  if (saleCategories.value === null || saleCatError.value) {
+    fetchCategoryList()
+      .then((list) => {
+        saleCategories.value = list.items;
+        saleCatError.value = false;
+      })
+      .catch(() => {
+        saleCatError.value = true; // 保持 null，下次打开弹窗自动重试（不静默降级为空列表）
+      });
+  }
 }
+
+const leafCategories = computed(() => (saleCategories.value ?? []).filter((c) => c.parent_id !== null));
+const saleCategory = computed(() => leafCategories.value.find((c) => c.id === saleCategoryId.value) ?? null);
+const saleIsWeight = computed(() => saleCategory.value?.pricing_type === "weight");
 
 async function submitSale() {
   if (saving.value) return;
@@ -78,13 +181,32 @@ async function submitSale() {
     saleMsg.value = "请填写摘要";
     return;
   }
+  const payload: Parameters<typeof createSale>[0] = {
+    amount: amount.toFixed(2),
+    memo: saleMemo.value.trim(),
+    method: saleMethod.value,
+  };
+  if (saleCategory.value) {
+    const qtyText = saleIsWeight.value ? String(saleWeight.value).trim() : String(saleQuantity.value).trim();
+    if (saleIsWeight.value) {
+      if (!/^\d+(\.\d{1,2})?$/.test(qtyText) || Number(qtyText) <= 0) {
+        saleMsg.value = "请填写出库称重（最多两位小数）";
+        return;
+      }
+      payload.category_id = saleCategory.value.id;
+      payload.weight = qtyText;
+    } else {
+      if (!/^\d+$/.test(qtyText) || Number(qtyText) <= 0) {
+        saleMsg.value = "请填写出库数量（整数）";
+        return;
+      }
+      payload.category_id = saleCategory.value.id;
+      payload.quantity = Number(qtyText);
+    }
+  }
   saving.value = true;
   try {
-    await createSale({
-      amount: amount.toFixed(2),
-      memo: saleMemo.value.trim(),
-      method: saleMethod.value,
-    });
+    await createSale(payload);
     saleOpen.value = false;
     paidNotice.value = `已入账 ¥ ${fmtMoney(amount)}（${methodText(saleMethod.value)}）`;
     errorMsg.value = "";
@@ -192,6 +314,56 @@ async function submitSale() {
         <div class="modal-title">记一笔卖货</div>
         <div class="field-label">金额 ¥</div>
         <input v-model="saleAmount" class="sale-amount-input" type="text" inputmode="decimal" placeholder="0.00" />
+        <div class="field-label">出库品类（可选）</div>
+        <div v-if="saleCatError" class="modal-msg">品类列表加载失败，重新打开本弹窗将自动重试；不挂品类可只记收入</div>
+        <div class="sale-cat-wrap" @focusout="onCatWrapFocusout">
+          <button
+            ref="saleCatBtn"
+            type="button"
+            class="sale-cat-btn"
+            :aria-expanded="saleCatOpen"
+            @click="saleCatOpen ? (saleCatOpen = false) : openCatMenu()"
+            @keydown="onCatBtnKeydown"
+          >
+            <span>{{ saleCategory?.name ?? "不关联品类（只记收入）" }}</span>
+            <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true">
+              <path d="M1 1 L5 5 L9 1" fill="none" stroke="currentColor" stroke-width="1.2" />
+            </svg>
+          </button>
+          <div v-if="saleCatOpen" ref="saleCatMenu" class="sale-cat-menu" role="listbox" @keydown="onCatOptionKeydown">
+            <button
+              v-for="(opt, i) in catOptions"
+              :key="opt.id ?? -1"
+              type="button"
+              role="option"
+              :aria-selected="saleCategoryId === opt.id"
+              :class="['sale-cat-opt', { 'sale-cat-opt-on': saleCategoryId === opt.id, 'sale-cat-opt-active': saleCatIndex === i }]"
+              @click="chooseCat(opt.id)"
+            >
+              {{ opt.name }}
+            </button>
+          </div>
+        </div>
+        <template v-if="saleCategory">
+          <div class="field-label">{{ saleIsWeight ? "出库称重 kg" : "出库数量 台" }}</div>
+          <input
+            v-if="saleIsWeight"
+            v-model="saleWeight"
+            class="sale-qty-input"
+            type="text"
+            inputmode="decimal"
+            placeholder="0.00"
+          />
+          <input
+            v-else
+            v-model="saleQuantity"
+            class="sale-qty-input"
+            type="text"
+            inputmode="numeric"
+            placeholder="0"
+          />
+          <div class="sale-hint">将同时记一笔出库流水并扣减库存结余</div>
+        </template>
         <div class="field-label">摘要</div>
         <input v-model="saleMemo" class="sale-memo-input" type="text" placeholder="卖给下游打包站（黄板纸 1.2 吨）" />
         <div class="field-label">结算方式</div>
@@ -212,7 +384,7 @@ async function submitSale() {
         <div v-if="saleMsg" class="modal-msg">{{ saleMsg }}</div>
         <div class="modal-btns">
           <button class="modal-btn btn-solid" :disabled="saving" @click="submitSale">
-            {{ saving ? "入账中…" : "确认入账" }}
+            {{ saving ? "入账中…" : saleCategory ? "入账并出库" : "确认入账" }}
           </button>
           <button class="modal-btn btn-line" @click="saleOpen = false">取消</button>
         </div>
@@ -505,6 +677,91 @@ async function submitSale() {
   padding: 8px 0;
   outline: none;
   font-family: inherit;
+}
+
+.sale-cat-wrap {
+  position: relative;
+  margin-top: 8px;
+}
+
+.sale-cat-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: none;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.16);
+  background: transparent;
+  font-size: 14px;
+  color: #1a1a18;
+  padding: 8px 0;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+
+.sale-cat-btn:focus-visible,
+.sale-cat-opt:focus-visible {
+  outline: 2px solid #2f5d3a;
+  outline-offset: 2px;
+}
+
+.sale-cat-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  background: #fafaf7;
+  border: 1px solid #1a1a18;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.sale-cat-opt {
+  display: block;
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+  background: transparent;
+  font-size: 14px;
+  color: #1a1a18;
+  padding: 10px 12px;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+
+.sale-cat-opt:last-child {
+  border-bottom: none;
+}
+
+.sale-cat-opt-active {
+  background: rgba(47, 93, 58, 0.08);
+}
+
+.sale-cat-opt-on {
+  color: #2f5d3a;
+}
+
+.sale-qty-input {
+  width: 100%;
+  margin-top: 8px;
+  border: none;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.16);
+  background: transparent;
+  font-family: "Noto Serif SC", serif;
+  font-size: 20px;
+  color: #1a1a18;
+  padding: 4px 0;
+  outline: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.sale-hint {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #55534c;
 }
 
 .radio-row {

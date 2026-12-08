@@ -210,6 +210,17 @@ class SettlementCreateIn(BaseModel):
     order_id: int | None = None  # None=到店散客开单；给出=上门单称重完成
     items: list[SettleItemIn]
     method: Literal["wechat_transfer", "cash"]
+    idempotency_key: str | None = Field(default=None, max_length=64)
+
+    @field_validator("idempotency_key", mode="before")
+    @classmethod
+    def _key(cls, value):
+        if not isinstance(value, str):
+            return value
+        value = value.strip()
+        if "\x00" in value:
+            raise ValueError("幂等键含非法字符")
+        return value or None  # 空白 key 视同未传，简化客户端分支
 
     @model_validator(mode="after")
     def _check(self) -> "SettlementCreateIn":
@@ -378,6 +389,9 @@ class SaleCreateIn(BaseModel):
     amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
     memo: str
     method: Literal["wechat_transfer", "cash"]
+    category_id: int | None = None  # 挂品类 = 同时记出库流水（0.11.0）；None = 纯收入记账
+    weight: Decimal | None = Field(default=None, gt=0, max_digits=10, decimal_places=2)
+    quantity: int | None = Field(default=None, gt=0, le=9999)
 
     @field_validator("memo")
     @classmethod
@@ -386,6 +400,13 @@ class SaleCreateIn(BaseModel):
         if not value:
             raise ValueError("摘要不能为空")
         return value
+
+    @model_validator(mode="after")
+    def _measurement_requires_category(self) -> "SaleCreateIn":
+        # 填了出库计量就必须挂品类，否则静默只记收入、不减库存（对抗审查 0.11.0 修复）
+        if self.category_id is None and (self.weight is not None or self.quantity is not None):
+            raise ValueError("填写出库称重/数量时必须选择出库品类")
+        return self
 
 
 class SaleOut(BaseModel):

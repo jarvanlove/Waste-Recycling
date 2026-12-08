@@ -1,10 +1,10 @@
 schema_version: 1
 id: inventory-u1
-title: 库存模块：汇总三格+按大类结余表+最近入库流水
+title: 库存模块：汇总三格+按大类结余表（净结余）+最近流水（双向，0.11.0）
 ui_level: U1
 stage: verification
 created_at: '2026-12-08T12:51:22+08:00'
-updated_at: '2026-12-08T12:51:52+08:00'
+updated_at: '2026-12-08T18:30:00+08:00'
 scope:
   routes: []
   states:
@@ -44,6 +44,8 @@ approvals:
 evidence:
   screenshots:
   - qa/inventory/impl-inventory.png
+  - qa/inventory/impl-recent-flows.png
+  - qa/inventory/impl-recent-flows-390.png
   visual_qa_report: qa/inventory/visual-qa.md
   accessibility_reports:
   - qa/inventory/accessibility.md

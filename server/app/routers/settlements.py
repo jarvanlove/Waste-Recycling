@@ -3,6 +3,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -18,6 +19,27 @@ from app.routers.prices import _latest_price_list
 from app.schemas import SettlementCreateIn, SettlementOut, TodaySettlementOut
 
 router = APIRouter()
+
+
+def _replay_by_key(db: Session, key: str) -> SettlementOut | None:
+    """按幂等键查已落库结算并重放其回执；未命中返回 None。"""
+    existing = db.scalar(select(Settlement).where(Settlement.idempotency_key == key))
+    if existing is None:
+        return None
+    existing_order = db.get(Order, existing.order_id)
+    return SettlementOut(
+        order_id=existing_order.id, order_no=existing_order.order_no,
+        amount=existing.amount, method=existing.method,
+    )
+
+
+def _is_key_conflict(exc: IntegrityError) -> bool:
+    """仅当唯一键冲突命中幂等键约束时才允许重放兜底（其余完整性错误继续 500）。"""
+    orig = exc.orig
+    if getattr(orig, "sqlstate", None) != "23505":
+        return False
+    diag = getattr(orig, "diag", None)
+    return getattr(diag, "constraint_name", None) == "uq_settlements_idempotency_key"
 
 
 def _prepare_items(db: Session, items_in, prices: dict[int, PriceItem]):
@@ -51,6 +73,11 @@ def _prepare_items(db: Session, items_in, prices: dict[int, PriceItem]):
 
 @router.post("")
 def create_settlement(payload: SettlementCreateIn, db: Session = Depends(get_db)) -> SettlementOut:
+    if payload.idempotency_key:
+        # 幂等重放优先于一切校验：网络重试拿到的是原成功结果，而非订单状态 409
+        replay = _replay_by_key(db, payload.idempotency_key)
+        if replay is not None:
+            return replay
     today = date.today()
     price_list = _latest_price_list(db, today)
     prices: dict[int, PriceItem] = {}
@@ -64,6 +91,11 @@ def create_settlement(payload: SettlementCreateIn, db: Session = Depends(get_db)
         if order is None:
             raise HTTPException(status_code=404, detail="订单不存在")
         if order.status != "accepted":
+            # 并发兜底：winner 可能在本请求 key 预查之后才提交（先查 key 再 409）
+            if payload.idempotency_key:
+                replay = _replay_by_key(db, payload.idempotency_key)
+                if replay is not None:
+                    return replay
             raise HTTPException(status_code=409, detail="只有已接单的订单才能称重结算")
 
     prepared = _prepare_items(db, payload.items, prices)
@@ -85,31 +117,48 @@ def create_settlement(payload: SettlementCreateIn, db: Session = Depends(get_db)
         )
         if result.rowcount == 0:
             db.rollback()
+            # 并发兜底：winner 的条件更新抢先提交（先查 key 再 409）
+            if payload.idempotency_key:
+                replay = _replay_by_key(db, payload.idempotency_key)
+                if replay is not None:
+                    return replay
             raise HTTPException(status_code=409, detail="只有已接单的订单才能称重结算")
 
-    settlement = Settlement(order_id=order.id, method=payload.method, amount=total)
+    settlement = Settlement(
+        order_id=order.id, method=payload.method, amount=total,
+        idempotency_key=payload.idempotency_key,
+    )
     db.add(settlement)
-    db.flush()  # 拿 settlement.id；409 显式 rollback 分支已安全通过
-
-    for category, weight, quantity, unit_price, amount in prepared:
-        db.add(OrderItem(
-            order_id=order.id,
-            category_id=category.id,
-            pricing_type=category.pricing_type,
-            weight=weight,
-            quantity=quantity,
-            unit_price=unit_price,
-            amount=amount,
-        ))
-        db.add(InventoryFlow(
-            category_id=category.id,
-            direction="in",
-            weight=weight,
-            quantity=quantity,
-            settlement_id=settlement.id,
-            note=f"{order.order_no} 结算入库",
-        ))
-    db.commit()
+    try:
+        db.flush()  # 拿 settlement.id；key 唯一冲突也在此抛出并进入重放兜底
+        for category, weight, quantity, unit_price, amount in prepared:
+            db.add(OrderItem(
+                order_id=order.id,
+                category_id=category.id,
+                pricing_type=category.pricing_type,
+                weight=weight,
+                quantity=quantity,
+                unit_price=unit_price,
+                amount=amount,
+            ))
+            db.add(InventoryFlow(
+                category_id=category.id,
+                direction="in",
+                weight=weight,
+                quantity=quantity,
+                settlement_id=settlement.id,
+                note=f"{order.order_no} 结算入库",
+            ))
+        db.commit()
+    except IntegrityError as exc:
+        # 并发插入竞争兜底：另一请求已用同 key 落库，重放其结果；其余完整性错误继续上抛 500
+        db.rollback()
+        if not payload.idempotency_key or not _is_key_conflict(exc):
+            raise
+        winner_replay = _replay_by_key(db, payload.idempotency_key)
+        if winner_replay is None:
+            raise
+        return winner_replay
     return SettlementOut(order_id=order.id, order_no=order.order_no, amount=total, method=payload.method)
 
 

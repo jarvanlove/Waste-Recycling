@@ -81,6 +81,52 @@ assert hit and hit[0]['kind'] == 'income' and hit[0]['amount'] == '1850.00', '�
 test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/ledger")" = "401"
 test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$AH" -H 'Content-Type: application/json' "$BASE/api/sales" -d '{"amount":"0","memo":"x","method":"cash"}')" = "422"
 
+# 卖货出库回环（0.11.0）：挂品类卖货扣减净结余，超结余 422；中文 body 走文件
+OUT_MARK="出库回环$(date +%s)"
+OUT_JSON=$(mktemp)
+printf '%s' "{\"amount\":\"50.00\",\"memo\":\"验收出库 ${OUT_MARK}\",\"method\":\"cash\",\"category_id\":$CID,\"weight\":\"0.50\"}" > "$OUT_JSON"
+BEFORE=$(curl -s -H "$AH" "$BASE/api/inventory" | "$PY" -c "
+import sys, json
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+row = next((i for i in body['items'] if '$CID' == str(i['category_id'])), None)
+print(row['total_weight'] if row else '0.00')
+")
+curl -s -X POST -H "$AH" -H "Content-Type: application/json" --data-binary @"$OUT_JSON" "$BASE/api/sales" | grep -q "\"memo\":\"验收出库 ${OUT_MARK}\""
+rm -f "$OUT_JSON"
+export OUT_MARK BEFORE
+curl -s -H "$AH" "$BASE/api/inventory" | "$PY" -c "
+import os, sys, json
+from decimal import Decimal
+mark = os.environ['OUT_MARK']
+before = Decimal(os.environ['BEFORE'])
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+row = next((i for i in body['items'] if '$CID' == str(i['category_id'])), None)
+assert row is not None, '出库后品类仍须在库存聚合中'
+assert Decimal(row['total_weight']) == before - Decimal('0.50'), f'净结余须扣减 0.50（{before} → {row[\"total_weight\"]}）'
+hit = [r for r in body['recent'] if mark in (r['note'] or '')]
+assert len(hit) == 1 and hit[0]['direction'] == 'out' and hit[0]['weight'] == '0.50', '本轮卖货必须产生一条 0.50kg 出库流水'
+"
+OVER_JSON=$(mktemp)
+printf '%s' "{\"amount\":\"1.00\",\"memo\":\"验收超卖\",\"method\":\"cash\",\"category_id\":$CID,\"weight\":\"999999\"}" > "$OVER_JSON"
+test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$AH" -H "Content-Type: application/json" --data-binary @"$OVER_JSON" "$BASE/api/sales")" = "422"
+rm -f "$OVER_JSON"
+
+# 结算幂等回环（0.11.0）：同 key 重放返回原结算，今日摘要只计一笔；无 key 两次散客仍各建一单
+IDEM_KEY="verify-idem-$(date +%s)"
+IDEM_JSON=$(mktemp)
+printf '%s' "{\"items\":[{\"category_id\":$CID,\"weight\":\"0.10\"}],\"method\":\"cash\",\"idempotency_key\":\"$IDEM_KEY\"}" > "$IDEM_JSON"
+S1=$(curl -s -X POST -H "$AH" -H "Content-Type: application/json" --data-binary @"$IDEM_JSON" "$BASE/api/settlements")
+S2=$(curl -s -X POST -H "$AH" -H "Content-Type: application/json" --data-binary @"$IDEM_JSON" "$BASE/api/settlements")
+rm -f "$IDEM_JSON"
+export S1 S2
+"$PY" -c "
+import os, sys, json
+s1 = json.loads(os.environ['S1'])
+s2 = json.loads(os.environ['S2'])
+assert s1 == s2, f'同 key 重放必须整体返回原结算: {s1} vs {s2}'
+assert s1['order_no'].startswith('R'), '散客结算必须有 R 单号'
+"
+
 # 地址簿回环（中文 body 走文件；每轮唯一标记防止旧记录冒充成功）
 ADDR_MARK="回环$(date +%s)"
 ADDR_JSON=$(mktemp)

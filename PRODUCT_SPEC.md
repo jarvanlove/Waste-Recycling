@@ -24,9 +24,6 @@ Must have（V1，已全部落地，2026-12-08）：
 Explicitly not doing unless added to `TASKS.md`:
 
 - 真实微信登录（V1 为 mock 登录开关；资质申请用户自行办理，不在代码范围）
-- 出库/销售减库存（inventory_flows 已留 direction=out 口，V2）
-- 结算重试幂等键（已登记接受项，V2）
-- Agent 接真实 LLM（client.py 已留位，V2 换 answer() 实现）
 - 会员体系、派单优化、拍照识图估价（V2/V3）
 - 微信支付的线上收付（V1 结算为线下转账/现金记账）
 
@@ -68,3 +65,4 @@ Do not update this file for routine implementation details, refactors, or bug fi
 |---|---|---|---|
 | 2026-11-26 | Project control files initialized | Attach project to ObsidianToWiki AI workflow | Documentation/control-plane only |
 | 2026-12-08 | V1 范围与双主流程填实 | V1 五模块落地后固化 spec，明确 V2 非目标 | 文档对齐现状，无行为变更 |
+| 2026-12-08 | 出库减库存 + 结算幂等键移出非目标 | 0.11.0 回填两项 V2 接受项（卖货挂品类即出库、结算幂等键重放） | 库存净结余语义；重试安全 |

@@ -24,6 +24,20 @@ interface BillLine {
 
 const route = useRoute();
 
+// 幂等键生成：randomUUID 仅安全上下文（HTTPS/localhost）可用，LAN HTTP 管理端
+//（如 http://192.168.1.10）会抛错 → getRandomValues 兜底（非安全上下文亦可用）
+function newIdemKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0"));
+  return `${hex.slice(0, 4).join("")}-${hex.slice(4, 6).join("")}-${hex.slice(6, 8).join("")}-${hex.slice(8, 10).join("")}-${hex.slice(10, 16).join("")}`;
+}
+
 const priceItems = ref<TodayPriceItem[]>([]);
 const selected = ref<TodayPriceItem | null>(null);
 const qty = ref("");
@@ -35,7 +49,13 @@ const paying = ref(false);
 const msg = ref("");
 const summary = ref<TodaySummary | null>(null);
 const completingOrder = ref<{ id: number; orderNo: string } | null>(null);
+// 幂等键不变量：一张账单一个键。只在账单清空（resetOrder：再开一单/路由切换）时重新生成；
+// 入账失败账单保留，重试用同键 → 服务端重放原结算而非重复入账
+const idempotencyKey = ref(newIdemKey());
 let lineKey = 0;
+// 结算结果未明（请求无响应/网络错误，服务端可能已入账）时锁定账单：禁止改单，
+// 只允许原样重试（同键安全重放）或再开一单。防止「改单后同键重试拿到旧回执」（对抗审查 0.11.0）
+const billLocked = ref(false);
 
 const now = new Date();
 const dateNote = `${now.getMonth() + 1}月${now.getDate()}日`;
@@ -79,6 +99,7 @@ const total = computed(() =>
 );
 
 function pick(item: TodayPriceItem) {
+  if (billLocked.value) return;
   selected.value = item;
   qty.value = "";
   priceEdit.value = "";
@@ -87,6 +108,10 @@ function pick(item: TodayPriceItem) {
 
 function addLine() {
   msg.value = "";
+  if (billLocked.value) {
+    msg.value = "结算结果未明，账单已锁定：请原样重试或再开一单";
+    return;
+  }
   if (!selected.value) return;
   if (!qtyValid.value) {
     msg.value = isPiece.value ? "请填写数量" : "请填写称重";
@@ -129,6 +154,7 @@ function addLine() {
 }
 
 function removeLine(key: number) {
+  if (billLocked.value) return;
   bill.value = bill.value.filter((l) => l.key !== key);
 }
 
@@ -166,6 +192,7 @@ async function confirmPay() {
       order_id: completingOrder.value ? completingOrder.value.id : null,
       items,
       method: payMethod.value,
+      idempotency_key: idempotencyKey.value,
     });
     paid.value = {
       orderNo: result.order_no,
@@ -175,7 +202,13 @@ async function confirmPay() {
     await reloadSummary();
   } catch (err: unknown) {
     const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-    msg.value = typeof detail === "string" ? detail : "入账失败，请重试";
+    if (typeof detail === "string") {
+      msg.value = detail; // 服务端已给出明确结论（4xx），账单可继续编辑
+    } else {
+      // 结果未明：请求可能已到达服务端 → 锁定账单，原样重试（同键重放）或再开一单
+      billLocked.value = true;
+      msg.value = "结算结果未明，账单已锁定：请原样重试或再开一单";
+    }
   } finally {
     paying.value = false;
   }
@@ -188,6 +221,8 @@ function resetOrder() {
   priceEdit.value = "";
   msg.value = "";
   completingOrder.value = null;
+  billLocked.value = false;
+  idempotencyKey.value = newIdemKey(); // 新账单换新键（见上方幂等键不变量注释）
 }
 
 async function loadOrder(orderId: number) {
@@ -288,17 +323,18 @@ const fmtPrice = (v: string | number) => {
             min="0"
             :step="isPiece ? '1' : '0.1'"
             placeholder="0"
+            :disabled="billLocked"
           />
           <span class="big-unit">{{ isPiece ? "台" : "kg" }}</span>
         </div>
         <div class="price-row">
           <span>今日单价 ¥</span>
-          <input v-model="priceEdit" class="price-input" type="number" min="0" step="0.1" :placeholder="selected ? String(selected.unit_price) : ''" />
+          <input v-model="priceEdit" class="price-input" type="number" min="0" step="0.1" :placeholder="selected ? String(selected.unit_price) : ''" :disabled="billLocked" />
           <span>/ {{ selected?.unit ?? "" }}（可手改）</span>
         </div>
         <div class="amount-label">本行金额</div>
         <span class="amount">¥ {{ lineAmount }}</span>
-        <button class="add-btn" :class="{ 'add-btn-disabled': !qtyValid }" @click="addLine">加入明细</button>
+        <button class="add-btn" :class="{ 'add-btn-disabled': !qtyValid || billLocked }" @click="addLine">加入明细</button>
         <div v-if="msg" class="desk-msg">{{ msg }}</div>
       </div>
 
@@ -326,11 +362,14 @@ const fmtPrice = (v: string | number) => {
             完成订单 {{ completingOrder.orderNo }} — 明细已按预估预载，请按实际称重修正
           </div>
           <div v-if="bill.length === 0" class="bill-empty">还没有明细 — 称重后点「加入明细」</div>
+          <div v-if="billLocked" class="locked-note">
+            结算结果未明，账单已锁定 — 请勿改单。点「确认收款」原样重试（安全，不会重复入账），或「再开一单」放弃本单。
+          </div>
           <div v-for="l in bill" :key="l.key" class="bill-row">
             <span class="bill-name">{{ l.name }}</span>
             <span class="bill-qty">{{ l.qty }}{{ l.unit }} × ¥{{ fmtPrice(l.price) }}</span>
             <span class="bill-amt">¥{{ fmt(l.amount) }}</span>
-            <button class="bill-del" title="删除此行" @click="removeLine(l.key)">×</button>
+            <button class="bill-del" title="删除此行" :disabled="billLocked" @click="removeLine(l.key)">×</button>
           </div>
           <div class="total-row">
             <span class="total-label">合计</span>
@@ -338,14 +377,14 @@ const fmtPrice = (v: string | number) => {
           </div>
 
           <div class="field-label">结算方式</div>
-          <div class="radio-row">
-            <label class="radio-item" @click="payMethod = 'wechat_transfer'">
+          <div class="radio-row" :class="{ 'radio-row-locked': billLocked }">
+            <label class="radio-item" @click="!billLocked && (payMethod = 'wechat_transfer')">
               <span class="radio-dot" :class="{ 'radio-dot-on': payMethod === 'wechat_transfer' }">
                 <span v-if="payMethod === 'wechat_transfer'" class="radio-inner"></span>
               </span>
               微信转账
             </label>
-            <label class="radio-item" @click="payMethod = 'cash'">
+            <label class="radio-item" @click="!billLocked && (payMethod = 'cash')">
               <span class="radio-dot" :class="{ 'radio-dot-on': payMethod === 'cash' }">
                 <span v-if="payMethod === 'cash'" class="radio-inner"></span>
               </span>
@@ -623,6 +662,19 @@ const fmtPrice = (v: string | number) => {
   font-size: 14px;
   color: #55534c;
   border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+}
+
+.locked-note {
+  padding: 12px 0;
+  font-size: 13px;
+  line-height: 1.8;
+  color: #8a3b2e;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+}
+
+.radio-row-locked {
+  opacity: 0.5;
+  pointer-events: none;
 }
 
 .total-row {

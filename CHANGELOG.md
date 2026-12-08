@@ -1,5 +1,31 @@
 # CHANGELOG
 
+## [0.11.0-sale-outbound-idempotency] - 2026-12-08
+
+### 功能
+- 卖货登记扩展为可挂品类的出库：`POST /api/sales` 可选 `category_id + weight/quantity`（计价方式↔weight/quantity 互斥校验镜像结算台），挂品类时**同一事务**写 Sale + InventoryFlow(direction="out")——卖货即减库存，一笔两账；不挂品类保持 0.5.0 纯记账行为，payload 向后兼容
+- 结余守卫：出库超出当前净结余 → 422（结余措辞提示），Sale 与出库流水均不落库
+- 库存聚合改净结余口径：结余 = SUM(in) − SUM(out)（CASE 表达式），汇总三格同口径；「最近入库」更名「最近流水」双向展示（limit 20），行首 出库/入库 文字方向标；表头「最近入库」→「最近变动」
+- 结算幂等键：`settlements.idempotency_key` 可空唯一列（迁移 `7a3c9f2e1b04`）；请求带 key 时检查前置——命中即返回原 SettlementOut（网络重试从 409 变成功重放，散客开单不再重复入账）；flush+commit 包 IntegrityError 兜底（并发竞争重取胜者结果，限定 SQLSTATE 23505 + 约束名 `uq_settlements_idempotency_key`）；空白 key 视同未传；key 含 NUL 字符 422
+- 管理端：卖货弹窗新增「出库品类（可选）」自绘下拉（禁原生 select 铁律）+ 按计价方式出 称重/数量 输入 + 后果提示（挂品类时按钮明示「入账并出库」）；结算台账单生命周期幂等键（仅账单清空时轮换，失败重试同键重放）；结算结果未明（无响应错误）时账单锁定——禁改单，只允许原样重试或再开一单
+- verify-orders.sh 追加两段：卖货出库回环（净结余差值 −0.50、出库流水 direction=out、超结余 422）+ 结算幂等回环（同 key 重放同单号）；pytest 115 → 129，vitest 43 → 52
+
+### 设计原理
+- 幂等键全局唯一而非 (key, order_id) 复合：散客 order_id 为 NULL，Postgres unique 视 NULL 互异，复合约束护不住最需要护的散客重试；UUID 碰撞可忽略
+- key 检查先于订单状态校验：重试的语义是「拿回原成功结果」，409（订单已 done）对自动重试是错误信号
+- 净结余用 CASE 而非 WHERE 过滤：出库后品类仍须在聚合中（结余变小而非消失）；HAVING last_in_at IS NOT NULL 保留 0.8.0 的纯出库排除守卫（防 last_in_at NULL 渲染 500）
+- 结余守卫走同事务 SUM：单管理员低并发可接受（同 inventory.py 读模型 READ COMMITTED 取舍，0.8.0 已裁定）
+- 一笔两账沿用三账同源：Sale 与 out-flow 单 commit 点，无中间态
+
+### 注意事项
+- conftest 单事务架构测不了 IntegrityError 竞态与 READ COMMITTED 偏斜：竞态代码保持最小对称（预查→插入→捕获→重取），已由对抗审查重点核验
+- 纯出库品类（API 已不可能造出，仅手插数据）仍不进聚合但会出现在最近流水；负结余仅可能来自直接 DB 操作，stockText 显示为空
+- 幂等键生成 `randomUUID` 仅安全上下文可用，LAN HTTP 管理端（如 `http://192.168.1.10`）走 `getRandomValues` 兜底（0.11.0 对抗审查修复）
+- **0.11.0 对抗审查修复轮**（codex ×3，判定 CONTESTED → 全项修复/登记，详见 `review2-verdict.md`）：并发 flush 兜底覆盖、上门单 409 前 key 复查、DeskView 非安全上下文兜底、结果未明锁单、IntegrityError 按约束名归因、计量必挂品类 422、品类加载失败可重试、下拉 Enter 按聚焦项选中、「最近变动」列回「最近入库」、NUL key 422、单元件净额测试、390px 证据重拍
+- **登记不修**（审查驳回，留后续切片）：改计价方式存量搁浅守卫（0.9.0 既有）、卖货 sale↔flow `sale_id` 外键对账加固、卖货响应丢失重试幂等（与结余竞速同属单管理员低并发容忍）、售罄品类仍计「在库品类」打磨
+- 迁移先行于代码部署（DEPLOYMENT 既有顺序）；已验证 upgrade → downgrade -1 → upgrade head 往返
+- 0.8.0 接受项「结算重试幂等键」与 PRODUCT_SPEC V2 非目标「出库/销售减库存」本切片回填完毕
+
 ## [0.10.0-agent-llm] - 2026-12-08
 
 ### 功能

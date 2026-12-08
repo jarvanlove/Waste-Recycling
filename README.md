@@ -15,15 +15,15 @@
 | 价目表 | 按大类分组每日价目（按重 kg / 按件 台），调价留痕、发布生效、涨跌对比 | 0.2.0 |
 | 订单流 | 小程序下单（估重/报件数 + 地址簿 + 上门时段），看板接单/完成，居民可取消 | 0.3.0 / 0.4.0 |
 | 称重结算 | 上门单按实际称重结算（可手改单价），到店散客直接开单收款（微信/现金） | 0.4.0 |
-| 流水账 | 收货支出与卖货收入并列，今日/本周汇总，卖货登记 | 0.5.0 |
-| 库存 | 结算自动写入库流水，按大类聚合结余与最近入库 | 0.8.0 |
+| 流水账 | 收货支出与卖货收入并列，今日/本周汇总，卖货登记（可挂品类即出库） | 0.5.0 / 0.11.0 |
+| 库存 | 结算自动入库 + 卖货出库，净结余聚合，双向最近流水 | 0.8.0 / 0.11.0 |
 | 基础设置 | 品类管理（增删改/计价方式/引用守卫删除）、站点信息（小程序实时生效） | 0.9.0 |
 | 问一问 | LLM 报价问答（未配置/异常自动回退规则引擎），按件品类出草稿卡片一键预填下单 | 0.7.0 / 0.10.0 |
 
 ## 技术栈
 
-- **后端**：Python 3.10+ / FastAPI / SQLAlchemy 2 / Alembic / PostgreSQL 16 / pytest（115 例）
-- **管理端**：Vue 3 `<script setup>` / Vite 5 / Element Plus / vitest（43 例）/ 自研 tokens.css 设计变量（留白信任语言）
+- **后端**：Python 3.10+ / FastAPI / SQLAlchemy 2 / Alembic / PostgreSQL 16 / pytest（128 例）
+- **管理端**：Vue 3 `<script setup>` / Vite 5 / Element Plus / vitest（47 例）/ 自研 tokens.css 设计变量（留白信任语言）
 - **小程序**：微信原生（无框架）/ node 纯函数断言脚本 11 个
 - **设计**：高保真原型单文件（`design-demos/`），方向一「留白信任」盲选定稿，页面实现逐屏对照
 
@@ -61,7 +61,7 @@ cd admin && npm run dev          # http://localhost:5173，/api 代理到 8000
 # 4. 小程序：微信开发者工具导入 miniprogram/（appid: touristappid，已关 urlCheck）
 
 # 5. 测试与验收
-cd server && ./.venv/Scripts/python.exe -m pytest -q    # 115 例
+cd server && ./.venv/Scripts/python.exe -m pytest -q    # 128 例
 cd admin && npm test                                    # 43 例
 bash scripts/verify-orders.sh                           # 全链路验收（前置 PG 在线，自起 8010）
 
@@ -89,12 +89,12 @@ cd server && ./.venv/Scripts/alembic.exe upgrade head
 | [DEPLOYMENT.md](DEPLOYMENT.md) | 店里 Windows 单机部署步骤、环境变量、回滚 |
 | [OPERATIONS.md](OPERATIONS.md) | 健康检查、常见事故、备份恢复 |
 | [TESTING.md](TESTING.md) | 全部验证命令与最小验证矩阵 |
-| [CHANGELOG.md](CHANGELOG.md) | 版本级变更记录（0.2.0 → 0.10.0） |
+| [CHANGELOG.md](CHANGELOG.md) | 版本级变更记录（0.2.0 → 0.11.0） |
 
 ## 路线图
 
 - **V1（已交付）**：下单 → 接单 → 称重 → 结算 → 记账 → 库存 全链路闭环；问一问 LLM 接线（0.10.0，规则兜底）
-- **V2 候选**（见 TASKS.md）：库存出库 + 结算幂等键、真实微信登录、按 category_id 选品重构
+- **V2 进行中**：库存出库 + 结算幂等键（0.11.0 已交付）；候选——真实微信登录、按 category_id 选品重构
 - **V3**：库存供应链深化（多门店/派单暂不纳入）
 
 ## 说明

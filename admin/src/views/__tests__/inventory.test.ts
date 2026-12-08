@@ -58,10 +58,27 @@ describe("InventoryView 库存页（无原型基线，dir-1 语言推导）", ()
     expect(text).toContain("5.00 kg");
     expect(text).toContain("2.50 kg");
     expect(text).toContain("今天 14:20");
-    // 最近入库段（带品类名，同单多品类时可区分）
-    expect(text).toContain("最近入库");
+    // 最近流水段（双向，带品类名与方向标，同单多品类时可区分）
+    expect(text).toContain("最近流水");
+    expect(text).toContain("入库");
     expect(text).toContain("黄板纸 · R20261208-0003 结算入库");
     expect(text).toContain("旧空调 · R20261208-0002 结算入库");
+  });
+
+  it("marks outbound flows with 出库 badge in 最近流水", async () => {
+    (fetchInventory as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ...INV,
+      recent: [
+        { id: 9, category_name: "黄板纸", direction: "out", weight: "1.00", quantity: null, note: "卖货出库 · 打包站拉走", created_at: "2026-12-08T16:40:00" },
+        ...INV.recent,
+      ],
+    });
+    const wrapper = mountView();
+    await flushPromises();
+    const text = wrapper.text();
+    expect(text).toContain("最近流水");
+    expect(text).toContain("出库");
+    expect(text).toContain("黄板纸 · 卖货出库 · 打包站拉走");
   });
 
   it("shows unit-priced rows in 台, never as 0.00 kg", async () => {

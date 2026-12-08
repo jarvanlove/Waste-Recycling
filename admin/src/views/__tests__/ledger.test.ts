@@ -26,7 +26,18 @@ vi.mock("../../api/ledger", () => ({
   }),
 }));
 
+vi.mock("../../api/categories", () => ({
+  fetchCategoryList: vi.fn().mockResolvedValue({
+    items: [
+      { id: 11, name: "纸类", parent_id: null, pricing_type: "weight", sort: 1, has_refs: true, child_count: 1 },
+      { id: 1, name: "黄板纸", parent_id: 11, pricing_type: "weight", sort: 1, has_refs: true, child_count: 0 },
+      { id: 2, name: "旧空调", parent_id: 12, pricing_type: "unit", sort: 1, has_refs: true, child_count: 0 },
+    ],
+  }),
+}));
+
 import { createSale, fetchLedger } from "../../api/ledger";
+import { fetchCategoryList } from "../../api/categories";
 import LedgerView from "../LedgerView.vue";
 
 function mountView() {
@@ -83,6 +94,107 @@ describe("LedgerView 原型结构", () => {
     expect(rects.length).toBe(LEDGER.week.length * 2);
     // 双零天不渲染负高度：所有 rect 高度 >= 0
     for (const r of rects) expect(Number(r.attributes("height"))).toBeGreaterThanOrEqual(0);
+  });
+
+  it("records a category-linked sale with outbound weight (0.11.0 卖货出库)", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.findAll("button").find((b) => b.text().includes("记一笔卖货"))!.trigger("click");
+    await flushPromises();
+    expect(fetchCategoryList).toHaveBeenCalled();
+
+    const toggle = wrapper.find(".sale-cat-btn");
+    expect(toggle.exists(), "自绘下拉（禁原生 select）").toBe(true);
+    expect(wrapper.text()).toContain("不关联品类");
+    await toggle.trigger("click"); // 打开面板
+    const opts = wrapper.findAll(".sale-cat-opt");
+    expect(opts.length).toBe(3); // 不关联 + 黄板纸 + 旧空调
+    await opts[1]!.trigger("click"); // 黄板纸（按重）
+    expect(wrapper.text()).toContain("出库称重 kg");
+    await wrapper.find(".sale-qty-input").setValue("120.5");
+    await wrapper.find(".sale-amount-input").setValue("500");
+    await wrapper.find(".sale-memo-input").setValue("卖给打包站");
+    expect(wrapper.text()).toContain("入账并出库"); // 挂品类时按钮明示出库后果
+    await wrapper.findAll("button").find((b) => b.text() === "入账并出库")!.trigger("click");
+    await flushPromises();
+    expect(createSale).toHaveBeenCalledWith({
+      amount: "500.00",
+      memo: "卖给打包站",
+      method: "wechat_transfer",
+      category_id: 1,
+      weight: "120.5",
+    });
+  });
+
+  it("switches to quantity input for unit-priced category and rejects fraction", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.findAll("button").find((b) => b.text().includes("记一笔卖货"))!.trigger("click");
+    await flushPromises();
+    await wrapper.find(".sale-cat-btn").trigger("click");
+    await wrapper.findAll(".sale-cat-opt")[2]!.trigger("click"); // 旧空调（按件）
+    expect(wrapper.text()).toContain("出库数量 台");
+
+    await wrapper.find(".sale-qty-input").setValue("1.5");
+    await wrapper.find(".sale-amount-input").setValue("300");
+    await wrapper.find(".sale-memo-input").setValue("两台批发");
+    await wrapper.findAll("button").find((b) => b.text() === "入账并出库")!.trigger("click");
+    await flushPromises();
+    expect(createSale).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("请填写出库数量（整数）");
+
+    await wrapper.find(".sale-qty-input").setValue("2");
+    await wrapper.findAll("button").find((b) => b.text() === "入账并出库")!.trigger("click");
+    await flushPromises();
+    expect(createSale).toHaveBeenCalledWith(
+      expect.objectContaining({ category_id: 2, quantity: 2 }),
+    );
+  });
+
+  it("dropdown is keyboard-navigable: Esc closes and returns focus to toggle", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.findAll("button").find((b) => b.text().includes("记一笔卖货"))!.trigger("click");
+    await flushPromises();
+    const toggle = wrapper.find(".sale-cat-btn");
+    await toggle.trigger("keydown", { key: "ArrowDown" });
+    expect(wrapper.find(".sale-cat-menu").exists()).toBe(true);
+    await wrapper.find(".sale-cat-menu").trigger("keydown", { key: "Escape" });
+    expect(wrapper.find(".sale-cat-menu").exists()).toBe(false);
+  });
+
+  it("Enter selects the focused option even when focus moved via Tab (not arrow keys)", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.findAll("button").find((b) => b.text().includes("记一笔卖货"))!.trigger("click");
+    await flushPromises();
+    await wrapper.find(".sale-cat-btn").trigger("click"); // 打开面板
+    const opts = wrapper.findAll(".sale-cat-opt");
+    opts[2]!.element.focus(); // Tab 式聚焦：不动 saleCatIndex
+    await opts[2]!.trigger("keydown", { key: "Enter" }); // 事件冒泡到 listbox 容器
+    expect(wrapper.text()).toContain("出库数量 台"); // 选中旧空调（按件）
+  });
+
+  it("category fetch failure shows a retryable hint and refetches on next open", async () => {
+    (fetchCategoryList as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("boom"));
+    const wrapper = mountView();
+    await flushPromises();
+    const openBtn = wrapper.findAll("button").find((b) => b.text().includes("记一笔卖货"));
+    await openBtn!.trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("品类列表加载失败");
+
+    await wrapper.findAll("button").find((b) => b.text() === "取消")!.trigger("click");
+    (fetchCategoryList as ReturnType<typeof vi.fn>).mockResolvedValue({
+      items: [
+        { id: 11, name: "纸类", parent_id: null, pricing_type: "weight", sort: 1, has_refs: true, child_count: 1 },
+        { id: 1, name: "黄板纸", parent_id: 11, pricing_type: "weight", sort: 1, has_refs: true, child_count: 0 },
+      ],
+    });
+    await openBtn!.trigger("click"); // 重新打开自动重试
+    await flushPromises();
+    await wrapper.find(".sale-cat-btn").trigger("click");
+    expect(wrapper.findAll(".sale-cat-opt").length).toBe(2); // 恢复：不关联 + 黄板纸
   });
 
   it("records a sale through the modal and refetches the ledger", async () => {

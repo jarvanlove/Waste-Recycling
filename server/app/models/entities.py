@@ -93,6 +93,7 @@ class Settlement(Base):
     order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id"))
     method: Mapped[str]  # "wechat_transfer" | "cash"
     amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    idempotency_key: Mapped[str | None] = mapped_column(unique=True)  # 客户端幂等键：重放返回原结算
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 

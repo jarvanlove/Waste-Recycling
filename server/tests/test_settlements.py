@@ -243,3 +243,93 @@ def test_today_summary_excludes_yesterday(client, db_connection):
     body = client.get("/api/settlements/today", headers=ADMIN).json()
     assert body["count"] == 1
     assert body["total"] == "4.00"
+
+
+# ---------- 结算幂等键（0.11.0） ----------
+
+
+def test_walkin_idempotent_retry_returns_same(client, db_connection):
+    _clear(db_connection)
+    paper = _make_priced_category(db_connection, "幂等纸板", "0.80")
+    body = {
+        "items": [{"category_id": paper.id, "weight": "5"}],
+        "method": "cash",
+        "idempotency_key": "k-walkin-retry",
+    }
+    first = client.post("/api/settlements", headers=ADMIN, json=body)
+    assert first.status_code == 200, first.text
+    retry = client.post("/api/settlements", headers=ADMIN, json=body)
+    assert retry.status_code == 200, retry.text
+    assert retry.json() == first.json(), "重放返回原结算结果"
+    assert db_connection.scalar(select(func.count(Settlement.id))) == 1
+    assert db_connection.scalar(select(func.count(Order.id))) == 1
+
+
+def test_pickup_idempotent_retry_not_409(client, db_connection):
+    _clear(db_connection)
+    paper = _make_priced_category(db_connection, "幂等上门纸板", "0.80")
+    order = _accepted_order(client, db_connection, paper.id, weight="10")
+    body = {
+        "order_id": order["id"],
+        "items": [{"category_id": paper.id, "weight": "9.5"}],
+        "method": "wechat_transfer",
+        "idempotency_key": "k-pickup-retry",
+    }
+    first = client.post("/api/settlements", headers=ADMIN, json=body)
+    assert first.status_code == 200, first.text
+    retry = client.post("/api/settlements", headers=ADMIN, json=body)
+    assert retry.status_code == 200, retry.text
+    assert retry.json() == first.json(), "网络重试应重放原成功结果而非 409"
+    assert db_connection.get(Order, order["id"]).status == "done"
+    assert db_connection.scalar(select(func.count(Settlement.id))) == 1
+    assert db_connection.scalar(
+        select(func.count(InventoryFlow.id))
+    ) == 1, "重放不重复入库"
+
+
+def test_no_key_two_walkins_both_created(client, db_connection):
+    _clear(db_connection)
+    paper = _make_priced_category(db_connection, "无键纸板", "0.80")
+    body = {"items": [{"category_id": paper.id, "weight": "1"}], "method": "cash"}
+    for _ in range(2):
+        assert client.post("/api/settlements", headers=ADMIN, json=body).status_code == 200
+    assert db_connection.scalar(select(func.count(Settlement.id))) == 2, "无 key 保持旧行为"
+
+
+def test_idempotency_key_stripped_and_capped(client, db_connection):
+    _clear(db_connection)
+    paper = _make_priced_category(db_connection, "键格式纸板", "0.80")
+    resp = client.post("/api/settlements", headers=ADMIN, json={
+        "items": [{"category_id": paper.id, "weight": "1"}],
+        "method": "cash",
+        "idempotency_key": "  padded-key  ",
+    })
+    assert resp.status_code == 200, resp.text
+    stored = db_connection.scalar(select(Settlement.idempotency_key))
+    assert stored == "padded-key"
+
+    assert client.post("/api/settlements", headers=ADMIN, json={
+        "items": [{"category_id": paper.id, "weight": "1"}],
+        "method": "cash",
+        "idempotency_key": "x" * 65,
+    }).status_code == 422
+
+    # NUL 字符按 422 拒绝（否则 psycopg 适配器抛 DataError → 500）
+    assert client.post("/api/settlements", headers=ADMIN, json={
+        "items": [{"category_id": paper.id, "weight": "1"}],
+        "method": "cash",
+        "idempotency_key": "a\u0000b",
+    }).status_code == 422
+
+
+def test_different_keys_both_succeed(client, db_connection):
+    _clear(db_connection)
+    paper = _make_priced_category(db_connection, "异键纸板", "0.80")
+    for key in ("k-a", "k-b"):
+        resp = client.post("/api/settlements", headers=ADMIN, json={
+            "items": [{"category_id": paper.id, "weight": "1"}],
+            "method": "cash",
+            "idempotency_key": key,
+        })
+        assert resp.status_code == 200, resp.text
+    assert db_connection.scalar(select(func.count(Settlement.id))) == 2

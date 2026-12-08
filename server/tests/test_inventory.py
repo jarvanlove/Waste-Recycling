@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import delete, func, select
@@ -321,10 +321,11 @@ def test_inventory_requires_admin(client, db_connection):
     assert client.get("/api/inventory").status_code == 401
 
 
-def test_inventory_ignores_outbound_only_categories(client, db_connection):
+def test_inventory_outbound_only_category_excluded_from_items_but_shown_in_recent(client, db_connection):
     _clear(db_connection)
     paper = _make_priced_category(db_connection, "库存纸板", "0.80")
-    # 仅有出库流水的品类不进聚合（否则 last_in_at 为 NULL 会 500）
+    # 纯出库属数据异常（API 已不可能造出）：items 仍排除（否则 last_in_at 为 NULL 会 500），
+    # recent 双向展示（0.11.0 起出库也是合法流水）
     db_connection.add(InventoryFlow(
         category_id=paper.id, direction="out", weight=Decimal("1.00"), note="测试出库",
     ))
@@ -334,4 +335,50 @@ def test_inventory_ignores_outbound_only_categories(client, db_connection):
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["items"] == []
-    assert body["recent"] == []
+    assert len(body["recent"]) == 1
+    assert body["recent"][0]["direction"] == "out"
+
+
+def test_inventory_nets_outbound(client, db_connection):
+    """净结余语义：in 3.00 − out 1.00 = 2.00；recent 双向按时间倒序。"""
+    _clear(db_connection)
+    paper = _make_priced_category(db_connection, "净额纸板", "0.80")
+    resp = client.post("/api/settlements", headers=ADMIN, json={
+        "items": [{"category_id": paper.id, "weight": "3"}], "method": "cash",
+    })
+    assert resp.status_code == 200, resp.text
+    assert client.post("/api/sales", headers=ADMIN, json={
+        "amount": "10.00", "memo": "净额出库", "method": "cash",
+        "category_id": paper.id, "weight": "1",
+    }).status_code == 200
+
+    body = client.get("/api/inventory", headers=ADMIN).json()
+    row = next(i for i in body["items"] if i["category_id"] == paper.id)
+    assert row["total_weight"] == "2.00"
+    assert body["total_weight"] == "2.00"
+    directions = [f["direction"] for f in body["recent"]]
+    assert directions.count("out") == 1
+    assert directions.count("in") == 1
+
+
+def test_inventory_nets_unit_category_and_keeps_inbound_timestamp(client, db_connection):
+    """按件品类：weight 全 NULL 时净件数聚合、kg 为 0.00，last_in_at 仍是最初入库时刻。"""
+    _clear(db_connection)
+    ac = _make_priced_category(db_connection, "净额空调", "150.00", pricing_type="unit")
+    resp = client.post("/api/settlements", headers=ADMIN, json={
+        "items": [{"category_id": ac.id, "quantity": 3}], "method": "cash",
+    })
+    assert resp.status_code == 200, resp.text
+    inbound_at = db_connection.scalar(
+        select(InventoryFlow.created_at).where(InventoryFlow.category_id == ac.id)
+    )
+    assert client.post("/api/sales", headers=ADMIN, json={
+        "amount": "300.00", "memo": "卖出一台", "method": "cash",
+        "category_id": ac.id, "quantity": 1,
+    }).status_code == 200
+
+    body = client.get("/api/inventory", headers=ADMIN).json()
+    row = next(i for i in body["items"] if i["category_id"] == ac.id)
+    assert row["total_quantity"] == 2
+    assert row["total_weight"] == "0.00"  # SUM 跳过 NULL，coalesce 归零
+    assert datetime.fromisoformat(row["last_in_at"]) == inbound_at  # 出库不改写入库时间

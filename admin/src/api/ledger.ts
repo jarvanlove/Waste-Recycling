@@ -39,6 +39,9 @@ export async function createSale(payload: {
   amount: string;
   memo: string;
   method: "wechat_transfer" | "cash";
+  category_id?: number; // 挂品类 = 同时记出库流水（0.11.0）
+  weight?: string;
+  quantity?: number;
 }): Promise<SaleResult> {
   const resp = await http.post<SaleResult>("/sales", payload);
   return resp.data;
