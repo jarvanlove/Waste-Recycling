@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## [0.9.1-ops] - 2026-12-08
+
+### 功能
+- DEPLOYMENT.md 写实：部署目标定为「店里一台 Windows 常开机」（用户裁定），含单机拓扑（PG pg_ctl → uvicorn 8000 → admin 构建产物静态托管 → 小程序局域网访问）、首次部署七步、日常发版、环境变量表、回滚（含 2f3002b828c2 downgrade 防护说明）
+- OPERATIONS.md 写实：运行健康检查表、8 条常见事故（401/503/CORS/BASE_URL/迁移/端口/库存）、pg_dump 备份与 pg_restore 恢复命令
+- TESTING.md 填实：全套验证命令（107 pytest / 43 vitest / verify-orders.sh / 11 个小程序脚本）+ 最小验证矩阵
+- PRODUCT_SPEC.md 填实：受众/核心问题/承诺、V1 must-have 清单与 V2 非目标、居民卖废品 + 站长经营双主流程
+- .env.example 补 CORS_ORIGINS 与逐变量注释；wiki file-back（任务/时间线/经验/概览四页从骨架期状态更新到 V1 交付）
+
+### 设计原理
+- 文档全部基于本机已验证命令（pg_ctl/uvicorn/alembic/vite），不引入未验证工具链；NSSM 标注可选并给任务计划程序备选
+- docker-compose.yml 仅留作 Linux 参考——本机与店里单机部署均为原生服务（禁止 Docker 约束贯穿）
+
+### 注意事项
+- 部署文档中 uvicorn 常驻用 Windows 任务计划程序或 NSSM，非仓库文件，换机器时按 DEPLOYMENT 步骤重建
+- wiki 位于 ObsidianToWiki-private，不入本仓库；仓库内结论以 CHANGELOG + docs/superpowers/plans/ 为准
+
 ## [0.9.0-settings] - 2026-12-08
 
 ### 功能

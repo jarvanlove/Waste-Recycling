@@ -35,3 +35,13 @@ cd server && ./.venv/Scripts/alembic.exe upgrade head
 ```
 
 配置：复制 `.env.example` 为 `.env`（`DATABASE_URL` 已给本地默认值）；Agent 的 `OPENAI_BASE_URL` / `OPENAI_API_KEY` / `OPENAI_MODEL` 留空即未配置。
+
+## 文档
+
+| 文件 | 内容 |
+|---|---|
+| `PRODUCT_SPEC.md` | 产品范围、双主流程、V2 非目标 |
+| `DEPLOYMENT.md` | 店里 Windows 单机部署步骤、环境变量、回滚 |
+| `OPERATIONS.md` | 健康检查、常见事故、备份恢复 |
+| `TESTING.md` | 全部验证命令与最小验证矩阵 |
+| `CHANGELOG.md` | 版本级变更记录（0.2.0 → 0.9.1） |

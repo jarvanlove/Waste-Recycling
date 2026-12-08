@@ -2,30 +2,49 @@
 
 ## Product
 
-- Name: Waste-Recycling
+- Name: Waste-Recycling（青山回收 · 废品回收站数字化系统）
 - Project slug: `waste-recycling`
-- Target users: TODO
-- Core problem: TODO
-- Promise: TODO
+- Target users: 站长（家庭自营废品回收站，不请员工、家里人经营）+ 周边居民（微信小程序用户）
+- Core problem: 家庭站靠口头的报价、手写的记账管不住「上门/到店并行」的生意——价格一天一变、订单靠微信聊天翻、称重结算易错账、库存心里没数
+- Promise: 一部手机管报价和下单，一块屏幕管接单、称重、结算、记账、库存——当天上手，不增加雇人成本
 
 ## Current Scope
 
-Must have:
+Must have（V1，已全部落地，2026-12-08）：
 
-- TODO
+- 价目表：按大类分组的每日价目（按重/按件），管理员调价、发布，小程序即时可见
+- 下单：居民小程序选品类估重/报件数，上门收（选时段+地址簿）或送到站两种方式
+- 订单看板：管理员接单/完成，居民可取消
+- 称重结算台：上门单按实际称重结算（可手改单价），到店散客直接开单收款（微信/现金）
+- 流水账：收货支出与卖货收入并列，卖货登记、今日/本周汇总
+- 库存：结算自动写入库流水，按大类聚合结余与最近入库
+- 基础设置：品类管理（增删改、计价方式、引用守卫）+ 站点信息（名称/营业时间/地址/电话，小程序 5 个消费点实时生效）
+- Agent 问一问：规则引擎报价问答（品类识别/多品类并列/按件草稿卡片预填下单）
 
 Explicitly not doing unless added to `TASKS.md`:
 
-- TODO
+- 真实微信登录（V1 为 mock 登录开关；资质申请用户自行办理，不在代码范围）
+- 出库/销售减库存（inventory_flows 已留 direction=out 口，V2）
+- 结算重试幂等键（已登记接受项，V2）
+- Agent 接真实 LLM（client.py 已留位，V2 换 answer() 实现）
+- 会员体系、派单优化、拍照识图估价（V2/V3）
+- 微信支付的线上收付（V1 结算为线下转账/现金记账）
 
 ## Core User Flows
 
-### Flow 1
+### Flow 1：居民卖废品（小程序）
 
-- Entry: TODO
-- Steps: TODO
-- Success: TODO
-- Failure states: TODO
+- Entry: 微信打开小程序「价目」页或「问一问」
+- Steps: 看今日价/问 AI 报价 → 选品类估重（或点草稿卡片预填）→ 选上门时段+地址（或选送到站）→ 提交订单 → 等站长接单 → 师傅上门/到店交投 → 站长称重结算 → 小程序「我的」看结算记录与金额
+- Success: 订单状态流转 pending → accepted → done，结算金额按称重当日价目、结算记录可回溯
+- Failure states: 下单校验 422（估重格式/地址缺失）页面内提示；价目加载失败有重试；接单前可取消；问一问未命中品类回退列大类
+
+### Flow 2：站长经营（管理端）
+
+- Entry: 浏览器打开管理端（令牌准入）
+- Steps: 订单看板接单/完成 → 称重结算台按单结算或散客开单 → 流水账登记卖货 → 库存看结余 → 设置页改价目品类/站点信息
+- Success: 结算即记账即入库，三账同源（流水/库存/结算记录一致）
+- Failure states: 令牌 401/503 有明确文案；删除被引用品类 422 带构成；并发/加载失败不脏数据（对抗审查修复轮保障）
 
 ## Acceptance Criteria
 
@@ -48,3 +67,4 @@ Do not update this file for routine implementation details, refactors, or bug fi
 | Date | Change | Reason | Impact |
 |---|---|---|---|
 | 2026-11-26 | Project control files initialized | Attach project to ObsidianToWiki AI workflow | Documentation/control-plane only |
+| 2026-12-08 | V1 范围与双主流程填实 | V1 五模块落地后固化 spec，明确 V2 非目标 | 文档对齐现状，无行为变更 |
