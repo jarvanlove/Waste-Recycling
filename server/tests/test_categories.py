@@ -84,6 +84,12 @@ def test_create_leaf_validations(client, db_connection):
         "name": "测试校验叶子", "parent_id": parent["id"],
     })
     assert resp.status_code == 422
+    # 叶子名全站唯一：另一大类下同名也 422（下单页按名选品，跨大类同名会选错品）
+    parent2 = _create_category(client, "测试校验大类贰")
+    resp = client.post("/api/categories", headers=ADMIN, json={
+        "name": "测试校验叶子", "parent_id": parent2["id"],
+    })
+    assert resp.status_code == 422
     # 大类同名（parent_id=None 撞名）
     resp = client.post("/api/categories", headers=ADMIN, json={"name": "测试校验大类"})
     assert resp.status_code == 422
@@ -134,6 +140,62 @@ def test_update_pricing_type_syncs_today_price_unit(client, db_connection):
         PriceItem.category_id == category.id,
     ))
     assert item.unit == "台"
+
+
+def test_update_pricing_type_keeps_historical_list_untouched(client, db_connection):
+    """无当日价目时 _latest_price_list 回退历史列表：历史计量是快照，改型不得改写。"""
+    from datetime import timedelta
+
+    category = _make_leaf_with_price(db_connection, "测试历史不改")
+    today = date.today()
+    yesterday = today - timedelta(days=1)
+    # 把价目挪到昨天（模拟「今日无价目、最近历史为昨天」）
+    price_list = db_connection.scalar(select(PriceList).where(PriceList.effective_date == today.isoformat()))
+    price_list.effective_date = yesterday.isoformat()
+    db_connection.flush()
+
+    assert client.put(f"/api/categories/{category.id}", headers=ADMIN, json={
+        "pricing_type": "unit",
+    }).status_code == 200
+    item = db_connection.scalar(select(PriceItem).where(
+        PriceItem.price_list_id == price_list.id,
+        PriceItem.category_id == category.id,
+    ))
+    assert item.unit == "kg", "历史价目 unit 不得被改型同步改写"
+
+
+def test_update_pricing_type_blocked_by_open_order(client, db_connection):
+    """已下单/已接单按旧计价方式快照开单（称重台按重预填），改型会让结算 422——必须先清订单。"""
+    category = _make_leaf_with_price(db_connection, "测试订单阻改型")
+    order = Order(type="home", status="accepted", order_no="RTEST-PT-1")
+    db_connection.add(order)
+    db_connection.flush()
+    db_connection.add(OrderItem(
+        order_id=order.id, category_id=category.id, pricing_type="weight",
+        weight=Decimal("5.00"), unit_price=Decimal("1.00"), amount=Decimal("5.00"),
+    ))
+    db_connection.flush()
+
+    resp = client.put(f"/api/categories/{category.id}", headers=ADMIN, json={"pricing_type": "unit"})
+    assert resp.status_code == 422
+    assert "未完成的订单" in resp.json()["detail"]
+
+    # 取消订单后可改型
+    order.status = "cancelled"
+    db_connection.flush()
+    assert client.put(f"/api/categories/{category.id}", headers=ADMIN, json={
+        "pricing_type": "unit",
+    }).status_code == 200
+
+
+def test_whitespace_only_name_rejected(client, db_connection):
+    parent = _create_category(client, "测试空白大类")
+    assert client.post("/api/categories", headers=ADMIN, json={"name": "   "}).status_code == 422
+    assert client.post("/api/categories", headers=ADMIN, json={
+        "name": " \t ", "parent_id": parent["id"],
+    }).status_code == 422
+    leaf = _create_category(client, "测试空白叶子", parent_id=parent["id"])
+    assert client.put(f"/api/categories/{leaf['id']}", headers=ADMIN, json={"name": " "}).status_code == 422
 
 
 def test_delete_unreferenced(client, db_connection):

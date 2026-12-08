@@ -73,6 +73,22 @@ describe("InventoryView 库存页（无原型基线，dir-1 语言推导）", ()
     expect(text).not.toContain("0.00 kg");
   });
 
+  it("shows both units side by side after a mid-life pricing-type change", async () => {
+    (fetchInventory as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ...INV,
+      items: [
+        ...INV.items,
+        // 改型前入库 50kg（按重流水）+ 改型后入库 1 台（按件流水）：两种计量都必须可见
+        { category_id: 4, name: "旧冰箱", parent_name: "家电", pricing_type: "unit", total_weight: "50.00", total_quantity: 1, last_in_at: "2026-12-08T10:00:00" },
+      ],
+    });
+    const wrapper = mountView();
+    await flushPromises();
+    const text = wrapper.text();
+    expect(text).toContain("旧冰箱");
+    expect(text).toContain("50.00 kg · 1 台");
+  });
+
   it("shows empty state when no in-flows yet", async () => {
     (fetchInventory as ReturnType<typeof vi.fn>).mockResolvedValue({
       total_categories: 0,

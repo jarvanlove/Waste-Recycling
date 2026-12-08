@@ -2,12 +2,14 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
 from app.database import get_db
 from app.models.entities import (
     Category,
     InventoryFlow,
+    Order,
     OrderItem,
     PriceItem,
     PriceList,
@@ -55,12 +57,13 @@ def _ref_counts(db: Session) -> dict[int, dict[str, int]]:
 
 
 def _check_name_taken(db: Session, name: str, parent_id: int | None, exclude_id: int | None = None) -> None:
+    """撞名检查：大类间不可同名；叶子名全站唯一（下单页按名选品/问一问按名命中，跨大类同名会让小程序选错品）。"""
     stmt = select(Category).where(Category.name == name)
-    stmt = stmt.where(Category.parent_id.is_(None) if parent_id is None else Category.parent_id == parent_id)
+    stmt = stmt.where(Category.parent_id.is_(None) if parent_id is None else Category.parent_id.isnot(None))
     for existing in db.scalars(stmt):
         if existing.id != exclude_id:
-            scope = "大类" if parent_id is None else "该大类下"
-            raise HTTPException(422, detail=f"{scope}已存在同名品类「{name}」")
+            scope = "大类" if parent_id is None else "品类"
+            raise HTTPException(422, detail=f"已存在同名{scope}「{name}」")
 
 
 @router.get("")
@@ -122,13 +125,24 @@ def update_category(cid: int, payload: CategoryUpdateIn, db: Session = Depends(g
         _check_name_taken(db, payload.name, category.parent_id, exclude_id=cid)
         category.name = payload.name
     if payload.pricing_type is not None and payload.pricing_type != category.pricing_type:
+        # 未完成的订单按旧计价方式快照开单（称重台按重预填），改型会让结算台 422：
+        # 先完成/取消订单再改型，把隐性断链变成明确拒绝
+        open_items = db.scalar(
+            select(func.count(OrderItem.id))
+            .join(Order, OrderItem.order_id == Order.id)
+            .where(OrderItem.category_id == cid, Order.status.in_(["pending", "accepted"]))
+        )
+        if open_items:
+            raise HTTPException(422, detail="该品类存在未完成的订单，请先完成或取消订单再修改计价方式")
         category.pricing_type = payload.pricing_type
-        # 同步当日价目 unit（kg/台），消除最显眼的计量错位；历史价目/流水快照不动
-        today = _latest_price_list(db, date.today())
-        if today is not None:
+        # 只同步真正属于今天的价目（_latest_price_list 会回退历史列表，历史计量是快照不动）；
+        # 消除最显眼的 kg/台 错位
+        today = date.today()
+        price_list = _latest_price_list(db, today)
+        if price_list is not None and price_list.effective_date == today.isoformat():
             db.execute(
                 update(PriceItem)
-                .where(PriceItem.price_list_id == today.id, PriceItem.category_id == cid)
+                .where(PriceItem.price_list_id == price_list.id, PriceItem.category_id == cid)
                 .values(unit="台" if payload.pricing_type == "unit" else "kg")
             )
     db.commit()
@@ -159,5 +173,10 @@ def delete_category(cid: int, db: Session = Depends(get_db)) -> dict:
     if parts:
         raise HTTPException(422, detail=f"品类仍被引用（{'、'.join(parts)}），请先清理")
     db.delete(category)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # 并发窗口：检查后被新引用（如新建子品类）→ FK 拦截，回 409 而非裸 500
+        db.rollback()
+        raise HTTPException(409, detail="品类正被其他数据引用，请刷新后重试")
     return {"ok": True}

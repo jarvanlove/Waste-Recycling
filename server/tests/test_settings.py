@@ -49,5 +49,7 @@ def test_site_put_roundtrip_idempotent(client, db_connection):
 def test_site_validation(client, db_connection):
     base = {"name": "站", "hours": "每天", "addr": "路"}
     assert client.put("/api/site", headers=ADMIN, json={**base, "name": ""}).status_code == 422
+    assert client.put("/api/site", headers=ADMIN, json={**base, "name": " "}).status_code == 422
+    assert client.put("/api/site", headers=ADMIN, json={**base, "name": "  \t "}).status_code == 422
     assert client.put("/api/site", headers=ADMIN, json={**base, "name": "超" * 21}).status_code == 422
     assert client.put("/api/site", headers=ADMIN, json={**base, "addr": "a\x00b"}).status_code == 422

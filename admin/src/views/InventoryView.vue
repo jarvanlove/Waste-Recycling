@@ -41,11 +41,12 @@ function fmtTime(iso: string): string {
 }
 
 // 结余显示按流水数据而非品类当前计价方式：
-// seed 可原地改 pricing_type，品类改型后历史入库的计量不应被隐藏
+// seed 可原地改 pricing_type，品类改型后历史入库的计量不应被隐藏（改型前 kg + 改型后台 并列显示）
 function stockText(item: InventoryItem): string {
-  return Number(item.total_quantity) > 0
-    ? `${item.total_quantity} 台`
-    : `${item.total_weight} kg`;
+  const parts: string[] = [];
+  if (Number(item.total_weight) > 0) parts.push(`${item.total_weight} kg`);
+  if (Number(item.total_quantity) > 0) parts.push(`${item.total_quantity} 台`);
+  return parts.join(" · ");
 }
 
 // 按大类分组（服务端已按 parent_name、name 排序）

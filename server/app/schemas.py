@@ -310,9 +310,12 @@ class SiteIn(BaseModel):
     addr: str = Field(min_length=1, max_length=80)
     phone: str = Field(default="", max_length=20)
 
-    @field_validator("name", "hours", "addr", "phone")
+    @field_validator("name", "hours", "addr", "phone", mode="before")
     @classmethod
     def _strip_and_reject_nul(cls, value: str) -> str:
+        # before 模式：先剥离空白再做 min_length 判定，" " 不得绕过非空校验
+        if not isinstance(value, str):
+            return value  # 非字符串交给 pydantic 类型校验报 422
         value = value.strip()
         if "\x00" in value:
             raise ValueError("站点信息含非法字符")  # NUL 会让 psycopg 写库抛 DataError → 500
@@ -338,9 +341,11 @@ class CategoryIn(BaseModel):
     parent_id: int | None = None
     pricing_type: Literal["weight", "unit"] = "weight"
 
-    @field_validator("name")
+    @field_validator("name", mode="before")
     @classmethod
     def _strip_and_reject_nul(cls, value: str) -> str:
+        if not isinstance(value, str):
+            return value
         value = value.strip()
         if "\x00" in value:
             raise ValueError("品类名含非法字符")
@@ -351,10 +356,10 @@ class CategoryUpdateIn(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=20)
     pricing_type: Literal["weight", "unit"] | None = None
 
-    @field_validator("name")
+    @field_validator("name", mode="before")
     @classmethod
     def _strip_and_reject_nul(cls, value: str | None) -> str | None:
-        if value is None:
+        if value is None or not isinstance(value, str):
             return value
         value = value.strip()
         if "\x00" in value:

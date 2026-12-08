@@ -138,6 +138,11 @@ import sys, json
 body = json.loads(sys.stdin.buffer.read().decode('utf-8'))  # Windows stdin 默认 GBK，须显式 UTF-8
 assert '${SITE_MARK}' in body['name'] and body['phone'] == '13000000000', 'GET /api/site 公开且回读 PUT 值'
 "
+# 回环后恢复默认站点信息：验收不永久改写开发库单例（截图/演示数据不被污染）
+SITE_RESTORE=$(mktemp)
+printf '%s' '{"name":"青山回收站","hours":"周一至周日 8:30–19:30","addr":"青山区 建设一路 128 号","phone":""}' > "$SITE_RESTORE"
+curl -s -X PUT -H "$AH" -H 'Content-Type: application/json' --data-binary @"$SITE_RESTORE" "$BASE/api/site" | grep -q '"phone":""'
+rm -f "$SITE_RESTORE"
 
 # 品类回环：建大类→建叶子→改名→定价→改计价方式同步 unit→引用阻塞 422→无引用删除（每轮唯一标记，中文走文件，累积库可重复跑）
 CAT_MARK="验收$(date +%s)"

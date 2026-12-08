@@ -29,4 +29,4 @@
 
 ## 已知限制
 
-- 自定义 radio 未加 ARIA role=radio/group（沿用 LedgerView 既有手写 radio 先例，V1 接受；视觉选中态 + 文字标签双通道传达）
+- 自定义 radio 视觉（圆点）由原生 `<input type="radio">` 驱动：input 透明但可聚焦、可键盘（同 name 组内方向键切换），focus-visible 时圆点外圈松绿描边；点击文字（label 包裹）同样生效。对抗审查 #8 已修复并 vitest 覆盖。

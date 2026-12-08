@@ -100,7 +100,7 @@ describe("SettingsView", () => {
     await row.findAll("button").find((b) => b.text() === "编辑")!.trigger("click");
 
     await wrapper.find(".modal-box input.modal-input").setValue("旧冰箱");
-    await wrapper.findAll(".radio-item").find((r) => r.text().includes("按重"))!.trigger("click");
+    await wrapper.find('input[name="edit-mode"][value="weight"]').setValue(true);
     await wrapper.findAll(".modal-box button").find((b) => b.text() === "保存")!.trigger("click");
     await flushPromises();
 
@@ -113,9 +113,9 @@ describe("SettingsView", () => {
     await flushPromises();
     await wrapper.find("button.add-btn").trigger("click");
 
-    await wrapper.findAll(".radio-item").find((r) => r.text() === "金属")!.trigger("click");
+    await wrapper.find('input[name="add-parent"][value="4"]').setValue(true);
     await wrapper.find(".modal-box input.modal-input").setValue("不锈钢");
-    await wrapper.findAll(".radio-item").find((r) => r.text().includes("按件"))!.trigger("click");
+    await wrapper.find('input[name="add-mode"][value="unit"]').setValue(true);
     await wrapper.findAll(".modal-box button").find((b) => b.text() === "添加")!.trigger("click");
     await flushPromises();
 
@@ -126,7 +126,7 @@ describe("SettingsView", () => {
     const wrapper = mountView();
     await flushPromises();
     await wrapper.find("button.add-btn").trigger("click");
-    await wrapper.findAll(".radio-item").find((r) => r.text() === "新建大类")!.trigger("click");
+    await wrapper.find('input[name="add-parent"][value="new"]').setValue(true);
     await wrapper.find(".modal-box input.modal-input").setValue("电器");
     await wrapper.findAll(".modal-box button").find((b) => b.text() === "添加")!.trigger("click");
     await flushPromises();

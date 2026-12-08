@@ -142,7 +142,11 @@ async function confirmEdit() {
   eSaving.value = true;
   try {
     await updateCategory(editing.value.id, payload);
-    applyList(await fetchCategoryList());
+    try {
+      applyList(await fetchCategoryList());
+    } catch {
+      // 写入已提交：列表刷新失败不掩盖成功、不关不掉弹窗（重试会撞 422 同名检查）
+    }
     editing.value = null;
     ElMessage.success("品类已更新");
   } catch (e) {
@@ -199,7 +203,11 @@ async function confirmAdd() {
     } else {
       await createCategory({ name, parent_id: aCat.value, pricing_type: aMode.value });
     }
-    applyList(await fetchCategoryList());
+    try {
+      applyList(await fetchCategoryList());
+    } catch {
+      // 写入已提交：列表刷新失败不掩盖成功（重试会撞 422 同名检查）
+    }
     adding.value = false;
     ElMessage.success("品类已添加");
   } catch (e) {
@@ -232,12 +240,18 @@ async function confirmDelete() {
   dSaving.value = true;
   try {
     await deleteCategory(deleting.value.id);
-    applyList(await fetchCategoryList());
+    try {
+      applyList(await fetchCategoryList());
+    } catch {
+      // 写入已提交：列表刷新失败不掩盖成功
+    }
     deleting.value = null;
     ElMessage.success("品类已删除");
   } catch (e) {
     ElMessage.error(errText(e));
-    applyList(await fetchCategoryList());
+    try {
+      applyList(await fetchCategoryList());
+    } catch { /* 保持现状 */ }
   } finally {
     dSaving.value = false;
   }
@@ -332,13 +346,15 @@ onMounted(() => {
         <template v-if="editing.parent_id !== null">
           <div class="modal-label">计价方式</div>
           <div class="radio-row">
-            <label class="radio-item" @click="!eSaving && (eMode = 'weight')">
+            <label class="radio-item">
+              <input v-model="eMode" type="radio" class="radio-native" name="edit-mode" value="weight" :disabled="eSaving" />
               <span class="radio-dot" :class="{ 'radio-dot-on': eMode === 'weight' }">
                 <span v-if="eMode === 'weight'" class="radio-inner"></span>
               </span>
               <span>按重（kg）</span>
             </label>
-            <label class="radio-item" @click="!eSaving && (eMode = 'unit')">
+            <label class="radio-item">
+              <input v-model="eMode" type="radio" class="radio-native" name="edit-mode" value="unit" :disabled="eSaving" />
               <span class="radio-dot" :class="{ 'radio-dot-on': eMode === 'unit' }">
                 <span v-if="eMode === 'unit'" class="radio-inner"></span>
               </span>
@@ -360,18 +376,15 @@ onMounted(() => {
         <div class="modal-title">添加品类</div>
         <div class="modal-label">所属大类</div>
         <div class="radio-row">
-          <label
-            v-for="p in parents"
-            :key="p.id"
-            class="radio-item"
-            @click="!aSaving && (aCat = p.id)"
-          >
+          <label v-for="p in parents" :key="p.id" class="radio-item">
+            <input v-model="aCat" type="radio" class="radio-native" name="add-parent" :value="p.id" :disabled="aSaving" />
             <span class="radio-dot" :class="{ 'radio-dot-on': aCat === p.id }">
               <span v-if="aCat === p.id" class="radio-inner"></span>
             </span>
             <span>{{ p.name }}</span>
           </label>
-          <label class="radio-item" @click="!aSaving && (aCat = 'new')">
+          <label class="radio-item">
+            <input v-model="aCat" type="radio" class="radio-native" name="add-parent" value="new" :disabled="aSaving" />
             <span class="radio-dot" :class="{ 'radio-dot-on': aCat === 'new' }">
               <span v-if="aCat === 'new'" class="radio-inner"></span>
             </span>
@@ -388,13 +401,15 @@ onMounted(() => {
           <input v-model="aName" class="modal-input" placeholder="如：不锈钢" :disabled="aSaving" @keyup.enter="confirmAdd" />
           <div class="modal-label">计价方式</div>
           <div class="radio-row">
-            <label class="radio-item" @click="!aSaving && (aMode = 'weight')">
+            <label class="radio-item">
+              <input v-model="aMode" type="radio" class="radio-native" name="add-mode" value="weight" :disabled="aSaving" />
               <span class="radio-dot" :class="{ 'radio-dot-on': aMode === 'weight' }">
                 <span v-if="aMode === 'weight'" class="radio-inner"></span>
               </span>
               <span>按重（kg）</span>
             </label>
-            <label class="radio-item" @click="!aSaving && (aMode = 'unit')">
+            <label class="radio-item">
+              <input v-model="aMode" type="radio" class="radio-native" name="add-mode" value="unit" :disabled="aSaving" />
               <span class="radio-dot" :class="{ 'radio-dot-on': aMode === 'unit' }">
                 <span v-if="aMode === 'unit'" class="radio-inner"></span>
               </span>
@@ -776,6 +791,23 @@ onMounted(() => {
   min-height: 44px;
   font-size: 14px;
   cursor: pointer;
+  position: relative;
+}
+
+/* 原生 radio：透明但可聚焦/可键盘（方向键在同 name 组内切换），视觉由 .radio-dot 承担 */
+.radio-native {
+  position: absolute;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.radio-native:focus-visible + .radio-dot {
+  outline: 2px solid var(--pine);
+  outline-offset: 2px;
 }
 
 .radio-dot {
