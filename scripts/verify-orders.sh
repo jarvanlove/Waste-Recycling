@@ -87,6 +87,29 @@ test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/addresses")" = "401"
 # settled_at 随结算出现在订单详情（我的页结算记录依赖）
 curl -s -H "X-Openid: verify-smoke-user" "$BASE/api/orders/$OID2" | grep -q '"settled_at":"20'
 
+# 问一问回环（中文 body 走文件；多品类并列 + 按件卡片 + 401 + 超长 422）
+ASK_JSON=$(mktemp)
+printf '%s' '{"message":"纸板和旧空调多少钱"}' > "$ASK_JSON"
+curl -s -X POST -H "X-Openid: verify-smoke-user" -H "Content-Type: application/json" --data-binary @"$ASK_JSON" "$BASE/api/agent/chat" \
+  | "$PY" -c "
+import sys, json
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))  # Windows stdin 默认 GBK，须显式 UTF-8
+assert '以实际称重日价为准' in body['reply']
+assert '\n' in body['reply'], '多品类应并列多行'
+"
+rm -f "$ASK_JSON"
+printf '%s' '{"message":"旧空调多少钱"}' > "$ASK_JSON"
+curl -s -X POST -H "X-Openid: verify-smoke-user" -H "Content-Type: application/json" --data-binary @"$ASK_JSON" "$BASE/api/agent/chat" \
+  | "$PY" -c "
+import sys, json
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+assert body['card'] and body['card']['quantity'] == 1, '按件品类应出数量 1 草稿卡片'
+"
+rm -f "$ASK_JSON"
+test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' "$BASE/api/agent/chat" -d '{"message":"x"}')" = "401"
+LONG_MSG=$(printf 'x%.0s' $(seq 1 201))
+test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'X-Openid: verify-smoke-user' -H 'Content-Type: application/json' "$BASE/api/agent/chat" -d "{\"message\":\"$LONG_MSG\"}")" = "422"
+
 # 测试套件
 cd "$ROOT/server" && ./.venv/Scripts/python.exe -m pytest 2>&1 | tail -1
 cd "$ROOT/admin" && npm test 2>&1 | grep -E "Test Files.*passed"
@@ -98,6 +121,7 @@ node "$ROOT/miniprogram/scripts/test-order-form.mjs"
 node "$ROOT/miniprogram/scripts/test-order-view.mjs"
 node "$ROOT/miniprogram/scripts/test-mine-view.mjs"
 node "$ROOT/miniprogram/scripts/test-mine-page.mjs"
+node "$ROOT/miniprogram/scripts/test-ask-page.mjs"
 node "$ROOT/miniprogram/scripts/test-sell-address.mjs"
 
 echo "ORDERS SLICE VERIFICATION PASSED"

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+<style>body { margin: 0; font-family: "Noto Sans SC", -apple-system, "PingFang SC", sans-serif; }
+/* 与原型 04 问一问一致（design-demos/dir-1-mp-pages.html chatStyles L2281-2386，px×2→rpx） */
+
+body {
+  background: #fafaf7;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 顶部注：AI 报价问答 · 数据来自今日价目 */
+.head-note {
+  padding: 14px 20px 0;
+  font-size: 14px;
+  color: #55534c;
+  line-height: 1.8;
+}
+
+/* 消息列 */
+.chat-scroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.msg-list {
+  padding: 16px 16px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.msg-row {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.msg-row-user {
+  justify-content: flex-end;
+}
+
+.bubble {
+  max-width: 80%;
+  padding: 10px 13px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #1a1a18;
+  box-sizing: border-box;
+}
+
+.bubble-agent {
+  background: #ffffff;
+  border: 1px solid rgba(26, 26, 24, 0.1);
+}
+
+.bubble-user {
+  background: transparent;
+  border: 1px solid #2f5d3a;
+}
+
+.bubble-text {
+  white-space: pre-line;
+}
+
+/* 下单草稿卡片 */
+.draft-card {
+  margin-top: 10px;
+  border: 1px solid rgba(26, 26, 24, 0.16);
+  background: #fafaf7;
+  border-radius: 6px;
+  padding: 12px 14px;
+}
+
+.card-title {
+  font-size: 12px;
+  color: #55534c;
+  letter-spacing: 0.15em;
+}
+
+.card-body {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.card-item {
+  font-size: 14px;
+}
+
+.card-price {
+  font-family: "Noto Serif SC", serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: #2f5d3a;
+  letter-spacing: 0.015em;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-action {
+  font-size: 12px;
+  color: #2f5d3a;
+  margin-top: 10px;
+  letter-spacing: 0.05em;
+}
+
+/* 正在输入 */
+.typing {
+  font-size: 12px;
+  color: #55534c;
+  padding: 0 16px 8px;
+}
+
+.typing-dots {
+  letter-spacing: 2px;
+}
+
+.chat-end {
+  height: 0.5px;
+}
+
+/* 底部输入栏 */
+.input-bar {
+  background: #fafaf7;
+  border-top: 1px solid rgba(26, 26, 24, 0.16);
+  padding: 10px 12px;
+  display: flex;
+  gap: 8px;
+}
+
+.chat-input {
+  flex: 1;
+  height: 44px;
+  border: 1px solid rgba(26, 26, 24, 0.16);
+  border-radius: 3px;
+  background: #ffffff;
+  padding: 0 12px;
+  font-size: 14px;
+  color: #1a1a18;
+  box-sizing: border-box;
+}
+
+.send-btn {
+  width: 68px;
+  height: 44px;
+  background: #2f5d3a;
+  color: #ffffff;
+  border-radius: 3px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+}
+
+.send-btn:active {
+  opacity: 0.85;
+}
+</style></head><body>
+  <div class="head-note">AI 报价问答 · 数据来自今日价目（12月4日）</div>
+  <div class="msg-list">
+    
+    <div class="msg-row msg-row-user">
+      <div class="bubble bubble-user">
+        <div class="bubble-text">旧空调多少钱？</div>
+        
+      </div>
+    </div>
+    <div class="msg-row msg-row-agent">
+      <div class="bubble bubble-agent">
+        <div class="bubble-text">旧空调今日 ¥150.00/台，按件一口价。以实际称重日价为准。</div>
+        
+        <div class="draft-card">
+          <div class="card-title">下单草稿已填好</div>
+          <div class="card-body">
+            <span class="card-item">旧空调 ×1</span>
+            <span class="card-price">预估 ¥150.00</span>
+          </div>
+          <div class="card-action">点这张卡片 → 预填下单页</div>
+        </div>
+      </div>
+    </div>
+    <div class="msg-row msg-row-user">
+      <div class="bubble bubble-user">
+        <div class="bubble-text">纸板呢</div>
+        
+      </div>
+    </div>
+    <div class="msg-row msg-row-agent">
+      <div class="bubble bubble-agent">
+        <div class="bubble-text">纸板今日 ¥0.80/kg，按称重计。以实际称重日价为准。</div>
+        
+      </div>
+    </div>
+  </div>
+  <div class="input-bar">
+    <div class="chat-input">问一句，比如：旧空调多少钱</div>
+    <div class="send-btn">发送</div>
+  </div></body></html>

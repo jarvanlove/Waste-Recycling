@@ -2,40 +2,30 @@
 
 answer() 是纯函数：消息 + 今日价目 → 报价文案 / 按件草稿卡片。
 V2 换 LLM 时由 agent.client.ChatClient 驱动、tools 查价，answer() 接口语义不变。
+
+匹配 = 品类名 containment + 括号别名的派生命中（「黄板纸（纸皮）」可被
+「黄板纸（纸皮）」「黄板纸」「纸皮」三种问法命中），不写死全站别名表 ——
+品类树是站长自定义的，引擎跟着价目走。
 """
 import re
 
-# 口语别名 → 品类名（先归一再 containment 命中）
-_ALIASES = {
-    "纸皮": "黄板纸（纸皮）",
-    "纸板": "黄板纸（纸皮）",
-    "黄板纸": "黄板纸（纸皮）",
-    "空调": "旧空调",
-    "易拉罐": "易拉罐（铝）",
-    "饮料瓶": "PET 饮料瓶",
-    "塑料瓶": "PET 饮料瓶",
-    "旧衣服": "旧衣物",
-    "旧衣": "旧衣物",
-    "书本": "书本纸",
-    "书纸": "书本纸",
-    "铁": "废铁",
-    "杂塑料": "杂塑",
-}
 _QTY_WORDS = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
 
 
+def _candidates(name: str) -> list[str]:
+    out = [name]
+    m = re.match(r"^(.*?)（(.+?)）$", name)
+    if m:
+        out += [m.group(1), m.group(2)]
+    return out
+
+
 def _match(message: str, items: list[dict]) -> list[dict]:
-    """命中 = 消息含品类名，或别名归一后等于品类名。去重保序。"""
+    """命中 = 消息含品类名或其括号别名。去重保序。"""
     hits: list[dict] = []
     for item in items:
-        name = item["category_name"]
-        if name in message:
+        if any(c in message for c in _candidates(item["category_name"])):
             hits.append(item)
-            continue
-        for alias, target in _ALIASES.items():
-            if alias in message and target == name:
-                hits.append(item)
-                break
     return hits
 
 

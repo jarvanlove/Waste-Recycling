@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## [0.7.0-agent-ask] - 2026-12-08
+
+### 功能
+- Agent 问一问 API：`POST /api/agent/chat` 规则引擎报价问答（V1 确定性，不接 LLM）——品类 containment + 括号别名派生命名（「黄板纸（纸皮）」三种问法均可命中）、多品类并列多行报价、按件品类出草稿卡片（数量解析阿拉伯数字/中文数字，>9 归 9）、未命中 fallback 动态列当日真实大类、当日无价目回退文案
+- 小程序 ask 页（按 dir-1 原型 04 问一问）：气泡对话（agent 白底左 / user 绿边右）、打字指示、输入栏（confirm-type=send）、失败气泡"没问成"、发送闸（typing 中禁重复）
+- 草稿卡片预填下单：点卡片 → storage 交接 `sell_prefill` → sell 页价目加载完成后 `applyPrefill` 落 picked（价目未加载完不丢、品类已下架静默丢弃），提示"已按「问一问」草稿预填"
+- verify-orders.sh 扩展问一问回环（多品类并列、按件卡片、401、201 字 422）
+- UI 治理 U1 证据 qa/ask/（impl/proto 并排截图 + visual-qa + accessibility）
+
+### 设计原理
+- 规则引擎落 `app/agent/engine.py`（骨架期 `app/agent/` 包内），`client.py`(LLM 封装)/`tools.py`(tool specs) 保持 V1.2 原位不动；V2 换 LLM 只动 answer() 实现，接口语义不变
+- 不写死全站别名表：品类树是站长自定义的，匹配跟着价目名走（括号别名派生）
+- 草稿仅按件品类（范围裁定 3）：称重重量未知，预估不成立；预填走 storage 不走 query（裁定 4）
+- 会话页面本地态不持久化（裁定 2）；报价统一"以实际称重日价为准"（原型原文模式）
+
+### 注意事项
+- 消息 1..200 字，超长 422；需要登录态（X-Openid）
+- 引擎无跨轮上下文：每轮独立匹配（V1 报价问答够用，多轮留 V2 LLM）
+- 打字指示为省略号文本（原型三点动画未做，V1 接受）
+
 ## [0.6.0-mine-addresses] - 2026-12-04
 
 ### 功能
