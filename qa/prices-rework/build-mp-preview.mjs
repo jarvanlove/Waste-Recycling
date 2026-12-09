@@ -7,8 +7,9 @@ const require = createRequire(import.meta.url);
 const { groupPrices } = require("../../miniprogram/utils/group-prices.js");
 
 const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
+const BASE = process.env.PREVIEW_BASE || "http://localhost:8000";
 
-const data = await (await fetch("http://localhost:8000/api/prices/today")).json();
+const data = await (await fetch(`${BASE}/api/prices/today`)).json();
 const allGroups = groupPrices(data.items || []);
 const eff = data.effective_date ? new Date(`${data.effective_date}T00:00:00`) : null;
 const effLabel = eff ? `${eff.getMonth() + 1}月${eff.getDate()}日` : "";

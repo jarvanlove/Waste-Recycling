@@ -19,6 +19,7 @@ def _settings_full() -> Settings:
         minimax_base_url="https://api.minimax.test/v1",
         deepseek_api_key="sk-deepseek",
         deepseek_base_url="https://api.deepseek.test/v1",
+        mock_login_enabled=True,  # mock- 直通闸显式钉值：未传字段会回退读根 .env，本地关闸会 401（0.16.0 踩坑修复）
     )
 
 
@@ -214,6 +215,7 @@ def test_missing_key_provider_skipped(client, db_connection, monkeypatch):
         minimax_api_key="",  # 未配置主供应商
         deepseek_api_key="sk-deepseek",
         deepseek_base_url="https://api.deepseek.test/v1",
+        mock_login_enabled=True,  # 同上：钉值防根 .env 本地覆盖漏进 hermetic 测试
     )
     _patch_agent_settings(monkeypatch, settings)
     script = ["DeepSeek 答复"]

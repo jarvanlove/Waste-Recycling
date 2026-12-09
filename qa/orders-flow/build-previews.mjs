@@ -9,7 +9,7 @@ const { togglePick, setQty, estimatedTotal, topMovers, lineAmountText } = requir
 const { groupByStatus, summaryLine, methodLine, statusMeta, timeText } = require("../../miniprogram/utils/order-view.js");
 const config = require("../../miniprogram/config.js");
 
-const BASE = "http://localhost:8000";
+const BASE = process.env.PREVIEW_BASE || "http://localhost:8000";
 const HEADERS = { "Authorization": "Bearer mock-preview-user" };
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");

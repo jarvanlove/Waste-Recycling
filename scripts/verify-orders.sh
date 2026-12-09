@@ -351,6 +351,12 @@ LEAF2_ID=$(curl -s -X POST -H "$AH" -H 'Content-Type: application/json' --data-b
 rm -f "$CAT_JSON"
 curl -s -X DELETE -H "$AH" "$BASE/api/categories/$LEAF2_ID" | grep -q '"ok":true'
 test "$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "$AH" "$BASE/api/categories/$LEAF2_ID")" = "404"
+# 本段自清理：422 断言完成后摘除叶子今日价目并删除叶子+大类（API 无价目摘除端点，直接删行；
+# 全整数谓词避开 Git Bash 中文编码坑），验收品类不累积进开发库（0.16.0：曾污染小程序首页/下单页）
+"$PG_BIN/psql.exe" -h 127.0.0.1 -U waste -d waste_recycling -q \
+  -c "delete from price_items where category_id=$LEAF_ID; delete from categories where id in ($LEAF_ID, $PARENT_ID);"
+test "$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "$AH" "$BASE/api/categories/$LEAF_ID")" = "404"
+test "$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "$AH" "$BASE/api/categories/$PARENT_ID")" = "404"
 
 # 测试套件
 cd "$ROOT/server" && ./.venv/Scripts/python.exe -m pytest 2>&1 | tail -1

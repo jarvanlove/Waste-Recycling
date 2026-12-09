@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## [0.16.0-ui-polish-and-data-hygiene] - 2026-12-09
+
+### 功能
+- **开发库验收残留清理（真机粗糙观感主因）**：删除历史 verify 运行累积的 44 个「验收<ts>大类/叶子贰」测试品类 + 22 条价目——它们曾把小程序首页大类 tab 撑到 24 个、下单页品类列表灌满「验收…叶子贰」，真机首屏即观感崩塌；经盘点无订单/流水/地址引用，纯价目残留，安全删除
+- **verify-orders.sh 品类段自清理**：422 断言完成后摘除叶子今日价目并删除叶子+大类（全整数 SQL 谓词，绕开 Git Bash 中文编码坑；API 无价目摘除端点故直删行），验收品类不再累积，开发库可无限重复跑
+- **预览脚手架 PREVIEW_BASE 环境变量**：4 个 build-previews 脚本支持 `PREVIEW_BASE` 覆盖默认 `localhost:8000`——0.14.0 起 mock 闸默认关闭，预览可指向独立启动的 mock-enabled 实例（:8001），不与真机测试服务（:8000）互相干扰
+- **新增 `qa/shot_impl.py`**：Python Playwright 逐页截图（375×812），实现预览 + 原型展示板一键出图，补齐「真机宽度下逐页对照」的截图工具链（Node 侧无 playwright 包，走本机 Python）
+
+### 设计原理
+- 「页面粗糙」拆解后大头不是 WXSS 而是**数据**：8 个版本的功能验收在同一开发库累积测试品类，视觉债以数据污染的形式呈现在用户首屏——先清数据再谈像素，顺序不能反
+- 每页实现与 dir-1 原型（留白信任方向，2026-11-25 用户选定）逐页截图核对（home/sell/orders/detail/mine/ask 六页）：清理后全部回到原型观感，无需 WXSS 改动；原型「手写便签批注」为示例文案无数据源，维持未实现（prices-rework visual-qa 记录在案）
+- 视觉回归工具链补全：结构/行为 mjs 套件（14 个）覆盖不了「看起来像不像原型」，截图流水线成为逐版本可重复的对照手段
+
+### 注意事项
+- 一次性清理只删了「验收%」品类及其价目；结算单/流水里的「验收出库」memo 记录是正常经营流水语义，保留
+- verify 自清理段在 422 断言**之后**执行——删除守卫的负向断言（大类带子类 422 / 有价目引用 422）语义不受影响，新增删后 404 断言兜底
+- pytest 173 / vitest 62 / verify PASSED / 验收残留 0，全绿
+
+### 修复轮（非对抗审查，真机测试暴露的连锁问题）
+- `test_llm_fallback.py` / `test_agent.py` 共 3 处 `Settings(...)` 构造补钉 `mock_login_enabled=True`：这些用例 `_patch_*_settings` 会**替换** conftest 的依赖覆盖，未传字段回退读根 `.env`——真机调试把 `.env` 的 `MOCK_LOGIN_ENABLED` 改 false 后 13 个 LLM 用例 401；显式钉值后测试重新 hermetic（0.14.0 conftest 修复的同款坑在 per-test 构造漏网）
+
 ## [0.15.0-sale-idempotency-reconciliation] - 2026-12-09
 
 ### 功能

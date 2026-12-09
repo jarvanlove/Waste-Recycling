@@ -239,6 +239,7 @@ def _patch_llm_settings(monkeypatch, api_key: str = "sk-test", base_url: str = "
         minimax_base_url=base_url,
         deepseek_api_key="",  # 显式清空：未传字段会回退读根 .env 的真 key
         deepseek_base_url="",
+        mock_login_enabled=True,  # 钉值防根 .env 本地关闸漏进 hermetic 测试（0.16.0 踩坑修复）
     )
     app.dependency_overrides[get_settings] = lambda: settings
 

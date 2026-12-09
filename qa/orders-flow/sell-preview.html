@@ -290,6 +290,58 @@ body {
   border-bottom: 1px solid rgba(26, 26, 24, 0.1);
 }
 
+/* 地址簿单选行（原型 formStyles.addrRow/radio/radioDot L1262-1286） */
+.addr-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 20px;
+  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+  box-sizing: border-box;
+}
+
+.radio {
+  width: 18px;
+  height: 18px;
+  border-radius: 499.5px;
+  border: 1px solid #1a1a18;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.radio-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 499.5px;
+  background: #2f5d3a;
+  transition: transform 120ms ease-out;
+}
+
+.addr-pick-body {
+  flex: 1;
+}
+
+.addr-pick-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.addr-pick-text {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.addr-pick-contact {
+  font-size: 12px;
+  color: #55534c;
+  margin-top: 2px;
+}
+
 .addr-tag {
   font-size: 12px;
   color: #2f5d3a;
@@ -325,6 +377,12 @@ body {
   color: #55534c;
   margin-top: 6px;
   line-height: 1.6;
+}
+
+.station-phone {
+  font-size: 14px;
+  color: #55534c;
+  margin-top: 4px;
 }
 
 .nav-btn {
@@ -435,9 +493,9 @@ body {
 </style></head><body>
   <div class="section-head">
     <div class="head-left"><span class="section-title">今日价目</span><span class="section-note">选品类 · 填估重</span></div>
-    <div class="head-right"><span class="head-date">12月2日</span><span class="head-badge">今日已更新</span></div>
+    <div class="head-right"><span class="head-date">12月9日</span><span class="head-badge">今日已更新</span></div>
   </div>
-  <div class="movers"><span class="mover">纸板 <span class="mover-up">▲ 较昨日 +0.10</span></span></div>
+  <div class="movers"></div>
   
   <div class="cat-label">纸类</div>
   
@@ -447,7 +505,7 @@ body {
         <span class="row-name row-name-on">纸板</span>
       </div>
       <div class="row-price-wrap">
-        <span class="row-price">¥1</span><span class="row-unit">/kg</span>
+        <span class="row-price">¥0.80</span><span class="row-unit">/kg</span>
       </div>
     </div>
     
@@ -456,7 +514,7 @@ body {
       <div class="qty-right">
         <input class="qty-input" value="12.5" />
         <span class="qty-unit">kg</span>
-        <span class="qty-sub">约 ¥12.50</span>
+        <span class="qty-sub">约 ¥10.00</span>
       </div>
     </div>
     <div class="row">
@@ -639,7 +697,7 @@ body {
     <div class="footer-row">
       <div>
         <div class="est-label">预估金额</div>
-        <div class="est-num">¥162.50</div>
+        <div class="est-num">¥160.00</div>
         <div class="est-note">以实际称重日价为准</div>
       </div>
       <div class="submit-btn">提交订单</div>

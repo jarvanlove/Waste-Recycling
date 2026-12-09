@@ -2,7 +2,7 @@
 // 仅供 Playwright 截图与原型并排核对 —— 非小程序运行时。
 import { readFileSync, writeFileSync } from "node:fs";
 
-const BASE = "http://localhost:8000";
+const BASE = process.env.PREVIEW_BASE || "http://localhost:8000";
 const HEADERS = { "Authorization": "Bearer mock-preview-user", "Content-Type": "application/json" };
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
