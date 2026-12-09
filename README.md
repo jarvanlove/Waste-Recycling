@@ -19,12 +19,51 @@
 | 库存 | 结算自动入库 + 卖货出库，净结余聚合，双向最近流水 | 0.8.0 / 0.11.0 |
 | 基础设置 | 品类管理（增删改/计价方式/引用守卫删除）、站点信息（小程序实时生效） | 0.9.0 |
 | 问一问 | LLM 报价问答（未配置/异常自动回退规则引擎），按件品类出草稿卡片一键预填下单 | 0.7.0 / 0.10.0 |
+| 登录与引擎 | 微信一键登录（code2session，session_key 不落库；mock 开发并行双闸）；问一问多供应商主备链（MiniMax 主 / DeepSeek 备 / 规则兜底），官方 /models 实时选型不写死 | 0.13.0 |
+
+## 工作流程
+
+### 小程序（居民侧）
+
+```mermaid
+flowchart TD
+  A[打开小程序] --> B{有登录身份?}
+  B -->|MOCK 开发 / 已登录| D[首页 · 今日价目]
+  B -->|无| C[登录页 · 微信一键登录]
+  C -->|wx.login code → 服务端 code2session 换 openid| D
+  D --> E{居民意图}
+  E -->|先问价| F[问一问 · LLM 报价<br/>主备故障自动规则兜底]
+  F -->|按件品类出草稿卡片| G[下单页 · 一键预填]
+  E -->|直接下单| G
+  G --> H[选品类 · 估重/报件数 · 地址 · 上门时段]
+  H --> I[提交订单]
+  I --> J[订单页 · 待接单 → 已接单 → 已完成/已结算]
+  J --> K[我的 · 结算记录 + 地址簿]
+```
+
+### 管理端（站长侧）
+
+```mermaid
+flowchart TD
+  A[开门 · 价目表发布今日价] --> B[订单看板]
+  B -->|小程序上门单| C[称重结算台]
+  B -->|到店散客| C
+  C -->|实际称重 · 可手改单价<br/>微信/现金收款| D[结算一笔 · 三账同生]
+  D --> D1[结算记录 · 居民可见]
+  D --> D2[流水账 · 收货支出]
+  D --> D3[库存 · 自动入库]
+  D3 -->|月底卖货| E[流水账 · 卖货登记<br/>收入 + 挂品类即出库]
+  D2 --> G[设置 · 数据维护]
+  E --> G
+  A --> G
+  G --> H[站点信息 / 品类管理 / 问一问引擎]
+```
 
 ## 技术栈
 
-- **后端**：Python 3.10+ / FastAPI / SQLAlchemy 2 / Alembic / PostgreSQL 16 / pytest（128 例）
-- **管理端**：Vue 3 `<script setup>` / Vite 5 / Element Plus / vitest（47 例）/ 自研 tokens.css 设计变量（留白信任语言）
-- **小程序**：微信原生（无框架）/ node 纯函数断言脚本 11 个
+- **后端**：Python 3.10+ / FastAPI / SQLAlchemy 2 / Alembic / PostgreSQL 16 / pytest（156 例）
+- **管理端**：Vue 3 `<script setup>` / Vite 5 / Element Plus / vitest（60 例）/ 自研 tokens.css 设计变量（留白信任语言）
+- **小程序**：微信原生（无框架）/ node 纯函数断言脚本 13 个
 - **设计**：高保真原型单文件（`design-demos/`），方向一「留白信任」盲选定稿，页面实现逐屏对照
 
 ## 系统架构
@@ -50,7 +89,7 @@
 前置：本机 PostgreSQL 16（`pg_ctl start -D <data目录>`，存在 `waste` 角色与 `waste_recycling` 库）、Python 3.10+、Node 18+。
 
 ```bash
-# 1. 配置：复制 .env.example 为 .env（DATABASE_URL 已有本地默认值；Agent 的 OPENAI_* 留空即未配置）
+# 1. 配置：复制 .env.example 为 .env（DATABASE_URL 已有本地默认值；微信/LLM 凭据留空 = 登录 503 + 问一问走规则引擎）
 
 # 2. 后端（server/）
 cd server && ./.venv/Scripts/python.exe -m uvicorn app.main:app --reload --port 8000
@@ -61,7 +100,7 @@ cd admin && npm run dev          # http://localhost:5173，/api 代理到 8000
 # 4. 小程序：微信开发者工具导入 miniprogram/（appid: touristappid，已关 urlCheck）
 
 # 5. 测试与验收
-cd server && ./.venv/Scripts/python.exe -m pytest -q    # 128 例
+cd server && ./.venv/Scripts/python.exe -m pytest -q    # 156 例
 cd admin && npm test                                    # 43 例
 bash scripts/verify-orders.sh                           # 全链路验收（前置 PG 在线，自起 8010）
 
