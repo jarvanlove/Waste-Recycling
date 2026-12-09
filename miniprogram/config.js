@@ -3,7 +3,7 @@ const config = {
   MOCK_LOGIN: true,
   // 站点信息兜底常量：app onLaunch 拉 /api/site 成功后由 globalData.site 取代（utils/site.js siteOf）
   SITE: {
-    name: "青山回收站",
+    name: "昨日仓",
     addr: "青山区 建设一路 128 号",
     hours: "周一至周日 8:30–19:30",
   },

@@ -17,7 +17,7 @@ const today = `${now.getMonth() + 1}月${now.getDate()}日`;
   <div class="shell">
     <aside class="side">
       <div class="brand">
-        <div class="brand-name">青山回收</div>
+        <div class="brand-name">昨日仓</div>
         <div class="brand-sub">站长端</div>
       </div>
       <nav class="nav">

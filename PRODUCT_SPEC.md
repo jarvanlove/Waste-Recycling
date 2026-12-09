@@ -2,7 +2,7 @@
 
 ## Product
 
-- Name: Waste-Recycling（青山回收 · 废品回收站数字化系统）
+- Name: Waste-Recycling（昨日仓 · 废品回收站数字化系统）
 - Project slug: `waste-recycling`
 - Target users: 站长（家庭自营废品回收站，不请员工、家里人经营）+ 周边居民（微信小程序用户）
 - Core problem: 家庭站靠口头的报价、手写的记账管不住「上门/到店并行」的生意——价格一天一变、订单靠微信聊天翻、称重结算易错账、库存心里没数

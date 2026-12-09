@@ -199,7 +199,7 @@ assert '${SITE_MARK}' in body['name'] and body['phone'] == '13000000000', 'GET /
 "
 # 回环后恢复默认站点信息：验收不永久改写开发库单例（截图/演示数据不被污染）
 SITE_RESTORE=$(mktemp)
-printf '%s' '{"name":"青山回收站","hours":"周一至周日 8:30–19:30","addr":"青山区 建设一路 128 号","phone":""}' > "$SITE_RESTORE"
+printf '%s' '{"name":"昨日仓","hours":"周一至周日 8:30–19:30","addr":"青山区 建设一路 128 号","phone":""}' > "$SITE_RESTORE"
 curl -s -X PUT -H "$AH" -H 'Content-Type: application/json' --data-binary @"$SITE_RESTORE" "$BASE/api/site" | grep -q '"phone":""'
 rm -f "$SITE_RESTORE"
 

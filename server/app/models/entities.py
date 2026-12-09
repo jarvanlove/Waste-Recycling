@@ -134,7 +134,7 @@ class SiteSettings(Base):
     __table_args__ = (CheckConstraint("id = 1", name="ck_site_settings_singleton"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(default="青山回收站")
+    name: Mapped[str] = mapped_column(default="昨日仓")
     hours: Mapped[str] = mapped_column(default="周一至周日 8:30–19:30")
     addr: Mapped[str] = mapped_column(default="青山区 建设一路 128 号")
     phone: Mapped[str] = mapped_column(default="")

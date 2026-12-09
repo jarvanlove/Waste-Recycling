@@ -3,7 +3,7 @@ import ElementPlus from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const SITE = vi.hoisted(() => ({
-  name: "青山回收站",
+  name: "昨日仓",
   hours: "周一至周日 8:30–19:30",
   addr: "青山区 建设一路 128 号",
   phone: "13000000000",
@@ -71,7 +71,7 @@ describe("SettingsView", () => {
   it("saves site info with trimmed values", async () => {
     const wrapper = mountView();
     await flushPromises();
-    await wrapper.find("input[placeholder='青山回收站']").setValue(" 验收站 ");
+    await wrapper.find("input[placeholder='昨日仓']").setValue(" 验收站 ");
     await wrapper.find("button.btn-save").trigger("click");
     await flushPromises();
     expect(saveSite).toHaveBeenCalledWith({
@@ -86,7 +86,7 @@ describe("SettingsView", () => {
   it("rejects empty site name without calling the API", async () => {
     const wrapper = mountView();
     await flushPromises();
-    await wrapper.find("input[placeholder='青山回收站']").setValue("   ");
+    await wrapper.find("input[placeholder='昨日仓']").setValue("   ");
     await wrapper.find("button.btn-save").trigger("click");
     await flushPromises();
     expect(saveSite).not.toHaveBeenCalled();

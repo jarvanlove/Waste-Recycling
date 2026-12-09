@@ -315,7 +315,7 @@ onMounted(() => {
     <div class="site-form">
       <label class="site-row">
         <span class="site-label">站点名称</span>
-        <input v-model="site.name" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="青山回收站" />
+        <input v-model="site.name" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="昨日仓" />
       </label>
       <label class="site-row">
         <span class="site-label">营业时间</span>

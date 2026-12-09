@@ -3,7 +3,7 @@ import ElementPlus from "element-plus";
 import { describe, expect, it, vi } from "vitest";
 
 const SITE = vi.hoisted(() => ({
-  name: "青山回收站",
+  name: "昨日仓",
   hours: "周一至周日 8:30–19:30",
   addr: "青山区 建设一路 128 号",
   phone: "13000000000",
@@ -34,6 +34,6 @@ describe("SettingsView 冒烟", () => {
     expect(text).toContain("添加品类");
     // 站点名渲染在输入框 value 中
     const nameInput = wrapper.find("input.site-input").element as HTMLInputElement;
-    expect(nameInput.value).toBe("青山回收站");
+    expect(nameInput.value).toBe("昨日仓");
   });
 });

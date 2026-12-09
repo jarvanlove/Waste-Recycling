@@ -9,7 +9,7 @@ from app.schemas import SiteIn, SiteOut
 
 router = APIRouter()
 
-_DEFAULTS = SiteOut(name="青山回收站", hours="周一至周日 8:30–19:30", addr="青山区 建设一路 128 号", phone="")
+_DEFAULTS = SiteOut(name="昨日仓", hours="周一至周日 8:30–19:30", addr="青山区 建设一路 128 号", phone="")
 
 
 @router.get("")
