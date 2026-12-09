@@ -9,3 +9,6 @@ dist/
 design-demos/polish/
 *.egg-info/
 .playwright-mcp/
+
+# 微信开发者工具私有配置：真实 AppID 仅本机，不提交推送（用户裁定）
+miniprogram/project.private.config.json
