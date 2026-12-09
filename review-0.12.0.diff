@@ -1,0 +1,586 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 2d7a9c8..8bed2c1 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,5 +1,25 @@
+ # CHANGELOG
+ 
++## [0.12.0-order-form-category-id] - 2026-12-09
++
++### 功能
++- 小程序下单页选品全链路改 category_id 主键（0.9.0 接受项回填）：`_picked`/`_priceMap`/wxml dataset 由品类名键改为 id 键（值补 `category_name` 供报错/预填文案反查）；问一问草稿预填按 `category_id` 命中，同名品类不再串行（单测同名双「纸板」夹具钉死）；预填提示只报预填品类名（原 join 全部已选名）
++- 旧版脏 storage（仅 `category_name` 无 id 的 `sell_prefill`）静默丢弃，与「价目已换」同语义；预填 id 不在价目同样静默不填
++- verify-orders.sh：问一问段新增 `card.category_id` 整数断言 + 「属于当日价目 id 集合」E2E 契约校验（card→预填→下单 的 id 环节）；登记 `test-sell-prefill.mjs` 页面级预填测试（同名夹具 + 脏 storage + 价目外 id + dataset.id 链路）
++- 测试基建修复：`test_update_pricing_type_keeps_historical_list_untouched` 改「往回找第一个空闲历史日期」——原写死昨天，跨天后与 verify 脚本残留价目撞唯一键（日历翻转 flake，与代码无关）
++
++### 设计原理
++- id 是标识、名字是展示：0.9.0 的「叶子名全站唯一 422」从选品正确性技术兜底降级为数据卫生约束（**保留**，理由见注意事项）；下单链路从此不再依赖名字唯一
++- 服务端与 ask 页零改动：`CardOut.category_id`/`OrderItemIn.category_id` 早已存在，ask.js 预填已双写 id——name 键只在 sell 消费端，改造收敛为纯小程序侧 + 两处注释口径
++- 无表迁移、无服务端行为变更；回滚 = 撤代码
++
++### 注意事项
++- **422 同名约束保留**：展示歧义不随 id 化消失（价目表/结算台/问一问回复 `_line` 全按名展示，代码不串人眼会串）；seed 全局 upsert 按名，解除会撞二义性；问一问 containment 同名必双命中致单命中出卡逻辑失效；保留零成本。`categories._check_name_taken` 注释已改写约束存在理由，勿误删
++- 同名不串的证据在单测夹具层（API 层 422 造不出同名叶子），verify 用 card.category_id 契约断言替代链路级覆盖
++- 预填 msg 微行为变更：全部已选名 join → 只报预填品类名（更简洁准确；如需零行为差可一行回退全量反查）
++- wxml `data-id` 数值插值在 dataset 为 Number、JS 对象键强转字符串，两侧强转一致（数字 id 夹具钉死）
++- U0 变更（无视觉变化）：无需 UI_CONTRACT/截图证据
++
+ ## [0.11.0-sale-outbound-idempotency] - 2026-12-08
+ 
+ ### 功能
+diff --git a/miniprogram/pages/sell/sell.js b/miniprogram/pages/sell/sell.js
+index dea4091..6057ef7 100644
+--- a/miniprogram/pages/sell/sell.js
++++ b/miniprogram/pages/sell/sell.js
+@@ -29,9 +29,10 @@ Page({
+     // 首页「上门收 / 送到站」入口预选回收方式
+     if (options && options.mode === "station") this.setData({ mode: "station" });
+     if (options && options.mode === "door") this.setData({ mode: "home" });
+-    // 问一问草稿预填：storage 交接，价目加载完成后消费（防价目未到丢预填）
++    // 问一问草稿预填：storage 交接，价目加载完成后消费（防价目未到丢预填）。
++    // 0.12.0 起按 category_id 消费（名字仅展示）；旧版仅名字的脏 storage 直接丢弃
+     const prefill = wx.getStorageSync("sell_prefill");
+-    if (prefill && prefill.category_name) {
++    if (prefill && prefill.category_id != null) {
+       this._prefill = prefill;
+       wx.removeStorageSync("sell_prefill");
+     }
+@@ -62,10 +63,13 @@ Page({
+         if (seq !== this._reqSeq) return;
+         const items = data.items || [];
+         this._allGroups = groupPrices(items);
++        // 0.12.0 起 priceMap 以 category_id 为键（值带 category_name 供报错/预填文案反查）：
++        // 同名品类（夹具层）互不串行，勾选态/明细/预填全程 id 主键
+         this._priceMap = {};
+         for (const item of items) {
+-          this._priceMap[item.category_name] = {
++          this._priceMap[item.category_id] = {
+             category_id: item.category_id,
++            category_name: item.category_name,
+             price: item.unit_price,
+             unit: item.unit,
+             pricing_type: item.pricing_type,
+@@ -80,14 +84,15 @@ Page({
+           loadFailed: false,
+         });
+         this._refresh();
+-        // 消费问一问预填（价目已就位，品类不在价目则静默丢弃）
++        // 消费问一问预填（价目已就位，品类 id 不在价目则静默丢弃——价目已换语义）
+         if (this._prefill) {
+           const before = Object.keys(this._picked || {}).length;
+           this._picked = applyPrefill(this._picked || {}, this._prefill, this._priceMap);
+           const applied = Object.keys(this._picked).length > before;
++          const prefillName = (this._priceMap[this._prefill.category_id] || {}).category_name;
+           this._prefill = null;
+-          if (applied) {
+-            this.setData({ msg: `已按「问一问」草稿预填：${Object.keys(this._picked).join("、")}` });
++          if (applied && prefillName) {
++            this.setData({ msg: `已按「问一问」草稿预填：${prefillName}` });
+           }
+           this._refresh();
+         }
+@@ -99,13 +104,13 @@ Page({
+         this.setData({ groups: [], loading: false, loadFailed: true });
+       });
+   },
+-  // picked(name→qty) → 视图模型：勾选态、估重输入、小计、预估总额
++  // picked(id→qty) → 视图模型：勾选态、估重输入、小计、预估总额
+   _refresh() {
+     const picked = this._picked || {};
+     const groups = (this._allGroups || []).map((g) => ({
+       parent_name: g.parent_name,
+       items: g.items.map((it) => {
+-        const qty = picked[it.category_name];
++        const qty = picked[it.category_id];
+         const on = qty !== undefined;
+         const n = parseFloat(qty);
+         return Object.assign({}, it, {
+@@ -123,12 +128,12 @@ Page({
+     });
+   },
+   onToggle(e) {
+-    this._picked = togglePick(this._picked || {}, e.currentTarget.dataset.name);
++    this._picked = togglePick(this._picked || {}, e.currentTarget.dataset.id);
+     this.setData({ msg: "" });
+     this._refresh();
+   },
+   onQtyInput(e) {
+-    this._picked = setQty(this._picked || {}, e.currentTarget.dataset.name, e.detail.value);
++    this._picked = setQty(this._picked || {}, e.currentTarget.dataset.id, e.detail.value);
+     this._refresh();
+   },
+   onMode(e) {
+diff --git a/miniprogram/pages/sell/sell.wxml b/miniprogram/pages/sell/sell.wxml
+index 77c723a..2b56bcd 100644
+--- a/miniprogram/pages/sell/sell.wxml
++++ b/miniprogram/pages/sell/sell.wxml
+@@ -26,7 +26,7 @@
+     <view wx:for="{{groups}}" wx:key="parent_name">
+       <view class="cat-label">{{item.parent_name}}</view>
+       <view wx:for="{{item.items}}" wx:for-item="p" wx:key="category_id">
+-        <view class="row" data-name="{{p.category_name}}" bindtap="onToggle">
++        <view class="row" data-id="{{p.category_id}}" bindtap="onToggle">
+           <view class="row-left">
+             <view class="check {{p.on ? 'check-on' : ''}}">
+               <text wx:if="{{p.on}}" class="check-mark">✓</text>
+@@ -46,7 +46,7 @@
+               type="digit"
+               value="{{p.qty}}"
+               placeholder="0"
+-              data-name="{{p.category_name}}"
++              data-id="{{p.category_id}}"
+               bindinput="onQtyInput"
+             />
+             <text class="qty-unit">{{p.unit}}</text>
+diff --git a/miniprogram/scripts/test-order-form.mjs b/miniprogram/scripts/test-order-form.mjs
+index 27dadef..324a464 100644
+--- a/miniprogram/scripts/test-order-form.mjs
++++ b/miniprogram/scripts/test-order-form.mjs
+@@ -1,44 +1,65 @@
+-// 下单页纯函数断言（node 直跑）
++// 下单页纯函数断言（node 直跑）——0.12.0 起全程 category_id 键，名字只作展示
+ import assert from "node:assert";
+ import { createRequire } from "node:module";
+ 
+ const require = createRequire(import.meta.url);
+-const { togglePick, setQty, buildItems, estimatedTotal, topMovers } = require("../utils/order-form.js");
++const { togglePick, setQty, buildItems, estimatedTotal, topMovers, lineAmountText, validateForSubmit, applyPrefill } = require("../utils/order-form.js");
+ 
+-// togglePick：勾选/取消
++// togglePick：勾选/取消（键为 category_id，数字键与 wxml data-id dataset 强转行为一致）
+ let picked = {};
+-picked = togglePick(picked, "纸板");
+-assert.deepEqual(picked, { 纸板: "" });
+-picked = togglePick(picked, "纸板");
++picked = togglePick(picked, 1);
++assert.deepEqual(picked, { 1: "" });
++picked = togglePick(picked, 1);
+ assert.deepEqual(picked, {});
+-assert.deepEqual(togglePick(picked, "纸板"), { 纸板: "" }, "不得原地修改入参");
++assert.deepEqual(togglePick(picked, 1), { 1: "" }, "不得原地修改入参");
+ 
+ // setQty：只允许数字与小数点
+-picked = setQty({ 纸板: "" }, "纸板", "12.5");
+-assert.equal(picked["纸板"], "12.5");
+-picked = setQty(picked, "纸板", "12.5a");
+-assert.equal(picked["纸板"], "12.5", "非法字符拒绝");
+-picked = setQty(picked, "纸板", "1.2.3");
+-assert.equal(picked["纸板"], "12.5", "多个小数点拒绝");
++picked = setQty({ 1: "" }, 1, "12.5");
++assert.equal(picked[1], "12.5");
++picked = setQty(picked, 1, "12.5a");
++assert.equal(picked[1], "12.5", "非法字符拒绝");
++picked = setQty(picked, 1, "1.2.3");
++assert.equal(picked[1], "12.5", "多个小数点拒绝");
+ 
+ const PRICE_MAP = {
+-  纸板: { category_id: 1, price: "0.80", unit: "kg", pricing_type: "weight" },
+-  旧空调: { category_id: 2, price: "150.00", unit: "台", pricing_type: "unit" },
++  1: { category_id: 1, category_name: "纸板", price: "0.80", unit: "kg", pricing_type: "weight" },
++  2: { category_id: 2, category_name: "旧空调", price: "150.00", unit: "台", pricing_type: "unit" },
+ };
+ 
+ // buildItems：过滤 qty<=0，区分 weight/quantity
+-const items = buildItems({ 纸板: "12.5", 旧空调: "1" }, PRICE_MAP);
++const items = buildItems({ 1: "12.5", 2: "1" }, PRICE_MAP);
+ assert.deepEqual(items, [
+   { category_id: 1, weight: "12.5" },
+   { category_id: 2, quantity: 1 },
+ ]);
+-assert.deepEqual(buildItems({ 纸板: "", 旧空调: "0" }, PRICE_MAP), [], "空与 0 不入选");
+-assert.deepEqual(buildItems({ 纸板: "abc" }, PRICE_MAP), [], "非数字不入选");
++assert.deepEqual(buildItems({ 1: "", 2: "0" }, PRICE_MAP), [], "空与 0 不入选");
++assert.deepEqual(buildItems({ 1: "abc" }, PRICE_MAP), [], "非数字不入选");
+ 
+ // estimatedTotal：两位小数字符串
+-assert.equal(estimatedTotal({ 纸板: "12.5", 旧空调: "1" }, PRICE_MAP), "160.00");
++assert.equal(estimatedTotal({ 1: "12.5", 2: "1" }, PRICE_MAP), "160.00");
+ assert.equal(estimatedTotal({}, PRICE_MAP), "0.00");
+ 
++// 同名不串（核心）：两个同名「纸板」不同价不同 id，id 键互不误选
++const SAME_NAME_MAP = {
++  ...PRICE_MAP,
++  99: { category_id: 99, category_name: "纸板", price: "9.99", unit: "kg", pricing_type: "weight" },
++};
++assert.deepEqual(
++  buildItems({ 99: "1" }, SAME_NAME_MAP),
++  [{ category_id: 99, weight: "1" }],
++  "同名按 id 选，不串到 id=1 的 0.80 价",
++);
++assert.equal(
++  estimatedTotal({ 1: "1", 99: "1" }, SAME_NAME_MAP),
++  (0.8 + 9.99).toFixed(2),
++  "同名两行并存各按各价，合计不互踩",
++);
++assert.equal(
++  validateForSubmit({ 99: "" }, SAME_NAME_MAP),
++  "请填写「纸板」的估重",
++  "报错文案仍显示名字（来自 meta.category_name）",
++);
++
+ // topMovers：最大涨幅与最大跌幅各一条；无涨跌返回空
+ const priceItems = [
+   { category_name: "纸板", unit_price: "0.90", prev_price: "0.80" },
+@@ -58,44 +79,46 @@ assert.deepEqual(topMovers([{ category_name: "报纸", unit_price: "1.00", prev_
+ console.log("OK: order-form 断言通过");
+ 
+ // ---- 行级舍入与提交校验（与服务端 half-up 行级舍入一致）----
+-const { lineAmountText, validateForSubmit } = require("../utils/order-form.js");
+-
+ assert.equal(lineAmountText("0.50", 0.01), "0.01", "0.50×0.01=0.005 → half-up 0.01");
+ const ROUND_MAP = {
+-  纸板: { category_id: 1, price: "0.50", unit: "kg", pricing_type: "weight" },
+-  报纸: { category_id: 3, price: "0.50", unit: "kg", pricing_type: "weight" },
++  1: { category_id: 1, category_name: "纸板", price: "0.50", unit: "kg", pricing_type: "weight" },
++  3: { category_id: 3, category_name: "报纸", price: "0.50", unit: "kg", pricing_type: "weight" },
+ };
+ assert.equal(
+-  estimatedTotal({ 纸板: "0.01", 报纸: "0.01" }, ROUND_MAP),
++  estimatedTotal({ 1: "0.01", 3: "0.01" }, ROUND_MAP),
+   "0.02",
+   "合计 = 行级舍入后求和（与服务端一致），不是先加总再舍入"
+ );
+-assert.equal(estimatedTotal({ 纸板: "12.5", 旧空调: "1" }, PRICE_MAP), "160.00", "常规金额不变");
++assert.equal(estimatedTotal({ 1: "12.5", 2: "1" }, PRICE_MAP), "160.00", "常规金额不变");
+ 
+ // validateForSubmit：返回错误文案，空串为通过
+-assert.equal(validateForSubmit({ 旧空调: "1.9" }, PRICE_MAP), "「旧空调」按件计价，数量需为整数");
+-assert.equal(validateForSubmit({ 旧空调: "0.5" }, PRICE_MAP), "「旧空调」按件计价，数量需为整数");
+-assert.equal(validateForSubmit({ 纸板: "1.234" }, PRICE_MAP), "「纸板」估重最多两位小数");
+-assert.equal(validateForSubmit({ 纸板: "" }, PRICE_MAP), "请填写「纸板」的估重");
+-assert.equal(validateForSubmit({ 旧空调: "0" }, PRICE_MAP), "请填写「旧空调」的数量");
+-assert.equal(validateForSubmit({ 纸板: "12.5", 旧空调: "1" }, PRICE_MAP), "", "合法输入通过");
++assert.equal(validateForSubmit({ 2: "1.9" }, PRICE_MAP), "「旧空调」按件计价，数量需为整数");
++assert.equal(validateForSubmit({ 2: "0.5" }, PRICE_MAP), "「旧空调」按件计价，数量需为整数");
++assert.equal(validateForSubmit({ 1: "1.234" }, PRICE_MAP), "「纸板」估重最多两位小数");
++assert.equal(validateForSubmit({ 1: "" }, PRICE_MAP), "请填写「纸板」的估重");
++assert.equal(validateForSubmit({ 2: "0" }, PRICE_MAP), "请填写「旧空调」的数量");
++assert.equal(validateForSubmit({ 1: "12.5", 2: "1" }, PRICE_MAP), "", "合法输入通过");
+ 
+-// applyPrefill：问一问草稿预填（storage 交接 → picked）
+-const { applyPrefill } = require("../utils/order-form.js");
+-const PREFILL = { category_id: 7, category_name: "旧空调", quantity: 2 };
++// applyPrefill：问一问草稿预填（storage 交接 → picked），0.12.0 起按 category_id 命中
++const PREFILL = { category_id: 2, category_name: "旧空调", quantity: 2 };
+ assert.deepStrictEqual(
+   applyPrefill({}, PREFILL, PRICE_MAP),
+-  { 旧空调: "2" },
+-  "品类在价目 → picked 落数量字符串",
++  { 2: "2" },
++  "品类在价目 → picked 落数量字符串（id 键）",
+ );
+ assert.deepStrictEqual(
+-  applyPrefill({ 纸板: "3" }, PREFILL, PRICE_MAP),
+-  { 纸板: "3", 旧空调: "2" },
++  applyPrefill({ 1: "3" }, PREFILL, PRICE_MAP),
++  { 1: "3", 2: "2" },
+   "保留已选，追加预填",
+ );
+ assert.deepStrictEqual(
+-  applyPrefill({ 纸板: "3" }, { ...PREFILL, category_name: "已下架品类" }, PRICE_MAP),
+-  { 纸板: "3" },
++  applyPrefill({ 1: "3" }, { ...PREFILL, category_id: 999 }, PRICE_MAP),
++  { 1: "3" },
+   "品类不在价目（价目已换）→ 不预填不报错",
+ );
+-assert.deepStrictEqual(applyPrefill({ 纸板: "3" }, null, PRICE_MAP), { 纸板: "3" });
++assert.deepStrictEqual(
++  applyPrefill({ 1: "3" }, { category_name: "旧空调", quantity: 2 }, PRICE_MAP),
++  { 1: "3" },
++  "旧版脏 storage（仅名无 id）→ 静默丢弃",
++);
++assert.deepStrictEqual(applyPrefill({ 1: "3" }, null, PRICE_MAP), { 1: "3" });
+diff --git a/miniprogram/scripts/test-sell-prefill.mjs b/miniprogram/scripts/test-sell-prefill.mjs
+new file mode 100644
+index 0000000..5423549
+--- /dev/null
++++ b/miniprogram/scripts/test-sell-prefill.mjs
+@@ -0,0 +1,114 @@
++// 下单页预填链路页面级断言：Page/wx/request 桩，node 直接运行
++// 覆盖（0.12.0）：预填按 category_id 落到正确行——同名双品类夹具不串；
++// 旧版脏 storage（仅名字无 id）不消费不报错
++import assert from "node:assert";
++import { createRequire } from "node:module";
++
++const require = createRequire(import.meta.url);
++
++// --- wx / Page / getApp 桩 ---
++const storage = {};
++global.wx = {
++  setStorageSync(key, value) { storage[key] = value; },
++  getStorageSync(key) { return storage[key]; },
++  removeStorageSync(key) { delete storage[key]; },
++};
++let pageConfig = null;
++global.Page = (cfg) => { pageConfig = cfg; };
++global.getApp = () => ({ globalData: {} });
++
++// --- request 桩（sell.js require 时解构 —— 必须先替换再加载）---
++const reqPath = require.resolve("../utils/request.js");
++const reqMod = require(reqPath);
++let pending = [];
++reqMod.request = (opts) => new Promise((resolve, reject) => {
++  pending.push({ ...opts, resolve, reject });
++});
++require("../pages/sell/sell.js");
++
++function makePage() {
++  const page = Object.create(pageConfig);
++  page.data = JSON.parse(JSON.stringify(pageConfig.data));
++  page.setData = function (patch) {
++    for (const [key, value] of Object.entries(patch)) {
++      const parts = key.split(".");
++      let obj = this.data;
++      while (parts.length > 1) obj = obj[parts.shift()];
++      obj[parts[0]] = value;
++    }
++  };
++  return page;
++}
++const flush = () => new Promise((r) => setTimeout(r, 0));
++
++// 同名双「纸板」夹具：id=1 价 0.80，id=99 价 9.99（API 层 422 约束造不出，仅夹具层）
++const PRICE_BODY = {
++  date: "2026-12-09",
++  effective_date: "2026-12-09",
++  items: [
++    { category_id: 1, category_name: "纸板", parent_name: "纸类", pricing_type: "weight", unit_price: "0.80", prev_price: null, unit: "kg" },
++    { category_id: 99, category_name: "纸板", parent_name: "纸类", pricing_type: "weight", unit_price: "9.99", prev_price: null, unit: "kg" },
++  ],
++};
++
++function bootWithPrefill(prefill) {
++  delete storage.sell_prefill;
++  if (prefill) storage.sell_prefill = prefill;
++  pending = [];
++  const page = makePage();
++  page.onLoad();
++  page.loadPrices();
++  page.loadAddresses();
++  pending.find((p) => p.url === "/api/prices/today").resolve(PRICE_BODY);
++  pending.find((p) => p.url === "/api/addresses").resolve({ items: [] });
++  return page;
++}
++
++// --- 1. 预填按 id 落到同名正确行：_picked 键 99，id=1 行不受影响 ---
++{
++  const page = bootWithPrefill({ category_id: 99, category_name: "纸板", quantity: 2 });
++  await flush();
++  assert.deepStrictEqual(page._picked, { 99: "2" }, "预填按 category_id 键落 picked，不串到 id=1");
++  assert.equal(page._priceMap[99].price, "9.99", "priceMap 按 id 键，同名不互踩");
++  assert.equal(page._priceMap[99].category_name, "纸板", "meta 带名字供文案反查");
++  const rows = page.data.groups[0].items;
++  const row99 = rows.find((r) => r.category_id === 99);
++  const row1 = rows.find((r) => r.category_id === 1);
++  assert.equal(row99.on, true, "id=99 行勾选");
++  assert.equal(row99.qty, "2", "id=99 行数量来自草稿");
++  assert.equal(row1.on, false, "同名 id=1 行不受影响");
++  assert.match(page.data.msg, /已按「问一问」草稿预填：纸板/, "msg 只报预填品类名");
++  assert.equal(storage.sell_prefill, undefined, "消费后清 storage");
++}
++
++// --- 2. 旧版脏 storage（仅名字无 id）→ 不消费、不报错 ---
++{
++  const page = bootWithPrefill({ category_name: "纸板", quantity: 2 });
++  await flush();
++  assert.deepStrictEqual(page._picked || {}, {}, "无 id 脏草稿不预填");
++  assert.equal(page.data.loadFailed, false, "不报错");
++  assert.equal(storage.sell_prefill && storage.sell_prefill.category_name, "纸板", "脏草稿原样保留待人工处理");
++}
++
++// --- 3. 预填 id 不在价目（价目已换）→ 静默丢弃 ---
++{
++  const page = bootWithPrefill({ category_id: 7, category_name: "旧空调", quantity: 1 });
++  await flush();
++  assert.deepStrictEqual(page._picked || {}, {}, "价目外 id 不预填");
++  assert.equal(page.data.msg, "", "无预填提示");
++}
++
++// --- 4. 勾选/输入同样按 id 键（wxml data-id 链路）---
++{
++  const page = bootWithPrefill(null);
++  await flush();
++  page.onToggle({ currentTarget: { dataset: { id: 99 } } });
++  assert.deepStrictEqual(page._picked, { 99: "" }, "onToggle 按 dataset.id");
++  page.onQtyInput({ currentTarget: { dataset: { id: 99 } }, detail: { value: "3.5" } });
++  assert.equal(page._picked[99], "3.5", "onQtyInput 按 dataset.id");
++  const rows = page.data.groups[0].items;
++  assert.equal(rows.find((r) => r.category_id === 99).sub, "约 ¥34.97", "9.99×3.5 小计按 id=99 价");
++  assert.equal(rows.find((r) => r.category_id === 1).on, false, "同名 id=1 仍未选");
++}
++
++console.log("OK: sell-prefill 断言通过");
+diff --git a/miniprogram/utils/order-form.js b/miniprogram/utils/order-form.js
+index 2bb9a10..b88cf10 100644
+--- a/miniprogram/utils/order-form.js
++++ b/miniprogram/utils/order-form.js
+@@ -1,18 +1,20 @@
+ // 下单页纯函数：勾选状态、估重输入校验、明细构建、预估金额、涨跌速览。
+ // 不依赖 wx，node 可直测；页面负责 setData 与请求。
++// 0.12.0 起全程 category_id 为键（名字只作展示/报错文案反查）：同名品类不再串行。
+ const { addressLine } = require("./mine-view.js");
+ 
+-function togglePick(picked, name) {
++// picked 是 category_id → qty字符串 的映射（键与 wxml data-id dataset 的 Number 强转一致）
++function togglePick(picked, id) {
+   const next = Object.assign({}, picked);
+-  if (next[name] !== undefined) delete next[name];
+-  else next[name] = "";
++  if (next[id] !== undefined) delete next[id];
++  else next[id] = "";
+   return next;
+ }
+ 
+-function setQty(picked, name, value) {
++function setQty(picked, id, value) {
+   if (value !== "" && !/^\d*\.?\d*$/.test(value)) return picked;
+   const next = Object.assign({}, picked);
+-  next[name] = value;
++  next[id] = value;
+   return next;
+ }
+ 
+@@ -21,12 +23,12 @@ function parseQty(value) {
+   return Number.isFinite(n) && n > 0 ? n : null;
+ }
+ 
+-// picked(name->qty字符串) + priceMap(name->{category_id,price,unit,pricing_type}) → API items
++// picked(id->qty字符串) + priceMap(id->{category_id,category_name,price,unit,pricing_type}) → API items
+ function buildItems(picked, priceMap) {
+   const items = [];
+-  for (const name of Object.keys(picked)) {
+-    const qty = parseQty(picked[name]);
+-    const meta = priceMap[name];
++  for (const id of Object.keys(picked)) {
++    const qty = parseQty(picked[id]);
++    const meta = priceMap[id];
+     if (qty === null || !meta) continue;
+     if (meta.pricing_type === "unit") {
+       items.push({ category_id: meta.category_id, quantity: Math.floor(qty) });
+@@ -51,9 +53,9 @@ function lineAmountText(price, qty) {
+ 
+ function estimatedTotal(picked, priceMap) {
+   let cents = 0;
+-  for (const name of Object.keys(picked)) {
+-    const qty = parseQty(picked[name]);
+-    const meta = priceMap[name];
++  for (const id of Object.keys(picked)) {
++    const qty = parseQty(picked[id]);
++    const meta = priceMap[id];
+     if (qty === null || !meta) continue;
+     cents += lineCents(meta.price, qty);
+   }
+@@ -62,14 +64,15 @@ function estimatedTotal(picked, priceMap) {
+ 
+ // 提交前本地闸门：返回错误文案，空串为通过（服务端 422 之前先拦下明显无效输入）
+ function validateForSubmit(picked, priceMap) {
+-  for (const name of Object.keys(picked)) {
+-    const meta = priceMap[name];
++  for (const id of Object.keys(picked)) {
++    const meta = priceMap[id];
+     if (!meta) continue;
++    const name = meta.category_name;
+     const isUnit = meta.pricing_type === "unit";
+-    const qty = parseQty(picked[name]);
++    const qty = parseQty(picked[id]);
+     if (qty === null) return `请填写「${name}」的${isUnit ? "数量" : "估重"}`;
+     if (isUnit && !Number.isInteger(qty)) return `「${name}」按件计价，数量需为整数`;
+-    if (!isUnit && !/^\d+(\.\d{1,2})?$/.test(String(picked[name]).trim())) return `「${name}」估重最多两位小数`;
++    if (!isUnit && !/^\d+(\.\d{1,2})?$/.test(String(picked[id]).trim())) return `「${name}」估重最多两位小数`;
+   }
+   return "";
+ }
+@@ -123,11 +126,13 @@ function reconcileAddrSel(addresses, prevSel, manualText) {
+   return list.some((a) => a.id === prevSel) ? prevSel : MANUAL_ADDRESS;
+ }
+ 
+-// 问一问草稿预填：品类在价目 → picked 落数量；不在（价目已换）→ 原样不预填
++// 问一问草稿预填：按 category_id 命中（名字仅作展示）；
++// 草稿 id 不在价目（价目已换）→ 原样不预填；旧版脏 storage 无 id → 静默丢弃，同语义
+ function applyPrefill(picked, prefill, priceMap) {
+-  if (!prefill || !priceMap[prefill.category_name]) return picked;
++  if (!prefill || prefill.category_id == null) return picked;
++  if (!priceMap[prefill.category_id]) return picked;
+   const next = Object.assign({}, picked);
+-  next[prefill.category_name] = String(prefill.quantity);
++  next[prefill.category_id] = String(prefill.quantity);
+   return next;
+ }
+ 
+diff --git a/scripts/verify-orders.sh b/scripts/verify-orders.sh
+index c22ec5e..707acf0 100644
+--- a/scripts/verify-orders.sh
++++ b/scripts/verify-orders.sh
+@@ -166,8 +166,16 @@ curl -s -X POST -H "X-Openid: verify-smoke-user" -H "Content-Type: application/j
+ import sys, json
+ body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+ assert body['card'] and body['card']['quantity'] == 1, '按件品类应出数量 1 草稿卡片'
++assert isinstance(body['card']['category_id'], int), '0.12.0 卡片必须带整数 category_id'
++print(body['card']['category_id'])
++" > /tmp/verify-card-id.txt
++CARD_CID=$(cat /tmp/verify-card-id.txt)
++curl -s "$BASE/api/prices/today" | "$PY" -c "
++import sys, json
++ids = {i['category_id'] for i in json.load(sys.stdin)['items']}
++assert $CARD_CID in ids, '卡片 category_id 必须属于当日价目'
+ "
+-rm -f "$ASK_JSON"
++rm -f "$ASK_JSON" /tmp/verify-card-id.txt
+ test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' "$BASE/api/agent/chat" -d '{"message":"x"}')" = "401"
+ LONG_MSG=$(printf 'x%.0s' $(seq 1 201))
+ test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'X-Openid: verify-smoke-user' -H 'Content-Type: application/json' "$BASE/api/agent/chat" -d "{\"message\":\"$LONG_MSG\"}")" = "422"
+@@ -244,6 +252,7 @@ node "$ROOT/miniprogram/scripts/test-mine-view.mjs"
+ node "$ROOT/miniprogram/scripts/test-mine-page.mjs"
+ node "$ROOT/miniprogram/scripts/test-ask-page.mjs"
+ node "$ROOT/miniprogram/scripts/test-sell-address.mjs"
++node "$ROOT/miniprogram/scripts/test-sell-prefill.mjs"
+ node "$ROOT/miniprogram/scripts/test-site.mjs"
+ 
+ echo "ORDERS SLICE VERIFICATION PASSED"
+diff --git a/server/app/routers/categories.py b/server/app/routers/categories.py
+index 247765b..068d8e6 100644
+--- a/server/app/routers/categories.py
++++ b/server/app/routers/categories.py
+@@ -57,7 +57,10 @@ def _ref_counts(db: Session) -> dict[int, dict[str, int]]:
+ 
+ 
+ def _check_name_taken(db: Session, name: str, parent_id: int | None, exclude_id: int | None = None) -> None:
+-    """撞名检查：大类间不可同名；叶子名全站唯一（下单页按名选品/问一问按名命中，跨大类同名会让小程序选错品）。"""
++    """撞名检查：大类间不可同名；叶子名全站唯一。
++    0.12.0 起下单页已按 category_id 选品（名字仅展示），此约束不再为选品正确性兜底，
++    保留为数据卫生约束：价目/结算台/问一问回复全按名展示，同名会人眼串行；
++    且与 seed 全局 upsert、问一问按名 containment 匹配语义对齐。"""
+     stmt = select(Category).where(Category.name == name)
+     stmt = stmt.where(Category.parent_id.is_(None) if parent_id is None else Category.parent_id.isnot(None))
+     for existing in db.scalars(stmt):
+diff --git a/server/tests/test_categories.py b/server/tests/test_categories.py
+index e583228..d409c8d 100644
+--- a/server/tests/test_categories.py
++++ b/server/tests/test_categories.py
+@@ -84,7 +84,7 @@ def test_create_leaf_validations(client, db_connection):
+         "name": "测试校验叶子", "parent_id": parent["id"],
+     })
+     assert resp.status_code == 422
+-    # 叶子名全站唯一：另一大类下同名也 422（下单页按名选品，跨大类同名会选错品）
++    # 叶子名全站唯一：另一大类下同名也 422（0.12.0 起下单页按 id 选品，此为展示一致性数据卫生约束，见 categories._check_name_taken）
+     parent2 = _create_category(client, "测试校验大类贰")
+     resp = client.post("/api/categories", headers=ADMIN, json={
+         "name": "测试校验叶子", "parent_id": parent2["id"],
+@@ -148,10 +148,14 @@ def test_update_pricing_type_keeps_historical_list_untouched(client, db_connecti
+ 
+     category = _make_leaf_with_price(db_connection, "测试历史不改")
+     today = date.today()
+-    yesterday = today - timedelta(days=1)
+-    # 把价目挪到昨天（模拟「今日无价目、最近历史为昨天」）
++    # 开发库有 verify 脚本残留的往日价目（effective_date 唯一），往回找第一个空闲日期
++    taken = set(db_connection.scalars(select(PriceList.effective_date)))
++    past = today - timedelta(days=1)
++    while past.isoformat() in taken:
++        past -= timedelta(days=1)
++    # 把价目挪到过去（模拟「今日无价目、最近历史为昨天」）
+     price_list = db_connection.scalar(select(PriceList).where(PriceList.effective_date == today.isoformat()))
+-    price_list.effective_date = yesterday.isoformat()
++    price_list.effective_date = past.isoformat()
+     db_connection.flush()
+ 
+     assert client.put(f"/api/categories/{category.id}", headers=ADMIN, json={
