@@ -9,7 +9,7 @@ from app.agent.providers import DEFAULT_MODEL
 from app.config import Settings
 from app.models.entities import SiteSettings
 
-USER = {"X-Openid": "llm-fallback-user"}
+USER = {"Authorization": "Bearer mock-llm-fallback-user"}
 
 
 def _settings_full() -> Settings:

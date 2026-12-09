@@ -15,7 +15,10 @@ cd "$ROOT/server"
 ./.venv/Scripts/python.exe scripts/seed_categories.py --with-demo-prices > /dev/null
 
 # 0.13.0：空值 env 覆盖微信凭据（登录 503 契约 hermetic）；LLM key 保留但引擎置 rule，问答不走外网
-env WECHAT_APPID= WECHAT_SECRET= \
+# 0.14.0：注入确定性 SESSION_SECRET，使 Bearer 凭证链可在 hermetic 环境正/负向验收
+# 0.14.0 修复轮：MOCK_LOGIN_ENABLED/TTL 显式钉值——0.14 起 mock 默认关闭，且不得继承根 .env 本地覆盖
+env WECHAT_APPID= WECHAT_SECRET= SESSION_SECRET=verify-session-secret \
+  MOCK_LOGIN_ENABLED=true SESSION_TTL_SECONDS=604800 \
   ./.venv/Scripts/python.exe -m uvicorn app.main:app --port 8010 > /tmp/verify-orders-uvicorn.log 2>&1 &
 UV_PID=$!
 trap 'kill ${UV_PID:-} 2>/dev/null || true' EXIT
@@ -23,27 +26,27 @@ for i in $(seq 1 20); do curl -sf "$BASE/health" > /dev/null 2>&1 && break; slee
 
 # 下单 → 我的订单 → 详情 → 取消 回环
 CID=$(curl -s "$BASE/api/prices/today" | "$PY" -c "import sys,json;items=json.load(sys.stdin)['items'];print(next(i['category_id'] for i in items if i['pricing_type']=='weight'))")
-OID=$(curl -s -X POST -H "X-Openid: verify-smoke-user" -H "Content-Type: application/json" "$BASE/api/orders" \
+OID=$(curl -s -X POST -H "Authorization: Bearer mock-verify-smoke-user" -H "Content-Type: application/json" "$BASE/api/orders" \
   -d "{\"type\":\"dropoff\",\"items\":[{\"category_id\":$CID,\"weight\":\"2.5\"}]}" \
   | "$PY" -c "import sys,json;b=json.load(sys.stdin);assert b['status']=='pending' and b['order_no'].startswith('R');print(b['id'])")
-curl -s -H "X-Openid: verify-smoke-user" "$BASE/api/orders/mine" | grep -q "\"id\":$OID"
-curl -s -H "X-Openid: verify-smoke-user" "$BASE/api/orders/$OID" | grep -q '"weight":"2.50"'
-curl -s -X POST -H "X-Openid: verify-smoke-user" "$BASE/api/orders/$OID/cancel" | grep -q '"status":"cancelled"'
+curl -s -H "Authorization: Bearer mock-verify-smoke-user" "$BASE/api/orders/mine" | grep -q "\"id\":$OID"
+curl -s -H "Authorization: Bearer mock-verify-smoke-user" "$BASE/api/orders/$OID" | grep -q '"weight":"2.50"'
+curl -s -X POST -H "Authorization: Bearer mock-verify-smoke-user" "$BASE/api/orders/$OID/cancel" | grep -q '"status":"cancelled"'
 # 无 openid 401；他人详情 404
 test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/orders/mine")" = "401"
-test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Openid: verify-other-user' "$BASE/api/orders/$OID")" = "404"
+test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer mock-verify-other-user' "$BASE/api/orders/$OID")" = "404"
 
 # 管理端看板/结算回环
 AH="X-Admin-Token: dev-admin-token"
 test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/admin/orders/board")" = "401"
-OID2=$(curl -s -X POST -H "X-Openid: verify-smoke-user" -H "Content-Type: application/json" "$BASE/api/orders" \
+OID2=$(curl -s -X POST -H "Authorization: Bearer mock-verify-smoke-user" -H "Content-Type: application/json" "$BASE/api/orders" \
   -d "{\"type\":\"dropoff\",\"items\":[{\"category_id\":$CID,\"weight\":\"3\"}]}" \
   | "$PY" -c "import sys,json;print(json.load(sys.stdin)['id'])")
 curl -s -H "$AH" "$BASE/api/admin/orders/board" | grep -q "\"id\":$OID2"
 curl -s -X POST -H "$AH" "$BASE/api/admin/orders/$OID2/accept" | grep -q '"status":"accepted"'
 curl -s -X POST -H "$AH" -H "Content-Type: application/json" "$BASE/api/settlements" \
   -d "{\"order_id\":$OID2,\"items\":[{\"category_id\":$CID,\"weight\":\"2.8\"}],\"method\":\"cash\"}" | grep -q '"amount"'
-curl -s -H "X-Openid: verify-smoke-user" "$BASE/api/orders/$OID2" | grep -q '"settled_amount"'
+curl -s -H "Authorization: Bearer mock-verify-smoke-user" "$BASE/api/orders/$OID2" | grep -q '"settled_amount"'
 # 到店散客开单 + 今日摘要（order_no 留给库存回环复用，不重复开单）
 WALKIN_NO=$(curl -s -X POST -H "$AH" -H "Content-Type: application/json" "$BASE/api/settlements" \
   -d "{\"items\":[{\"category_id\":$CID,\"weight\":\"1.5\"}],\"method\":\"wechat_transfer\"}" \
@@ -133,23 +136,50 @@ assert s1['order_no'].startswith('R'), '散客结算必须有 R 单号'
 ADDR_MARK="回环$(date +%s)"
 ADDR_JSON=$(mktemp)
 printf '%s' "{\"tag\":\"验收\",\"text\":\"青山区 验收路 ${ADDR_MARK} 号\",\"contact\":\"验收员 · 13000000000\"}" > "$ADDR_JSON"
-AID=$(curl -s -X POST -H "X-Openid: verify-smoke-user" -H "Content-Type: application/json" --data-binary @"$ADDR_JSON" "$BASE/api/addresses" \
+AID=$(curl -s -X POST -H "Authorization: Bearer mock-verify-smoke-user" -H "Content-Type: application/json" --data-binary @"$ADDR_JSON" "$BASE/api/addresses" \
   | "$PY" -c "import sys,json;print(json.load(sys.stdin)['id'])")
 rm -f "$ADDR_JSON"
 export ADDR_MARK
-curl -s -H "X-Openid: verify-smoke-user" "$BASE/api/addresses" | "$PY" -c "
+curl -s -H "Authorization: Bearer mock-verify-smoke-user" "$BASE/api/addresses" | "$PY" -c "
 import os, sys, json
 mark = os.environ['ADDR_MARK']
 body = json.loads(sys.stdin.buffer.read().decode('utf-8'))  # Windows stdin 默认 GBK，须显式 UTF-8
 hit = [a for a in body['items'] if mark in a['text']]
 assert hit and hit[0]['tag'] == '验收', '本轮新增地址必须出现在列表'
 "
-curl -s -X DELETE -H "X-Openid: verify-smoke-user" "$BASE/api/addresses/$AID" | grep -q '"ok":true'
+curl -s -X DELETE -H "Authorization: Bearer mock-verify-smoke-user" "$BASE/api/addresses/$AID" | grep -q '"ok":true'
 # 删除后 404；无 openid 401
-test "$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H 'X-Openid: verify-smoke-user' "$BASE/api/addresses/$AID")" = "404"
+test "$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H 'Authorization: Bearer mock-verify-smoke-user' "$BASE/api/addresses/$AID")" = "404"
 test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/addresses")" = "401"
+# 0.14.0（V2 会话凭证加固）：裸 openid 直传已移除——伪造/无凭证一律 401
+test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Openid: verify-smoke-user' "$BASE/api/addresses")" = "401"
+test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer forged-token-not-mock' "$BASE/api/addresses")" = "401"
+# Bearer 正通道端到端：现场签发合法 token，取今日价目首个按重品类，完整走一单（下单→mine→取消）
+BEARER_TOKEN=$(cd "$ROOT/server" && ./.venv/Scripts/python.exe -c "from app.session_token import issue_token; print(issue_token('verify-token-user', 'verify-session-secret'))")
+B_CID=$(curl -s "$BASE/api/prices/today" | "$PY" -c "
+import sys, json
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+for it in body['items']:
+    if it['pricing_type'] == 'weight':
+        print(it['category_id']); raise SystemExit
+raise SystemExit('今日价目无按重品类')
+")
+BOID=$(curl -s -X POST -H "Authorization: Bearer $BEARER_TOKEN" -H 'Content-Type: application/json' "$BASE/api/orders" \
+  -d "{\"type\":\"dropoff\",\"items\":[{\"category_id\":$B_CID,\"weight\":\"1.00\"}]}" | "$PY" -c "
+import sys, json
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+print(body['id'])
+")
+# 0.14.0 修复轮：mine 命中必须按数值精确比对——子串 grep 会把 id:42 误配进 id:420
+curl -s -H "Authorization: Bearer $BEARER_TOKEN" "$BASE/api/orders/mine" | "$PY" -c "
+import sys, json
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+ids = [o['id'] for o in body['items']]
+assert $BOID in ids, f'本轮下单 id={$BOID} 必须出现在 mine（实际 {ids}）'
+"
+curl -s -X POST -H "Authorization: Bearer $BEARER_TOKEN" "$BASE/api/orders/$BOID/cancel" | grep -q '"status":"cancelled"'
 # settled_at 随结算出现在订单详情（我的页结算记录依赖）
-curl -s -H "X-Openid: verify-smoke-user" "$BASE/api/orders/$OID2" | grep -q '"settled_at":"20'
+curl -s -H "Authorization: Bearer mock-verify-smoke-user" "$BASE/api/orders/$OID2" | grep -q '"settled_at":"20'
 
 # 0.13.0：问答段前置引擎为 rule（确定性、零外网），结束后按全字段快照还原。
 # 修复轮 F4：必须快照全部四字段——只存 provider 会把用户已配模型/自动刷新清空；
@@ -173,7 +203,7 @@ curl -s -X PUT -H "$AH" -H 'Content-Type: application/json' "$BASE/api/admin/llm
 # 问一问回环（中文 body 走文件；多品类并列 + 按件卡片 + 401 + 超长 422）
 ASK_JSON=$(mktemp)
 printf '%s' '{"message":"纸板和旧空调多少钱"}' > "$ASK_JSON"
-curl -s -X POST -H "X-Openid: verify-smoke-user" -H "Content-Type: application/json" --data-binary @"$ASK_JSON" "$BASE/api/agent/chat" \
+curl -s -X POST -H "Authorization: Bearer mock-verify-smoke-user" -H "Content-Type: application/json" --data-binary @"$ASK_JSON" "$BASE/api/agent/chat" \
   | "$PY" -c "
 import sys, json
 body = json.loads(sys.stdin.buffer.read().decode('utf-8'))  # Windows stdin 默认 GBK，须显式 UTF-8
@@ -184,7 +214,7 @@ rm -f "$ASK_JSON"
 printf '%s' '{"message":"旧空调多少钱"}' > "$ASK_JSON"
 # 0.12.0 审查修复：card.category_id 必须严格等于「旧空调」在当日价目中的 id
 # （type() is int 排除 True==1 蒙混；命令替换传参，不用共享临时文件）。card→预填→下单 id 契约钉进 E2E
-CARD_CID=$(curl -s -X POST -H "X-Openid: verify-smoke-user" -H "Content-Type: application/json" --data-binary @"$ASK_JSON" "$BASE/api/agent/chat" \
+CARD_CID=$(curl -s -X POST -H "Authorization: Bearer mock-verify-smoke-user" -H "Content-Type: application/json" --data-binary @"$ASK_JSON" "$BASE/api/agent/chat" \
   | "$PY" -c "
 import sys, json
 body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
@@ -204,7 +234,7 @@ assert $CARD_CID == ac[0]['category_id'], '卡片 category_id 必须等于所问
 rm -f "$ASK_JSON"
 test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' "$BASE/api/agent/chat" -d '{"message":"x"}')" = "401"
 LONG_MSG=$(printf 'x%.0s' $(seq 1 201))
-test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'X-Openid: verify-smoke-user' -H 'Content-Type: application/json' "$BASE/api/agent/chat" -d "{\"message\":\"$LONG_MSG\"}")" = "422"
+test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Authorization: Bearer mock-verify-smoke-user' -H 'Content-Type: application/json' "$BASE/api/agent/chat" -d "{\"message\":\"$LONG_MSG\"}")" = "422"
 
 # 登录与问一问引擎回环（0.13.0；微信凭据已清空 → 登录 503 契约 hermetic；引擎前置 rule → 问答零外网）
 test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' "$BASE/api/auth/login" -d '{"code":"x"}')" = "503"
@@ -221,7 +251,7 @@ test "$(curl -s -o /dev/null -w '%{http_code}' -H "$AH" "$BASE/api/admin/llm/mod
 # rule 模式问答必须走规则引擎（150 为种子旧空调价）
 ASK_JSON=$(mktemp)
 printf '%s' '{"message":"旧空调多少钱"}' > "$ASK_JSON"
-curl -s -X POST -H "X-Openid: verify-smoke-user" -H "Content-Type: application/json" --data-binary @"$ASK_JSON" "$BASE/api/agent/chat"   | "$PY" -c "
+curl -s -X POST -H "Authorization: Bearer mock-verify-smoke-user" -H "Content-Type: application/json" --data-binary @"$ASK_JSON" "$BASE/api/agent/chat"   | "$PY" -c "
 import sys, json
 body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
 assert '150' in body['reply'], 'rule 模式必须走规则引擎报价'

@@ -1,5 +1,47 @@
 # CHANGELOG
 
+## [0.14.0-session-token] - 2026-12-09
+
+### 功能
+- **会话凭证加固（V2 首位，0.13.0 三镜一致 high 的驳回登记项落地）**：裸 `X-Openid` 直传头移除，受保护端点（订单×4/地址×3/问一问×1）只认 `Authorization: Bearer <token>`；token 为纯 stdlib HMAC-SHA256 签名（`v1.b64(payload).b64(sig)`，payload = openid+iat+exp，7 天有效），无状态无表无迁移，吊销 = 轮换 `SESSION_SECRET`
+- **登录回执扩展**：`POST /api/auth/login` 从 `{openid}` → `{openid, token, expires_in}`；session_key 依旧不落库不进响应
+- **密钥闸**：`SESSION_SECRET` 未配置 → 登录与 Bearer 端点同返 503（不静默降级回裸 openid）；`SESSION_TTL_SECONDS` 默认 604800 可覆盖
+- **mock 开发并行**：`Authorization: Bearer mock-xxxx` 免验签直通（`mock_login_enabled` 闸保留），DevTools 秒进与 10 个测试文件、verify 脚本的迁移成本归零——16 处头常量整体从 `X-Openid: verify-smoke-user` 迁为 Bearer mock 形态
+- **小程序凭证双键**：`session_token`（请求唯一凭证）+ `openid`（展示锚）；F8 迟到 401/F11 异常成功体/F12 mock 残留清理全部改按凭证键；登录回执缺 token 的旧形态明确拒绝
+- **verify-orders.sh**：uvicorn 注入确定性 `SESSION_SECRET`；新增伪造/无凭证/旧头 → 401 断言 + 现场签发 Bearer 完整走一单（下单→mine→取消）正通道
+
+### 设计原理
+- **无状态签名而非会话表**：单店单管理员，无逐用户吊销诉求；无表 = 无迁移、无清理作业、无新查询面；应急吊销由整钥轮换承接（DEPLOYMENT 文档化）
+- **mock 也走 Authorization 头**：头名全站只此一个，服务端按 `mock-` 前缀分流免验签——避免双头并存的双解析面，开发与生产形态同构
+- **503 而非临时密钥兜底**：未配密钥时显式失败，杜绝「临时密钥被误带上线、重启全员掉线」的静默事故
+
+### 注意事项
+- **升级迁移**：旧版小程序缓存的 openid 会 401 → 自动跳登录页重登一次即可；服务端必须先配 `SESSION_SECRET` 再发版；**服务端回滚 V1 前须确认 `MOCK_LOGIN_ENABLED=true`**，否则新版客户端全量 401
+- 测试基线：pytest 156→165（新增 test_session_token 7 用例 + 登录/闸/Bearer 端到端）；mjs 13 不变（内部断言升级）；vitest 60 不变；verify PASSED
+- `SESSION_SECRET` 与 `ADMIN_TOKEN` 同级保密，只入 gitignored .env
+- 已知限制：无逐用户吊销（整钥轮换）；token 过期即 401 走现有重登流，无刷新端点
+
+### 审查修复轮（0.14.0 三镜对抗审查：3 high / 6 medium / 3 low 共识，全部落地）
+
+**High（三镜/两镜共识）**
+1. **mock 闸默认关闭**：`mock_login_enabled` 默认 `True` → `False`（防生产漏配开免验签旁路）；conftest/verify 脚本/根 .env 三处显式钉值，测试与冒烟不再继承机子 .env
+2. **HTTPS 前置**：真实登录部署必须终结于 HTTPS（凭证 7 天可复用）；DEPLOYMENT 拓扑段加醒目要求，DevTools HTTP 仅限 mock 开发
+3. **成对升降级文档**：0.14 客户端只发 Authorization、V1 服务端只认 X-Openid，双向不兼容——迁移段重写为「服务端+客户端成对回退」，仅切 mock 闸救不回任一向
+
+**Medium**
+4. 登录守卫前移至 `_exchange` 之前（code 一次性，不得先烧再 503）+ 空白密钥 strip 校验 + 非正 TTL 503（F-suite 新增用例证明 `_exchange` 未被触碰）
+5. qa/ 三个预览生成器（ask/mine/orders-flow）X-Openid 残留 → `Bearer mock-preview-user`
+6. mock 老客户端升级沿用过期缓存 openid 换身份（订单「丢失」）→ `ensureLogin` 兼容 0.13 单键缓存；反向清除 mock 模式残留的真实签名凭证（本地空密钥验签必 503）
+7. 登录双键写入原子化：二次写库抛错 → 清双键 reject，杜绝半写登录态
+8. verify 冒烟钉 `MOCK_LOGIN_ENABLED=true SESSION_TTL_SECONDS=604800`；`BOID` 断言改数值精确比对（子串 `:42` 曾可误配 `:420`）
+
+**Low**
+9. `Authorization` 方案名大小写不敏感（RFC 9110：`bearer`/`Bearer` 等价，凭证字节原样）
+10. mjs 用例双键同播 + 断言传请求实际带 `Authorization: Bearer` 头（曾单键播种致清理断言空转）
+11. ~~intent 文档 payload 键名~~ 驳回：仅审查输入文档笔误，发行实现 issuer/verifier 自洽
+
+**驳回登记**：TTL 上限（无第二个用例）、fixtures 全改签名凭证（过度设计，钉值即可）、iat 键无用论（签发/审计语义自洽）
+
 ## [0.13.0-real-login-llm-providers] - 2026-12-09
 
 ### 功能

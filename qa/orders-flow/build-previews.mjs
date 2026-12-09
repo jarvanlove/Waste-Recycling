@@ -10,7 +10,7 @@ const { groupByStatus, summaryLine, methodLine, statusMeta, timeText } = require
 const config = require("../../miniprogram/config.js");
 
 const BASE = "http://localhost:8000";
-const HEADERS = { "X-Openid": "preview-user" };
+const HEADERS = { "Authorization": "Bearer mock-preview-user" };
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const wxss = (page) =>

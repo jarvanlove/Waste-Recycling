@@ -12,7 +12,7 @@ from app.agent.tools import TOOL_SPECS
 from app.config import Settings
 from app.models.entities import Category, PriceChangeLog, PriceItem, PriceList, SiteSettings
 
-USER = {"X-Openid": "test-openid-agent"}
+USER = {"Authorization": "Bearer mock-test-openid-agent"}
 
 
 def _clear(db: Session) -> None:

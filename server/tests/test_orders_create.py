@@ -18,7 +18,7 @@ from app.models.entities import (
 )
 
 OPENID = "test-openid-alice"
-H = {"X-Openid": OPENID}
+H = {"Authorization": "Bearer mock-" + OPENID}
 
 
 def _clear(db: Session) -> None:
@@ -110,8 +110,10 @@ def test_create_pickup_order_snapshots_today_price(client, db_connection):
     assert a["unit"] == "台"
     assert body["total_estimated"] == "160.00"
 
-    # 用户按 openid 落库
-    assert db_connection.scalar(select(func.count()).select_from(User).where(User.openid == OPENID)) == 1
+    # 用户按 openid 落库（0.14.0：认证身份 = mock- 前缀 + 原 openid）
+    assert db_connection.scalar(
+        select(func.count()).select_from(User).where(User.openid == f"mock-{OPENID}")
+    ) == 1
 
 
 def test_create_dropoff_order_without_address(client, db_connection):

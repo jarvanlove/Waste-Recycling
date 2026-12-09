@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 const BASE = "http://localhost:8000";
-const HEADERS = { "X-Openid": "preview-user", "Content-Type": "application/json" };
+const HEADERS = { "Authorization": "Bearer mock-preview-user", "Content-Type": "application/json" };
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const wxss = (page) =>

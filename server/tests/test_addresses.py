@@ -15,7 +15,7 @@ from app.models.entities import (
 )
 
 ADMIN = {"X-Admin-Token": "test-admin-token"}
-H = {"X-Openid": "test-openid-addr"}
+H = {"Authorization": "Bearer mock-test-openid-addr"}
 
 
 def _clear(db: Session) -> None:
@@ -70,7 +70,7 @@ def test_address_ownership_and_auth(client, db_connection):
     _clear(db_connection)
     aid = client.post("/api/addresses", headers=H,
                       json={"tag": "家", "text": "某址", "contact": "某人"}).json()["id"]
-    other = {"X-Openid": "test-openid-other"}
+    other = {"Authorization": "Bearer mock-test-openid-other"}
     assert client.get("/api/addresses", headers=other).json()["items"] == []
     assert client.delete(f"/api/addresses/{aid}", headers=other).status_code == 404, "他人地址 404 不泄露存在性"
     assert client.get("/api/addresses").status_code == 401

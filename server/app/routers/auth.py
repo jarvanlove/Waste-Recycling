@@ -1,7 +1,8 @@
 """真实微信登录（0.13.0）：POST /api/auth/login 为纯凭证交换端点。
 
 - 未配置 WECHAT_APPID/WECHAT_SECRET → 503；微信 errcode 40029/45011 → 422；其余 errcode/网络错 → 502
-- 成功只回 {openid}：session_key 不落库、不进响应、不写日志（日志只记 errcode）
+- 成功回 {openid, token, expires_in}：session_key 不落库、不进响应、不写日志（日志只记 errcode）；
+  token 为服务端 HMAC 签名会话凭证（0.14.0），客户端此后只凭 token 访问受保护端点
 - 端点零写库副作用：首访建档仍由 get_current_user 惰性完成（复用其并发安全逻辑）
 - _exchange 独立成函数便于 monkeypatch 注入假传输
 """
@@ -12,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.config import Settings, get_settings
+from app.session_token import issue_token
 
 router = APIRouter()
 
@@ -26,6 +28,8 @@ class LoginIn(BaseModel):
 
 class LoginOut(BaseModel):
     openid: str
+    token: str
+    expires_in: int
 
 
 def _exchange(appid: str, secret: str, code: str) -> dict:
@@ -48,6 +52,12 @@ def _exchange(appid: str, secret: str, code: str) -> dict:
 def login(payload: LoginIn, settings: Settings = Depends(get_settings)) -> LoginOut:
     if not settings.wechat_appid or not settings.wechat_secret:
         raise HTTPException(503, "服务端未配置微信凭据（WECHAT_APPID/WECHAT_SECRET）")
+    # 0.14.0 修复轮：签名配置守卫必须前置在 _exchange 之前——微信 code 一次性，
+    # 不得先烧 code 再发现签不了 token；空白密钥/非正 TTL 同属配置事故，同返 503
+    if not settings.session_secret.strip():
+        raise HTTPException(503, "服务端未配置会话密钥（SESSION_SECRET）")
+    if settings.session_ttl_seconds <= 0:
+        raise HTTPException(503, "会话时长配置异常（SESSION_TTL_SECONDS 必须为正数）")
     try:
         data = _exchange(settings.wechat_appid, settings.wechat_secret, payload.code)
     except (httpx.HTTPError, ValueError) as exc:  # ValueError: 微信回了非 JSON
@@ -64,4 +74,8 @@ def login(payload: LoginIn, settings: Settings = Depends(get_settings)) -> Login
     openid = data.get("openid")
     if not isinstance(openid, str) or not openid:
         raise HTTPException(502, "微信登录响应缺少 openid")
-    return LoginOut(openid=openid)
+    return LoginOut(
+        openid=openid,
+        token=issue_token(openid, settings.session_secret, ttl=settings.session_ttl_seconds),
+        expires_in=settings.session_ttl_seconds,
+    )

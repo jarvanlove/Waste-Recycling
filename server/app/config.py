@@ -14,8 +14,13 @@ class Settings(BaseSettings):
     # 微信小程序（code2session，0.13.0）：空 = 未配置，/api/auth/login 返回 503
     wechat_appid: str = ""
     wechat_secret: str = ""
-    # mock 登录闸（0.13.0）：True = 开发期放行 mock- 前缀 openid；生产 .env 置 false
-    mock_login_enabled: bool = True
+    # mock 登录闸（0.13.0）：True = 放行 mock- 前缀免验签直通；默认 False（0.14.0 修复轮：
+    # 防生产漏配开旁路），开发 .env 显式置 true
+    mock_login_enabled: bool = False
+    # 会话凭证签名密钥（0.14.0，V2 加固）：空 = 登录与 Bearer 受保护端点返 503；
+    # 生产必须强随机（secrets.token_hex(32)），轮换即全量会话吊销
+    session_secret: str = ""
+    session_ttl_seconds: int = 604800
     # LLM 供应商（0.13.0）：key 只走 .env 不落库；模型选择走 site_settings 单例
     minimax_api_key: str = ""
     minimax_base_url: str = ""

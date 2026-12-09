@@ -17,7 +17,7 @@ from app.models.entities import (
 )
 
 ADMIN = {"X-Admin-Token": "test-admin-token"}
-USER = {"X-Openid": "test-openid-board"}
+USER = {"Authorization": "Bearer mock-test-openid-board"}
 
 
 def _clear(db: Session) -> None:
