@@ -1,0 +1,8 @@
+<view class="page">
+  <view class="brand">昨日仓</view>
+  <view class="slogan">旧物有新归，仓里有昨日</view>
+  <view class="note">登录后可下单交售、查价、问一问</view>
+  <view class="login-btn {{loading ? 'login-btn-off' : ''}}" bindtap="onLogin">
+    {{loading ? "登录中…" : "微信一键登录"}}
+  </view>
+</view>

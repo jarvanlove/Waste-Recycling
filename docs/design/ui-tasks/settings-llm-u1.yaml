@@ -1,0 +1,63 @@
+schema_version: 1
+id: settings-llm-u1
+title: 设置页「问一问引擎」区块（0.13.0）：供应商自绘 radio + 主备模型输入 + 建议 chips + 自动刷新自绘 switch
+ui_level: U1
+stage: verification
+created_at: '2026-12-09T00:00:00+08:00'
+updated_at: '2026-12-09T00:00:00+08:00'
+scope:
+  routes: []
+  states:
+  - default
+  - loading
+  - disabled
+  - error
+  viewports:
+  - 1440x900
+  - 390x844
+design_authority:
+  owner: TODO
+  sources: []
+  approved_direction: ''
+visual_direction:
+  id: dir-1-liubai-trust
+  name: 留白信任
+  tier: approved-baseline
+  selection: project_baseline
+  selection_note: ''
+  baseline_change: false
+skill_governance:
+  requested_skill: ''
+  automatic_skills:
+  - project-ui-rules
+  - ui-visual-direction-registry
+  - ui-accessibility-check
+  - ui-screenshot-check
+  explicit_skills: []
+constraints:
+  allow_new_dependencies: false
+  baseline_update_requires_approval: true
+approvals:
+  visual_direction: not_required
+  design_rfc: not_required
+  release: pending
+evidence:
+  screenshots:
+  - qa/settings-llm/impl-settings-llm.png
+  - qa/settings-llm/impl-settings-llm-section.png
+  - qa/settings-llm/impl-settings-llm-chips.png
+  visual_qa_report: qa/settings-llm/visual-qa.md
+  accessibility_reports:
+  - qa/settings-llm/visual-qa.md
+  notes:
+  - at: '2026-12-09T11:00:00+08:00'
+    note: 截图：uvicorn 8000（真 .env 凭据）+ vite 5173 真数据态；chips 截图为真实官方 /v1/models 返回（MiniMax-M4 最新 / deepseek-v4-pro）
+  - at: '2026-12-09T11:00:00+08:00'
+    note: UI 铁律合规：radio/switch 全部自绘（radio-item-off/radio-text、switch-dot/switch-dot-on），键盘可达；供应商未配置时 radio disabled + 提示；chips 点击回填模型输入
+  - at: '2026-12-09T11:00:00+08:00'
+    note: 交互证据 = settings-llm.test.ts 9 用例（渲染/disabled/chips 回填值断言 F15/PUT payload/规则模式禁用输入/失败不落已保存态/切供应商清空双槽 F5/双家独立刷新 F7b）
+requirements:
+  requires_ui_contract: true
+  requires_direction_approval: false
+  requires_visual_evidence: true
+  description: 设置页内新区块，复用 settings-u1 语言：样式零新增 hex（--pine/--ink/--ink-soft/--paper/--hairline-soft），自绘控件先例同 LedgerView/SettingsView。

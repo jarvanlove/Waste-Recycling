@@ -14,7 +14,9 @@ cd "$ROOT/server"
 ./.venv/Scripts/alembic.exe current 2>/dev/null | grep -q "(head)"
 ./.venv/Scripts/python.exe scripts/seed_categories.py --with-demo-prices > /dev/null
 
-./.venv/Scripts/python.exe -m uvicorn app.main:app --port 8010 > /tmp/verify-orders-uvicorn.log 2>&1 &
+# 0.13.0：空值 env 覆盖微信凭据（登录 503 契约 hermetic）；LLM key 保留但引擎置 rule，问答不走外网
+env WECHAT_APPID= WECHAT_SECRET= \
+  ./.venv/Scripts/python.exe -m uvicorn app.main:app --port 8010 > /tmp/verify-orders-uvicorn.log 2>&1 &
 UV_PID=$!
 trap 'kill ${UV_PID:-} 2>/dev/null || true' EXIT
 for i in $(seq 1 20); do curl -sf "$BASE/health" > /dev/null 2>&1 && break; sleep 0.5; done
@@ -149,6 +151,25 @@ test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/addresses")" = "401"
 # settled_at 随结算出现在订单详情（我的页结算记录依赖）
 curl -s -H "X-Openid: verify-smoke-user" "$BASE/api/orders/$OID2" | grep -q '"settled_at":"20'
 
+# 0.13.0：问答段前置引擎为 rule（确定性、零外网），结束后按全字段快照还原。
+# 修复轮 F4：必须快照全部四字段——只存 provider 会把用户已配模型/自动刷新清空；
+# 且中断（断言失败退出）会把 rule 留在库里，故恢复逻辑挂进 EXIT trap。
+LLM_SNAPSHOT=$(mktemp)
+curl -s -H "$AH" "$BASE/api/admin/llm/settings" > "$LLM_SNAPSHOT"
+restore_llm() {
+  [ -s "$LLM_SNAPSHOT" ] || return 0
+  "$PY" -c "
+import sys, json
+body = json.loads(open(sys.argv[1], encoding='utf-8').read())
+print(json.dumps({k: body[k] for k in ('llm_provider', 'llm_primary_model', 'llm_backup_model', 'llm_auto_refresh')}, ensure_ascii=False))
+" "$LLM_SNAPSHOT" > "$LLM_SNAPSHOT.restore" 2>/dev/null || return 0
+  curl -s -X PUT -H "$AH" -H 'Content-Type: application/json' "$BASE/api/admin/llm/settings" \
+    --data-binary @"$LLM_SNAPSHOT.restore" > /dev/null 2>&1 || true
+}
+trap 'restore_llm; kill ${UV_PID:-} 2>/dev/null || true' EXIT
+curl -s -X PUT -H "$AH" -H 'Content-Type: application/json' "$BASE/api/admin/llm/settings" \
+  -d '{"llm_provider":"rule","llm_primary_model":"","llm_backup_model":"","llm_auto_refresh":false}' | grep -q '"llm_provider":"rule"'
+
 # 问一问回环（中文 body 走文件；多品类并列 + 按件卡片 + 401 + 超长 422）
 ASK_JSON=$(mktemp)
 printf '%s' '{"message":"纸板和旧空调多少钱"}' > "$ASK_JSON"
@@ -184,6 +205,39 @@ rm -f "$ASK_JSON"
 test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' "$BASE/api/agent/chat" -d '{"message":"x"}')" = "401"
 LONG_MSG=$(printf 'x%.0s' $(seq 1 201))
 test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'X-Openid: verify-smoke-user' -H 'Content-Type: application/json' "$BASE/api/agent/chat" -d "{\"message\":\"$LONG_MSG\"}")" = "422"
+
+# 登录与问一问引擎回环（0.13.0；微信凭据已清空 → 登录 503 契约 hermetic；引擎前置 rule → 问答零外网）
+test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' "$BASE/api/auth/login" -d '{"code":"x"}')" = "503"
+curl -s -H "$AH" "$BASE/api/admin/llm/settings" | "$PY" -c "
+import sys, json
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))  # Windows stdin 默认 GBK，须显式 UTF-8
+assert body['llm_provider'] == 'rule', '问答段前置 rule 引擎'
+assert type(body['llm_auto_refresh']) is bool and body['llm_auto_refresh'] is False, '布尔严格类型'
+assert body['minimax_configured'] is True and body['deepseek_configured'] is True, '.env 双 key 在场'
+assert 'sk-' not in json.dumps(body), 'key 绝不外泄'
+"
+# 非法 provider 422（QUERY pattern 校验）
+test "$(curl -s -o /dev/null -w '%{http_code}' -H "$AH" "$BASE/api/admin/llm/models?provider=openai")" = "422"
+# rule 模式问答必须走规则引擎（150 为种子旧空调价）
+ASK_JSON=$(mktemp)
+printf '%s' '{"message":"旧空调多少钱"}' > "$ASK_JSON"
+curl -s -X POST -H "X-Openid: verify-smoke-user" -H "Content-Type: application/json" --data-binary @"$ASK_JSON" "$BASE/api/agent/chat"   | "$PY" -c "
+import sys, json
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+assert '150' in body['reply'], 'rule 模式必须走规则引擎报价'
+"
+rm -f "$ASK_JSON"
+node "$ROOT/miniprogram/scripts/test-login-page.mjs" | grep -q "OK login"
+# 还原问答段前置前的引擎配置：全字段必须与快照一致（F4，含中断路径的 trap 兜底）
+restore_llm
+curl -s -H "$AH" "$BASE/api/admin/llm/settings" | "$PY" -c "
+import sys, json
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))  # Windows stdin 默认 GBK，须显式 UTF-8
+snap = json.loads(open(sys.argv[1], encoding='utf-8').read())
+for k in ('llm_provider', 'llm_primary_model', 'llm_backup_model', 'llm_auto_refresh'):
+    assert body[k] == snap[k], f'恢复后 {k} 必须等于快照原值'
+" "$LLM_SNAPSHOT"
+node "$ROOT/miniprogram/scripts/test-login-page.mjs" | grep -q "OK login"
 
 # 站点信息回环：PUT→GET 回环（中文走文件 + 唯一标记；PUT 401；GET 公开）
 SITE_MARK="验收站$(date +%s)"
@@ -259,5 +313,26 @@ node "$ROOT/miniprogram/scripts/test-ask-page.mjs"
 node "$ROOT/miniprogram/scripts/test-sell-address.mjs"
 node "$ROOT/miniprogram/scripts/test-sell-prefill.mjs"
 node "$ROOT/miniprogram/scripts/test-site.mjs"
+
+# 外网实弹段（可选）：VERIFY_LLM_LIVE=1 时跑真 code2session 契约与官方模型列表（耗 token，默认跳过）
+if [ "${VERIFY_LLM_LIVE:-0}" = "1" ]; then
+  ./.venv/Scripts/python.exe -m uvicorn app.main:app --port 8012 > /tmp/verify-live-uvicorn.log 2>&1 &
+  LIVE_PID=$!
+  trap 'kill ${LIVE_PID:-} ${UV_PID:-} 2>/dev/null || true' EXIT
+  for i in $(seq 1 30); do curl -sf "http://localhost:8012/health" > /dev/null 2>&1 && break; sleep 0.5; done
+  # 假 code：微信 errcode 40029 → 422（登录端点契约：凭证类错误必须可重试语义）
+  test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' "http://localhost:8012/api/auth/login" -d '{"code":"fake-code-0"}')" = "422"
+  for P in minimax deepseek; do
+    curl -s -H "$AH" "http://localhost:8012/api/admin/llm/models?provider=$P" | "$PY" -c "
+import sys, json
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+assert isinstance(body['models'], list) and body['models'], '$P 官方模型列表必须非空'
+assert all(type(m) is str for m in body['models'])
+"
+  done
+  kill "$LIVE_PID" 2>/dev/null || true
+  trap 'kill ${UV_PID:-} 2>/dev/null || true' EXIT
+  echo "LIVE SEGMENT PASSED（真微信/真供应商接口）"
+fi
 
 echo "ORDERS SLICE VERIFICATION PASSED"

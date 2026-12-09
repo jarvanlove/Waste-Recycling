@@ -1,5 +1,44 @@
 # CHANGELOG
 
+## [0.13.0-real-login-llm-providers] - 2026-12-09
+
+### 功能
+- **真实微信登录**：服务端 `POST /api/auth/login`（code2session，httpx timeout 8s；未配置凭据 503，errcode 40029/40163/45011 → 422 透传 errmsg，其他 errcode/网络错 → 502；session_key 不落库不返回不记日志，响应只露 openid）；小程序新增登录页 `pages/login/login`（品牌名+Slogan+微信一键登录按钮，loading/toast 态），`auth.js` 拆 mock/真登录双分支（`loginWithWechat()`/`clearLogin()`），`app.js` onLaunch 三路分流（mock→ensureLogin / storage 命中→直接用 / 否则跳登录页），`request.js` 401 时清 openid 并跳登录页；`mock_login_enabled` 服务端开关控制 mock- 前缀 openid（默认开，关闭即 401）
+- **LLM 多供应商（MiniMax 主 / DeepSeek 备 / 规则兜底）**：`SiteSettings` +4 列（`llm_provider` CHECK IN minimax/deepseek/rule、`llm_primary_model`、`llm_backup_model`、`llm_auto_refresh`，迁移 c4d8e2a61f09）；key/base 只走 .env 不落库；独立 `/api/admin/llm` 端点（GET/PUT settings 只回 configured 布尔、绝不外泄 key；GET /models 从官方 OpenAI 兼容 /v1/models 拉取并过滤 embedding/moderation 等非 chat 项，24h 进程缓存）；引擎主备降级链 `answer_with_candidates`（主失败记日志→备→全失败回规则引擎，`agent.chat()` 改走 Depends(get_settings) 修复 0.10.0 起 DI 旁路）；模型解析顺序：用户指定 > 官方最新（auto_refresh）> 静态默认（MiniMax-M4）
+- **管理端设置页「问一问引擎」区块**：供应商三选自绘 radio（未配置 disabled+提示：119元token套餐/纯API按量/不花token）、主备模型输入（留空=默认最新）+ 官方模型建议 chips 点击回填、自动拉新自绘 switch（慎开警告）、key 配置状态行、刷新可选模型/保存引擎配置按钮；保存走独立 PUT 与站点信息互不误踩
+- **测试**：pytest 129→156（test_auth_login 6 + test_llm_fallback 10 + test_site_llm_fields 9 + mock 开关并入 + 修复轮新增 5）；vitest 52→60（settings-llm 9 用例）；mjs 12→13（test-login-page 全链路 + F8/F11/F12 回归）；verify-orders.sh 新增登录契约段（503/422）、LLM settings 断言段（rule 前置+全字段快照恢复、'sk-' 不外泄）、`VERIFY_LLM_LIVE=1` 真实外网段（假 code→422 透传、两家 /v1/models 非空）
+
+### 审查修复轮（2026-12-09，codex ×3 判定 CONTESTED）
+
+- **F2（high）**：静态默认 `deepseek-chat` 已于 2026-07-24 官方停用 → 改 `deepseek-flash`（2026-12-09 实测在列）；此前 MiniMax 故障时备用必败
+- **F3**：ChatClient 工具续轮丢 `reasoning_content`（MiniMax-M4 要求、DeepSeek 思考模式缺省 400）→ 续轮 assistant 消息回传该字段 + 单测钉死
+- **F4**：verify 脚本只还原 provider、清空用户已配模型/开关，中断还留 rule 在库 → 全字段快照 + EXIT trap 恢复 + 恢复后逐字段断言
+- **F5**：设置页切换主用供应商会把两个模型名发给错误的对方 → 切换即清空双模型槽（留空=默认最新，chips 重选）+ 单测
+- **F6**：问答链主备串行前先解析两家模型，故障备方目录超时拖累健康主用 → 候选工厂惰性化（备方模型解析/client 构造推迟到主用失败后），新增「主用成功不构造备方」单测
+- **F7**：手动刷新命中 24h 缓存拿不到目录变更；设置页两家全成全败 → `/models?refresh=1` 旁路缓存（含缓存穿透测试）+ 设置页两家独立获取、失败方提示、成功方结果保留
+- **F8**：迟到 401 清掉刚登录的新身份再踢回登录页 → request 记录发请求时会话版本，身份已变则不清不跳 + 双路径单测
+- **F9**：httpx INFO 日志记录完整 URL（code2session 的 AppSecret/code 在查询串）→ main.py 启动提级 httpx logger 到 WARNING
+- **F10**：微信回数组/数字 openid、models 回 `data:null` 裸抛 500；坏目录还缓存 24h → 结构校验映射 502、坏结果不缓存 + 三组单测
+- **F11**：登录 200 但 body 为 null → Promise 挂死页面卡「登录中」→ 成功体 shape 校验，异常 reject + 单测
+- **F12**：mock→real 切换沿用旧 mock 身份缓存 → `cachedIdentity()` 统一判断（app.js 与登录页共用），真实模式见 mock- 前缀即清 + 单测
+- **F13**：SDK 默认重试 2 次，主备串行最坏 ~90s 超小程序 60s 预算 → ChatClient timeout 15→12s、max_retries=1（最坏 ≈48s）
+- **F14**：DEPLOYMENT.md/.env.example 仍写 OPENAI_*，升级静默失 LLM → 文档迁移段 + 新变量表
+- **F15/F16**：chips 回填测试补值断言；保存中禁用模型输入/开关/radio 防回包覆盖新编辑
+- **驳回登记（V2/不修）**：业务接口凭 X-Openid 无服务端会话凭证（V1 单店局域网计划内简化，**V2 加固首位**：换码签发可核验会话）；单例 upsert 并发撞主键（site.py 同先例）；DeepSeek 目录未承诺 newest-first（留空语义靠 auto_refresh+静态兜底，用户可手动指定）；真机换码/备用带工具实聊属用户侧冒烟；clearLogin/answer_with_llm 包装清理
+
+### 设计原理
+- **LLM 配置独立端点而非扩 /api/site**：站点 PUT 单例全列覆写，两区块同端点会互踩；GET /api/site 公开，LLM 字段不该公开——独立 require_admin 路由零副作用
+- **provider 语义 = 主用供应商**（另一家自动为备）而非 auto/minimax/deepseek 三分支：用户心智「主用谁」直接映射配置，备链自动成立；rule = 纯规则不花 token
+- **模型不写死**：留空 = 各家默认最新（官方 /v1/models 实时取），auto_refresh 提供第二道保险；静态 DEFAULT_MODEL 只是离线兜底（MiniMax-M4，2026-12-09 实测官方列表最新）
+- **登录页 + MOCK 并行**：DevTools MOCK_LOGIN=true 秒进不受影响（mjs 全绿保证），真机走登录页；服务端 mock_login_enabled 开关让上线时可一键关 mock
+
+### 注意事项
+- **凭据铁律**：真实 AppID/AppSecret 与 MiniMax/DeepSeek key 只入 gitignored 根 .env，绝不提交推送（tracked 扫描干净，值不落入任何入库文件）；AppSecret 正式启用前建议重置；小程序真 AppID 走 gitignored project.private.config.json（9200e8f），tracked project.config.json 保持 touristappid
+- **llm.py PUT db.commit() 逃逸测试事务回滚**（与 site.py 同先例）：测试断言默认值前须显式归位 site 行（`_reset_site_row`/`_set_site`），LLM 路径测试不依赖库内现状
+- **pydantic-settings 会读根 .env**：测试构造 Settings 必须显式清空 wechat/minimax/deepseek 字段，否则真实 key 泄漏进测试（实测曾打到真 MiniMax API）
+- 真机冒烟（真 code 换 openid、MiniMax 真实对话）为用户侧事项，约定不代办
+- code2session 外网依赖：局域网不可达时 503/502 语义明确，MOCK 路径不受影响
+
 ## [0.12.1-brand-yesterday-barn] - 2026-12-09
 
 ### 功能

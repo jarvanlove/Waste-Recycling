@@ -97,10 +97,8 @@ def _tool_match(query: str, items: list[dict]) -> list[dict]:
     return hits
 
 
-def answer_with_llm(message: str, items: list[dict], client) -> dict:
-    """LLM 生成回复；卡片仍走 answer() 规则匹配。任何 client 异常 → 回退规则引擎。"""
-    if not items:
-        return answer(message, items)
+def _llm_reply(message: str, items: list[dict], client, provider: str) -> str | None:
+    """单次 LLM 调用：tool 循环取文本；任何异常记日志返回 None（交主备链决策）。"""
     tools = [spec for spec in TOOL_SPECS if spec["function"]["name"] == "get_today_prices"]
 
     def execute(name: str, args: dict) -> str:
@@ -124,8 +122,36 @@ def answer_with_llm(message: str, items: list[dict], client) -> dict:
         {"role": "user", "content": (message or "").strip()},
     ]
     try:
-        reply = client.chat(messages, tools=tools, execute=execute)
+        return client.chat(messages, tools=tools, execute=execute)
     except Exception:
-        logging.warning("agent llm failed, fallback to rule engine", exc_info=True)
+        logging.warning("agent llm %s failed, fallback to next", provider, exc_info=True)
+        return None
+
+
+def answer_with_llm(message: str, items: list[dict], client) -> dict:
+    """LLM 生成回复；卡片仍走 answer() 规则匹配。任何 client 异常 → 回退规则引擎。"""
+    if not items:
+        return answer(message, items)
+    reply = _llm_reply(message, items, client, provider="llm")
+    if reply is None:
         return answer(message, items)
     return {"reply": reply, "card": answer(message, items)["card"]}
+
+
+def answer_with_candidates(message: str, items: list[dict], factories: list) -> dict:
+    """主备降级链（0.13.0）：按序调用惰性工厂 (provider, client)，全败 → 规则引擎兜底。
+
+    工厂惰性化（对抗审查 F6）：备用供应商的模型解析/目录请求只在主用失败后才发生，
+    健康主用不被故障备方的目录超时拖累；未配置 key 的工厂返回 None 跳过。卡片恒走规则匹配。
+    """
+    if not items:
+        return answer(message, items)
+    for factory in factories:
+        got = factory()
+        if got is None:
+            continue
+        provider, client = got
+        reply = _llm_reply(message, items, client, provider)
+        if reply is not None:
+            return {"reply": reply, "card": answer(message, items)["card"]}
+    return answer(message, items)

@@ -13,9 +13,14 @@ TEST_ADMIN_TOKEN = "test-admin-token"
 def client():
     from app.config import Settings, get_settings
 
+    # 显式清空全部外部凭据：pydantic-settings 对未传字段会回退读根 .env，
+    # 测试必须 hermetic，不得触真 key/真微信接口（0.13.0 起 LLM/登录用例依赖此隔离）
     app.dependency_overrides[get_settings] = lambda: Settings(
         database_url="postgresql+psycopg://waste:waste@localhost:5432/waste_recycling",
         admin_token=TEST_ADMIN_TOKEN,
+        wechat_appid="", wechat_secret="",
+        minimax_api_key="", minimax_base_url="",
+        deepseek_api_key="", deepseek_base_url="",
     )
     yield TestClient(app)
     app.dependency_overrides.pop(get_settings, None)

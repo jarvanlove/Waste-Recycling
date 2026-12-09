@@ -9,6 +9,12 @@ import {
   updateCategory,
   type CategoryItem,
 } from "../api/categories";
+import {
+  fetchLlmModels,
+  fetchLlmSettings,
+  saveLlmSettings,
+  type LlmSettings,
+} from "../api/llm";
 import { fetchSite, saveSite } from "../api/settings";
 
 /* ---------- 站点信息 ---------- */
@@ -57,6 +63,99 @@ async function onSaveSite() {
     ElMessage.error("保存失败，请稍后重试");
   } finally {
     siteSaving.value = false;
+  }
+}
+
+/* ---------- 问一问引擎（0.13.0：主备自动降级，key 在服务器 .env 不落库） ---------- */
+type Provider = "minimax" | "deepseek" | "rule";
+
+const llm = ref<LlmSettings | null>(null);
+const llmSaving = ref(false);
+const llmSavedAt = ref("");
+const llmLoadError = ref("");
+const suggestMap = ref<Record<string, string[]>>({});
+const suggestLoading = ref(false);
+const suggestError = ref("");
+
+const PROVIDER_OPTIONS: { value: Provider; label: string; hint: string }[] = [
+  { value: "minimax", label: "MiniMax 主用", hint: "119 元 token 套餐" },
+  { value: "deepseek", label: "DeepSeek 主用", hint: "纯 API 按量" },
+  { value: "rule", label: "关闭 LLM（纯规则）", hint: "不花 token" },
+];
+
+const otherProvider = computed<Provider>(() =>
+  llm.value && llm.value.llm_provider === "deepseek" ? "minimax" : "deepseek",
+);
+
+function providerDisabled(value: Provider): boolean {
+  if (!llm.value) return true;
+  if (value === "rule") return false;
+  return value === "minimax" ? !llm.value.minimax_configured : !llm.value.deepseek_configured;
+}
+
+async function loadLlm() {
+  try {
+    llm.value = await fetchLlmSettings();
+    llmLoadError.value = "";
+  } catch {
+    llmLoadError.value = "引擎配置加载失败，请确认后端已启动";
+  }
+}
+
+async function onRefreshModels() {
+  if (!llm.value || suggestLoading.value) return;
+  suggestLoading.value = true;
+  suggestError.value = "";
+  // F7b：两家独立获取、互不全成全败——MiniMax 故障时 DeepSeek 的有效结果仍保留
+  const next: Record<string, string[]> = { ...suggestMap.value };
+  let okCount = 0;
+  const failed: string[] = [];
+  await Promise.all((["minimax", "deepseek"] as const).map(async (p) => {
+    const configured = p === "minimax" ? llm.value!.minimax_configured : llm.value!.deepseek_configured;
+    if (!configured) return;
+    try {
+      next[p] = await fetchLlmModels(p, true); // 手动刷新旁路 24h 缓存（F7）
+      okCount += 1;
+    } catch {
+      failed.push(p === "minimax" ? "MiniMax" : "DeepSeek");
+    }
+  }));
+  suggestMap.value = next;
+  if (okCount === 0 && failed.length === 0) {
+    suggestError.value = "未配置任何 API key，无法获取模型列表";
+  } else if (failed.length) {
+    suggestError.value = `${failed.join("、")} 模型列表获取失败（官方接口不可达？），其余结果已保留，可稍后重试`;
+  }
+  suggestLoading.value = false;
+}
+
+function onProviderChange() {
+  // F5：模型名按供应商绑定——切换主用后旧模型名会发给错误的对方（主备互换供应商）。
+  // 切换即清空双槽，让用户按 chips 重选；留空 = 默认最新，语义安全
+  if (llm.value) {
+    llm.value.llm_primary_model = "";
+    llm.value.llm_backup_model = "";
+  }
+}
+
+async function onSaveLlm() {
+  if (!llm.value || llmSaving.value) return;
+  llmSaving.value = true;
+  try {
+    llm.value = await saveLlmSettings({
+      ...llm.value,
+      llm_primary_model: llm.value.llm_primary_model.trim(),
+      llm_backup_model: llm.value.llm_backup_model.trim(),
+    });
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    llmSavedAt.value = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    ElMessage.success("引擎配置已保存，即时生效");
+  } catch (err) {
+    const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+    ElMessage.error(detail || "保存失败，请稍后重试");
+  } finally {
+    llmSaving.value = false;
   }
 }
 
@@ -262,6 +361,7 @@ defineExpose({ site, items, groups, editing, eName, adding, aName, deleting });
 onMounted(() => {
   loadSite();
   loadCategories();
+  loadLlm();
 });
 </script>
 
@@ -335,6 +435,102 @@ onMounted(() => {
         </button>
         <span v-if="siteSavedAt" class="site-hint">已保存 {{ siteSavedAt }}，小程序即时生效</span>
       </div>
+    </div>
+
+    <!-- 问一问引擎（0.13.0：主用供应商选定后另一家自动为备；key 在服务器 .env） -->
+    <div class="section-head">问一问引擎</div>
+    <div v-if="llmLoadError" class="state">{{ llmLoadError }}</div>
+    <div v-else-if="llm" class="site-form">
+      <div class="site-row">
+        <span class="site-label">引擎</span>
+        <div class="radio-row">
+          <label
+            v-for="opt in PROVIDER_OPTIONS"
+            :key="opt.value"
+            class="radio-item"
+            :class="{ 'radio-item-off': providerDisabled(opt.value) }"
+          >
+            <input
+              v-model="llm.llm_provider"
+              type="radio"
+              class="radio-native"
+              name="llm-provider"
+              :value="opt.value"
+              :disabled="providerDisabled(opt.value) || llmSaving"
+              @change="onProviderChange"
+            />
+            <span class="radio-dot" :class="{ 'radio-dot-on': llm.llm_provider === opt.value }">
+              <span v-if="llm.llm_provider === opt.value" class="radio-inner"></span>
+            </span>
+            <span class="radio-text">{{ opt.label }}<em class="radio-hint">{{ opt.hint }}</em></span>
+          </label>
+        </div>
+      </div>
+      <label class="site-row">
+        <span class="site-label">主用模型</span>
+        <input
+          v-model="llm.llm_primary_model"
+          class="site-input"
+          :disabled="llm.llm_provider === 'rule' || llmSaving"
+          placeholder="留空 = 主方默认最新"
+        />
+      </label>
+      <div v-if="(suggestMap[llm.llm_provider] ?? []).length" class="chip-row">
+        <button
+          v-for="m in suggestMap[llm.llm_provider] ?? []"
+          :key="m"
+          class="chip"
+          @click="llm && (llm.llm_primary_model = m)"
+        >{{ m }}</button>
+      </div>
+      <label class="site-row">
+        <span class="site-label">备用模型</span>
+        <input
+          v-model="llm.llm_backup_model"
+          class="site-input"
+          :disabled="llm.llm_provider === 'rule' || llmSaving"
+          placeholder="留空 = 备方默认最新"
+        />
+      </label>
+      <div v-if="(suggestMap[otherProvider] ?? []).length" class="chip-row">
+        <button
+          v-for="m in suggestMap[otherProvider] ?? []"
+          :key="m"
+          class="chip"
+          @click="llm && (llm.llm_backup_model = m)"
+        >{{ m }}</button>
+      </div>
+      <div class="site-row">
+        <span class="site-label">自动跟随最新</span>
+        <label class="switch-row">
+          <input
+            v-model="llm.llm_auto_refresh"
+            type="checkbox"
+            class="radio-native"
+            :disabled="llm.llm_provider === 'rule' || llmSaving"
+          />
+          <span class="switch-dot" :class="{ 'switch-dot-on': llm.llm_auto_refresh }"></span>
+          <span class="switch-text">每次问答前从官方接口取最新模型（token 套餐慎开）</span>
+        </label>
+      </div>
+      <div class="site-row">
+        <span class="site-label">Key 状态</span>
+        <span class="llm-keys">
+          MiniMax：{{ llm.minimax_configured ? "已配置" : "未配置" }} ·
+          DeepSeek：{{ llm.deepseek_configured ? "已配置" : "未配置" }}
+          <em class="radio-hint">（在服务器 .env 管理）</em>
+        </span>
+      </div>
+      <div class="site-actions">
+        <button class="mini-btn" :disabled="suggestLoading" @click="onRefreshModels">
+          {{ suggestLoading ? "获取中…" : "刷新可选模型" }}
+        </button>
+        <button class="btn-save" :disabled="llmSaving" @click="onSaveLlm">
+          {{ llmSaving ? "保存中…" : "保存引擎配置" }}
+        </button>
+        <span v-if="llmSavedAt" class="site-hint">已保存 {{ llmSavedAt }}，即时生效</span>
+      </div>
+      <div v-if="suggestError" class="llm-suggest-error">{{ suggestError }}</div>
     </div>
 
     <!-- 编辑品类弹窗 -->
@@ -881,5 +1077,101 @@ onMounted(() => {
 .modal-btn:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+/* ---------- 问一问引擎（0.13.0）：复用 radio 基板 + chip/switch 自绘，零新增色值 ---------- */
+.radio-item-off {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.radio-text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.radio-hint {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 8px 96px;
+}
+
+.chip {
+  border: 1px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: filter 100ms ease-out;
+}
+
+.chip:hover {
+  background: var(--hairline-soft);
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  position: relative;
+}
+
+.switch-dot {
+  width: 32px;
+  height: 18px;
+  border-radius: 9px;
+  border: 1px solid var(--ink);
+  display: inline-flex;
+  align-items: center;
+  padding: 0 2px;
+  flex-shrink: 0;
+  transition: background 100ms ease-out;
+}
+
+.switch-dot::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform 100ms ease-out;
+}
+
+.switch-dot-on {
+  background: var(--pine);
+  border-color: var(--pine);
+}
+
+.switch-dot-on::after {
+  background: var(--paper);
+  transform: translateX(14px);
+}
+
+.switch-text {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.llm-keys {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.llm-suggest-error {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--error);
 }
 </style>

@@ -25,7 +25,7 @@ def put_site(payload: SiteIn, db: Session = Depends(get_db)) -> SiteOut:
     if db.get(SiteSettings, 1) is None:
         db.add(SiteSettings(id=1))
         db.flush()
-    # 无条件 UPDATE 全四列：两并发 PUT 各改部分字段时（SQLAlchemy 只写脏字段）不会拼出混合行
+    # 无条件 UPDATE 全列：两并发 PUT 各改部分字段时（SQLAlchemy 只写脏字段）不会拼出混合行
     db.execute(
         update(SiteSettings)
         .where(SiteSettings.id == 1)

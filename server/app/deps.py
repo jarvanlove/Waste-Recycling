@@ -22,10 +22,16 @@ def require_admin(
 def get_current_user(
     x_openid: str = Header(default=""),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> User:
-    """小程序用户：X-Openid（mock 登录）识别，首次访问自动建档；空 openid 一律 401。"""
+    """小程序用户：X-Openid（mock 登录）识别，首次访问自动建档；空 openid 一律 401。
+
+    mock- 前缀仅开发期放行（settings.mock_login_enabled，生产 .env 置 false 即关伪造面）。
+    """
     if not x_openid:
         raise HTTPException(status_code=401, detail="缺少用户标识（X-Openid）")
+    if x_openid.startswith("mock-") and not settings.mock_login_enabled:
+        raise HTTPException(status_code=401, detail="mock 登录已关闭")
     user = db.scalar(select(User).where(User.openid == x_openid))
     if user is None:
         user = User(openid=x_openid)

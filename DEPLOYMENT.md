@@ -71,7 +71,12 @@ cd ..\admin; npm run build                                   # 令牌未变则�
 | `DATABASE_URL` | 是 | 无（缺失即报错） | `postgresql+psycopg://waste:waste@localhost:5432/waste_recycling` |
 | `ADMIN_TOKEN` | 是 | 空（→ 管理接口 503） | 管理端写接口令牌，**生产必须强随机**；`dev-admin-token` 仅限本机 |
 | `CORS_ORIGINS` | 生产是 | `http://localhost:5173` | 逗号分隔；生产至少含管理端来源（如 `http://192.168.1.10`） |
-| `OPENAI_BASE_URL` / `OPENAI_API_KEY` / `OPENAI_MODEL` | 否 | 空 / 空 / `deepseek-chat` | Agent 问一问接 LLM 用；留空走规则引擎兜底（V1 默认） |
+| `WECHAT_APPID` / `WECHAT_SECRET` | 否（真登录必填） | 空 | 小程序真实登录 code2session 凭据；不配则 `POST /api/auth/login` 返回 503（0.13.0） |
+| `MINIMAX_API_KEY` / `MINIMAX_BASE_URL` | 否 | 空 | 问一问主用供应商（token 套餐）；与 DeepSeek 任一配置即接入 LLM，两家全空走规则引擎兜底（0.13.0） |
+| `DEEPSEEK_API_KEY` / `DEEPSEEK_BASE_URL` | 否 | 空 / 空（建议 `https://api.deepseek.com/v1`） | 备用容灾供应商（纯 API 按量）；主用故障自动降级（0.13.0） |
+| `MOCK_LOGIN_ENABLED` | 否 | `true` | `mock-` 前缀身份闸；上线前设 `false` 关闭 mock 登录（0.13.0） |
+
+> **0.13.0 升级迁移**：`OPENAI_*` 旧变量已移除。原按部署文档只配 `OPENAI_*` 的站点，升级后问答会静默退回规则引擎——迁移：原 DeepSeek 单家配置改填 `DEEPSEEK_API_KEY`/`DEEPSEEK_BASE_URL`；模型名不再写死在配置，站长在管理端「设置 → 问一问引擎」从官方接口选（留空 = 各家默认最新）。
 
 管理端构建期变量：`VITE_ADMIN_TOKEN`（必须与 `ADMIN_TOKEN` 一致，构建时注入 `admin/src/api/http.ts`）。
 

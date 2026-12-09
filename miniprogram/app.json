@@ -5,7 +5,8 @@
     "pages/mine/mine",
     "pages/sell/sell",
     "pages/ask/ask",
-    "pages/order-detail/order-detail"
+    "pages/order-detail/order-detail",
+    "pages/login/login"
   ],
   "window": {
     "navigationBarBackgroundColor": "#FAFAF7",

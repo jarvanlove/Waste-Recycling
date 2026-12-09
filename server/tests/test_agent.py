@@ -10,7 +10,7 @@ from app.agent import engine
 from app.agent.client import ChatClient
 from app.agent.tools import TOOL_SPECS
 from app.config import Settings
-from app.models.entities import Category, PriceChangeLog, PriceItem, PriceList
+from app.models.entities import Category, PriceChangeLog, PriceItem, PriceList, SiteSettings
 
 USER = {"X-Openid": "test-openid-agent"}
 
@@ -229,18 +229,36 @@ class FakeChatClient:
 
 
 def _patch_llm_settings(monkeypatch, api_key: str = "sk-test", base_url: str = "https://api.test"):
+    """0.13.0：chat() 改走 Depends(get_settings)，经 dependency_overrides 注入；key 用 MiniMax 槽位。"""
+    from app.config import get_settings
+    from app.main import app
+
     settings = Settings(
         database_url="postgresql://x:x@localhost/x",
-        openai_api_key=api_key,
-        openai_base_url=base_url,
-        openai_model="m",
+        minimax_api_key=api_key,
+        minimax_base_url=base_url,
+        deepseek_api_key="",  # 显式清空：未传字段会回退读根 .env 的真 key
+        deepseek_base_url="",
     )
-    monkeypatch.setattr("app.routers.agent.get_settings", lambda: settings)
+    app.dependency_overrides[get_settings] = lambda: settings
+
+
+def _set_site(db: Session, provider: str = "minimax") -> None:
+    """llm PUT 端点 db.commit() 按设计逃逸测试事务回滚（与 site.py 同先例），
+    可能留下脏行；LLM 路径测试须显式落位 site 行，不依赖库内现状。"""
+    row = db.get(SiteSettings, 1)
+    if row is None:
+        row = SiteSettings(id=1)
+        db.add(row)
+        db.flush()
+    row.llm_provider = provider
+    db.flush()
 
 
 def test_llm_path_uses_client_and_attaches_card(client, db_connection, monkeypatch):
     _clear(db_connection)
     _seed_today(db_connection, _DEFAULT_ROWS)
+    _set_site(db_connection)
     fake = FakeChatClient()
     _patch_llm_settings(monkeypatch)
     monkeypatch.setattr("app.routers.agent.ChatClient", lambda **kwargs: fake)
@@ -257,6 +275,7 @@ def test_llm_path_uses_client_and_attaches_card(client, db_connection, monkeypat
 def test_llm_error_falls_back_to_rule(client, db_connection, monkeypatch):
     _clear(db_connection)
     _seed_today(db_connection, _DEFAULT_ROWS)
+    _set_site(db_connection)
     _patch_llm_settings(monkeypatch)
     monkeypatch.setattr("app.routers.agent.ChatClient", lambda **kwargs: FakeChatClient(error=RuntimeError("boom")))
     resp = client.post("/api/agent/chat", headers=USER, json={"message": "纸皮多少钱"})
@@ -270,6 +289,7 @@ def test_llm_error_falls_back_to_rule(client, db_connection, monkeypatch):
 def test_no_key_uses_rule_engine(client, db_connection, monkeypatch):
     _clear(db_connection)
     _seed_today(db_connection, _DEFAULT_ROWS)
+    _set_site(db_connection)
     _patch_llm_settings(monkeypatch, api_key="", base_url="")
 
     def _must_not_construct(**kwargs):
@@ -314,3 +334,37 @@ def test_llm_tool_execute_matches_bidirectionally():
 
     result = engine.answer_with_llm("纸皮多少钱", items, Recorder())
     assert result == {"reply": "ok", "card": None}
+
+
+def test_chat_client_preserves_reasoning_content_in_tool_followup():
+    """对抗审查 F3：tool 续轮必须回传 reasoning_content（MiniMax-M4 要求；DeepSeek 思考模式缺省 400）。"""
+    from types import SimpleNamespace
+
+    calls: list[dict] = []
+
+    class _Completions:
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            if len(calls) == 1:
+                msg = SimpleNamespace(
+                    content="",
+                    reasoning_content="思考：先查今日价目",
+                    tool_calls=[SimpleNamespace(
+                        id="call_1",
+                        function=SimpleNamespace(name="get_today_prices", arguments="{}"),
+                    )],
+                )
+            else:
+                msg = SimpleNamespace(content="最终答复", reasoning_content=None, tool_calls=[])
+            return SimpleNamespace(choices=[SimpleNamespace(message=msg)])
+
+    fake = SimpleNamespace(chat=SimpleNamespace(completions=_Completions()))
+    client = ChatClient(base_url="https://api.test/v1", api_key="sk-test", model="m", client=fake)
+    out = client.chat(
+        [{"role": "user", "content": "纸皮多少钱"}],
+        tools=[{"type": "function", "function": {"name": "get_today_prices"}}],
+        execute=lambda name, args: "[]",
+    )
+    assert out == "最终答复"
+    assistant_msg = calls[1]["messages"][1]  # tool_calls 后的 assistant 消息
+    assert assistant_msg["reasoning_content"] == "思考：先查今日价目"

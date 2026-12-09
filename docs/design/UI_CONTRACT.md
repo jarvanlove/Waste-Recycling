@@ -34,6 +34,7 @@ Lower-priority sources must not override higher-priority sources.
 - 小程序我的页/下单页新增电话行（dir-1-mp-pages 原型无站点电话），2026-12-08 登记为有意推导：电话来自 GET /api/site 单例，无电话时不渲染
 - 0.11.0（2026-12-08）：流水账卖货弹窗新增「出库品类（可选）」**自绘下拉**（UI 铁律：禁原生 select，button+listbox、键盘可达）+ 按计价方式出 称重/数量 输入（挂品类 = 卖货同时记出库流水，超结余 422 服务端文案上屏，挂品类时按钮明示「入账并出库」）；库存页「最近入库」段更名「最近流水」并加 出库/入库 文字方向标、聚合改净结余口径，品类表时间列保留「最近入库」语义。两页均无原型基线或原型无该入口，属 dir-1 语言推导（ledger-u1 / inventory-u1，截图与 QA 报告已更新）
 - 0.11.0 审查修复轮（2026-12-08，codex ×3 判定 CONTESTED → 全项修复）：结算台新增「结果未明锁单」交互态（异常分支，证据为 vitest 用例）；下拉 Enter 按聚焦项选中；幂等键 getRandomValues 兜底（LAN HTTP 非安全上下文）。驳回登记（留后续切片）：计价方式变更存量守卫、卖货幂等键、flow.sale_id 对账外键
+- 0.13.0（2026-12-09）：小程序登录页（mp-login-u1）为 U1 新页，品牌名+Slogan+单按钮，视觉零新增 hex，按钮复用墨绿实底语言；管理端设置页「问一问引擎」区块（settings-llm-u1）复用 settings-u1 区块语言，radio/switch 全自绘（UI 铁律），供应商未配置时 disabled + 提示
 
 ## Visual Direction Baseline
 

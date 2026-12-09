@@ -333,6 +333,34 @@ class SiteIn(BaseModel):
         return value
 
 
+class LlmSettingsOut(BaseModel):
+    """问一问引擎配置（管理端）；key 只回布尔状态，绝不外泄。"""
+
+    llm_provider: str  # minimax=主用 MiniMax（DeepSeek 自动为备）| deepseek | rule=纯规则
+    llm_primary_model: str  # 空 = 供应商默认模型
+    llm_backup_model: str  # 备供应商模型；空 = 备供应商默认
+    llm_auto_refresh: bool  # true = 调用前从官方 /models 取最新（10min 进程内缓存）
+    minimax_configured: bool
+    deepseek_configured: bool
+
+
+class LlmSettingsIn(BaseModel):
+    llm_provider: Literal["minimax", "deepseek", "rule"] = "minimax"
+    llm_primary_model: str = Field(default="", max_length=64)
+    llm_backup_model: str = Field(default="", max_length=64)
+    llm_auto_refresh: bool = False
+
+    @field_validator("llm_primary_model", "llm_backup_model", mode="before")
+    @classmethod
+    def _strip_and_reject_nul(cls, value: str) -> str:
+        if not isinstance(value, str):
+            return value
+        value = value.strip()
+        if "\x00" in value:
+            raise ValueError("模型名含非法字符")
+        return value
+
+
 class CategoryOut(BaseModel):
     id: int
     name: str

@@ -1,0 +1,54 @@
+/* 登录页：留白信任体系内——纸白底 + 墨绿实底按钮，零新增色值（同 sell.submit-btn 语言） */
+.page {
+  min-height: 100vh;
+  background: #fafaf7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 260rpx;
+  box-sizing: border-box;
+}
+
+.brand {
+  font-size: 64rpx;
+  letter-spacing: 0.3em;
+  color: #1a1a18;
+  text-indent: 0.3em;
+}
+
+.slogan {
+  margin-top: 24rpx;
+  font-size: 26rpx;
+  letter-spacing: 0.15em;
+  color: #55534c;
+}
+
+.note {
+  margin-top: 120rpx;
+  font-size: 24rpx;
+  color: #8a887f;
+}
+
+.login-btn {
+  margin-top: 48rpx;
+  width: 560rpx;
+  height: 96rpx;
+  background: #2f5d3a;
+  color: #ffffff;
+  border-radius: 6rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30rpx;
+  letter-spacing: 0.2em;
+  transition: filter 100ms ease-out;
+}
+
+.login-btn:active {
+  filter: brightness(0.92);
+}
+
+.login-btn-off {
+  background: #e7e7e1;
+  color: #55534c;
+}

@@ -17,7 +17,8 @@ class ChatClient:
         if self._client is None:
             from openai import OpenAI
 
-            self._client = OpenAI(base_url=self.base_url, api_key=self.api_key, timeout=15)
+            # 对抗审查 F13：max_retries=1 限重试，主备串行最坏预算 ≈ 12s×2×2 < 小程序 60s 上限
+            self._client = OpenAI(base_url=self.base_url, api_key=self.api_key, timeout=12, max_retries=1)
         return self._client
 
     def chat(self, messages: list[dict], tools: list[dict] | None = None,
@@ -43,7 +44,8 @@ class ChatClient:
                 raise ValueError("LLM 返回空响应")
             if execute is None:
                 raise ValueError("LLM 请求工具但未提供 execute")
-            msgs.append({
+            # 对抗审查 F3：tool 续轮必须回传 reasoning_content（MiniMax-M4 要求；DeepSeek 思考模式缺省 400）
+            assistant_msg = {
                 "role": "assistant",
                 "content": msg.content,
                 "tool_calls": [
@@ -54,7 +56,11 @@ class ChatClient:
                     }
                     for c in calls
                 ],
-            })
+            }
+            reasoning = getattr(msg, "reasoning_content", None)
+            if reasoning:
+                assistant_msg["reasoning_content"] = reasoning
+            msgs.append(assistant_msg)
             for c in calls:
                 args = json.loads(c.function.arguments or "{}")
                 output = execute(c.function.name, args)

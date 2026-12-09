@@ -138,6 +138,11 @@ class SiteSettings(Base):
     hours: Mapped[str] = mapped_column(default="周一至周日 8:30–19:30")
     addr: Mapped[str] = mapped_column(default="青山区 建设一路 128 号")
     phone: Mapped[str] = mapped_column(default="")
+    # 问一问引擎（0.13.0）：主用供应商（另一家自动为备）；rule=纯规则；模型留空 = 供应商默认
+    llm_provider: Mapped[str] = mapped_column(default="minimax")
+    llm_primary_model: Mapped[str] = mapped_column(default="")
+    llm_backup_model: Mapped[str] = mapped_column(default="")
+    llm_auto_refresh: Mapped[bool] = mapped_column(default=False)
 
 
 class AgentSession(Base):

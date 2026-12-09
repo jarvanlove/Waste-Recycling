@@ -1,0 +1,51 @@
+schema_version: 1
+id: mp-login-u1
+title: 小程序登录页（真实微信登录 0.13.0）：品牌名 + Slogan + 微信一键登录按钮
+ui_level: U1
+stage: verification
+created_at: '2026-12-09T00:00:00+08:00'
+updated_at: '2026-12-09T00:00:00+08:00'
+scope:
+  routes:
+  - pages/login/login
+  states:
+  - default
+  - loading
+  - error
+  viewports:
+  - 375x812
+design_authority:
+  owner: TODO
+  sources: []
+  approved_direction: ''
+visual_direction:
+  id: dir-1-liubai-trust
+  name: 留白信任
+  tier: approved-baseline
+  selection: project_baseline
+  selection_note: ''
+  baseline_change: false
+skill_governance:
+  requested_skill: ''
+  automatic_skills:
+  - project-ui-rules
+  explicit_skills: []
+constraints:
+  allow_new_dependencies: false
+  baseline_update_requires_approval: true
+approvals:
+  visual_direction: not_required
+  design_rfc: not_required
+  release: pending
+evidence:
+  screenshots: []
+  visual_qa_report: ''
+  accessibility_reports: []
+  notes:
+  - at: '2026-12-09T00:00:00+08:00'
+    note: 小程序页无浏览器截图通道；证据 = check-structure.mjs 锚点（bindtap="onLogin"、品牌名「昨日仓」）+ test-login-page.mjs 全链路（storage 写入 / 失败 toast / 已登录 onLoad 重定向）
+requirements:
+  requires_ui_contract: true
+  requires_direction_approval: false
+  requires_visual_evidence: true
+  description: 小程序新页面，复用 dir-1 语言：零新增 hex，墨绿实底按钮 #2f5d3a/#fafaf7 复用现有 token。

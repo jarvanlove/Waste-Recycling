@@ -49,5 +49,11 @@ if (sellWxml.includes("data-name=")) fail("sell.wxml 残留 data-name 绑定（0
 const moversKey = sellWxml.match(/wx:for="\{\{movers\}\}"\s*wx:key="(\w+)"/);
 if (!moversKey || moversKey[1] !== "category_id") fail("movers 列表 wx:key 应为 category_id（同名品类防 key 冲突）");
 
+// 0.13.0 锚：登录页必须注册进 app.json 且带登录按钮绑定（防页面被摘出路由后测试仍绿）
+const loginWxml = readFileSync(join(root, "pages/login/login.wxml"), "utf8");
+if (!appJson.pages.includes("pages/login/login")) fail("app.json 未注册 pages/login/login");
+if (!loginWxml.includes("bindtap=\"onLogin\"")) fail("login.wxml 缺少 bindtap=\"onLogin\" 登录按钮");
+if (!loginWxml.includes("昨日仓")) fail("login.wxml 应展示品牌名「昨日仓」");
+
 if (failed) process.exit(1);
 console.log("OK: 骨架结构检查通过");

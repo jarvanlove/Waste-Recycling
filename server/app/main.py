@@ -4,9 +4,15 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+import logging
+
+# 对抗审查 F9：httpx INFO 会记录完整 URL——code2session 的 AppSecret/code 在查询串里，
+# 提级到 WARNING 保证凭据不进日志（业务日志本就只记 errcode）
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
 from app.config import get_settings
 from app.deps import require_admin
-from app.routers import addresses, admin_orders, agent, categories, inventory, ledger, orders, prices, sales, settlements, site
+from app.routers import addresses, admin_orders, agent, auth, categories, inventory, ledger, llm, orders, prices, sales, settlements, site
 
 app = FastAPI(title="waste-recycling")
 
@@ -59,6 +65,13 @@ app.include_router(
     dependencies=[Depends(require_admin)],
 )
 app.include_router(agent.router, prefix="/api/agent", tags=["agent"])
+app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
+app.include_router(
+    llm.router,
+    prefix="/api/admin/llm",
+    tags=["llm"],
+    dependencies=[Depends(require_admin)],
+)
 app.include_router(
     inventory.router,
     prefix="/api/inventory",
