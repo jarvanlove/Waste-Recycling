@@ -161,11 +161,24 @@ assert '\n' in body['reply'], '多品类应并列多行'
 "
 rm -f "$ASK_JSON"
 printf '%s' '{"message":"旧空调多少钱"}' > "$ASK_JSON"
-curl -s -X POST -H "X-Openid: verify-smoke-user" -H "Content-Type: application/json" --data-binary @"$ASK_JSON" "$BASE/api/agent/chat" \
+# 0.12.0 审查修复：card.category_id 必须严格等于「旧空调」在当日价目中的 id
+# （type() is int 排除 True==1 蒙混；命令替换传参，不用共享临时文件）。card→预填→下单 id 契约钉进 E2E
+CARD_CID=$(curl -s -X POST -H "X-Openid: verify-smoke-user" -H "Content-Type: application/json" --data-binary @"$ASK_JSON" "$BASE/api/agent/chat" \
   | "$PY" -c "
 import sys, json
 body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
-assert body['card'] and body['card']['quantity'] == 1, '按件品类应出数量 1 草稿卡片'
+card = body.get('card') or {}
+cid = card.get('category_id')
+assert card.get('quantity') == 1, '按件品类应出数量 1 草稿卡片'
+assert type(cid) is int, '卡片 category_id 必须是严格整数（bool 不接受）'
+print(cid)
+")
+curl -s "$BASE/api/prices/today" | "$PY" -c "
+import sys, json
+items = json.loads(sys.stdin.buffer.read().decode('utf-8'))['items']  # Windows stdin 默认 GBK，须显式 UTF-8
+ac = [i for i in items if i['category_name'] == '旧空调']
+assert len(ac) == 1, '价目中旧空调应唯一（同名 422 约束）'
+assert $CARD_CID == ac[0]['category_id'], '卡片 category_id 必须等于所问品类的价目 id'
 "
 rm -f "$ASK_JSON"
 test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' "$BASE/api/agent/chat" -d '{"message":"x"}')" = "401"
@@ -244,6 +257,7 @@ node "$ROOT/miniprogram/scripts/test-mine-view.mjs"
 node "$ROOT/miniprogram/scripts/test-mine-page.mjs"
 node "$ROOT/miniprogram/scripts/test-ask-page.mjs"
 node "$ROOT/miniprogram/scripts/test-sell-address.mjs"
+node "$ROOT/miniprogram/scripts/test-sell-prefill.mjs"
 node "$ROOT/miniprogram/scripts/test-site.mjs"
 
 echo "ORDERS SLICE VERIFICATION PASSED"

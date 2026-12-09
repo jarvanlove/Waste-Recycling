@@ -84,7 +84,7 @@ def test_create_leaf_validations(client, db_connection):
         "name": "测试校验叶子", "parent_id": parent["id"],
     })
     assert resp.status_code == 422
-    # 叶子名全站唯一：另一大类下同名也 422（下单页按名选品，跨大类同名会选错品）
+    # 叶子名全站唯一：另一大类下同名也 422（0.12.0 起下单页按 id 选品，此为展示一致性数据卫生约束，见 categories._check_name_taken）
     parent2 = _create_category(client, "测试校验大类贰")
     resp = client.post("/api/categories", headers=ADMIN, json={
         "name": "测试校验叶子", "parent_id": parent2["id"],
@@ -148,20 +148,37 @@ def test_update_pricing_type_keeps_historical_list_untouched(client, db_connecti
 
     category = _make_leaf_with_price(db_connection, "测试历史不改")
     today = date.today()
-    yesterday = today - timedelta(days=1)
-    # 把价目挪到昨天（模拟「今日无价目、最近历史为昨天」）
+    # 开发库有 verify 脚本残留的往日价目（effective_date 唯一），往回找第一个空闲日期
+    taken = set(db_connection.scalars(select(PriceList.effective_date)))
+    past = today - timedelta(days=1)
+    while past.isoformat() in taken:
+        past -= timedelta(days=1)
+    # 把价目挪到过去（模拟「今日无价目」）
     price_list = db_connection.scalar(select(PriceList).where(PriceList.effective_date == today.isoformat()))
-    price_list.effective_date = yesterday.isoformat()
+    price_list.effective_date = past.isoformat()
+    db_connection.flush()
+    # 0.12.0 审查修复：fixture 品类必须挂在 router 实际回退选中的那份历史列表上
+    # （挪走今日列表后，最近历史是昨日残留列表而非挪过去的这份）——否则 guard 被移除时
+    # 同步命中 0 行，回归假绿
+    fallback = db_connection.scalar(
+        select(PriceList).where(PriceList.effective_date < today.isoformat())
+        .order_by(PriceList.effective_date.desc())
+    )
+    assert fallback is not None and fallback.id != price_list.id
+    db_connection.add(PriceItem(
+        price_list_id=fallback.id, category_id=category.id,
+        unit_price=Decimal("1.00"), unit="kg",
+    ))
     db_connection.flush()
 
     assert client.put(f"/api/categories/{category.id}", headers=ADMIN, json={
         "pricing_type": "unit",
     }).status_code == 200
     item = db_connection.scalar(select(PriceItem).where(
-        PriceItem.price_list_id == price_list.id,
+        PriceItem.price_list_id == fallback.id,
         PriceItem.category_id == category.id,
     ))
-    assert item.unit == "kg", "历史价目 unit 不得被改型同步改写"
+    assert item.unit == "kg", "历史价目 unit 不得被改型同步改写（fixture 挂在 router 实际回退列表上）"
 
 
 def test_update_pricing_type_blocked_by_open_order(client, db_connection):

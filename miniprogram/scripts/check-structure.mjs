@@ -38,5 +38,16 @@ if (appJson.tabBar?.selectedColor?.toLowerCase() !== "#2f5d3a") {
   fail(`selectedColor 应为 #2F5D3A，实际 ${appJson.tabBar?.selectedColor}`);
 }
 
+// 0.12.0 审查锚：下单页选品必须按 category_id 绑定（data-id），不允许回退 name 键——
+// 页面级测试直注 dataset 绕不过 wxml，此处静态钉死绑定（同名品类防串的最后防线）
+const sellWxml = readFileSync(join(root, "pages/sell/sell.wxml"), "utf8");
+for (const evt of ["bindtap=\"onToggle\"", "bindinput=\"onQtyInput\""]) {
+  const re = new RegExp(`data-id=\\s*"[^"]*"[^>]*${evt.replace("\"", "\\\"")}|${evt.replace("\"", "\\\"")}[^>]*data-id=`, "s");
+  if (!re.test(sellWxml)) fail(`sell.wxml 的 ${evt} 行必须携带 data-id 绑定`);
+}
+if (sellWxml.includes("data-name=")) fail("sell.wxml 残留 data-name 绑定（0.12.0 起键为 category_id）");
+const moversKey = sellWxml.match(/wx:for="\{\{movers\}\}"\s*wx:key="(\w+)"/);
+if (!moversKey || moversKey[1] !== "category_id") fail("movers 列表 wx:key 应为 category_id（同名品类防 key 冲突）");
+
 if (failed) process.exit(1);
 console.log("OK: 骨架结构检查通过");

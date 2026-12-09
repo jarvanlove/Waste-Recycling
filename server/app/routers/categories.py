@@ -57,7 +57,10 @@ def _ref_counts(db: Session) -> dict[int, dict[str, int]]:
 
 
 def _check_name_taken(db: Session, name: str, parent_id: int | None, exclude_id: int | None = None) -> None:
-    """撞名检查：大类间不可同名；叶子名全站唯一（下单页按名选品/问一问按名命中，跨大类同名会让小程序选错品）。"""
+    """撞名检查：大类间不可同名；叶子名全站唯一。
+    0.12.0 起下单页已按 category_id 选品（名字仅展示），此约束不再为选品正确性兜底，
+    保留为数据卫生约束：价目/结算台/问一问回复全按名展示，同名会人眼串行；
+    且与 seed 全局 upsert、问一问按名 containment 匹配语义对齐。"""
     stmt = select(Category).where(Category.name == name)
     stmt = stmt.where(Category.parent_id.is_(None) if parent_id is None else Category.parent_id.isnot(None))
     for existing in db.scalars(stmt):

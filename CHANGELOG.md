@@ -1,5 +1,36 @@
 # CHANGELOG
 
+## [0.12.0-order-form-category-id] - 2026-12-09
+
+### 功能
+- 小程序下单页选品全链路改 category_id 主键（0.9.0 接受项回填）：`_picked`/`_priceMap`/wxml dataset 由品类名键改为 id 键（值补 `category_name` 供报错/预填文案反查）；问一问草稿预填按 `category_id` 命中，同名品类不再串行（单测同名双「纸板」夹具钉死）；预填提示只报预填品类名（原 join 全部已选名）
+- 旧版脏 storage（仅 `category_name` 无 id 的 `sell_prefill`）静默丢弃，与「价目已换」同语义；预填 id 不在价目同样静默不填
+- verify-orders.sh：问一问段新增 `card.category_id` 整数断言 + 「属于当日价目 id 集合」E2E 契约校验（card→预填→下单 的 id 环节）；登记 `test-sell-prefill.mjs` 页面级预填测试（同名夹具 + 脏 storage + 价目外 id + dataset.id 链路）
+- 测试基建修复：`test_update_pricing_type_keeps_historical_list_untouched` 改「往回找第一个空闲历史日期」——原写死昨天，跨天后与 verify 脚本残留价目撞唯一键（日历翻转 flake，与代码无关）
+
+### 设计原理
+- id 是标识、名字是展示：0.9.0 的「叶子名全站唯一 422」从选品正确性技术兜底降级为数据卫生约束（**保留**，理由见注意事项）；下单链路从此不再依赖名字唯一
+- 服务端与 ask 页零改动：`CardOut.category_id`/`OrderItemIn.category_id` 早已存在，ask.js 预填已双写 id——name 键只在 sell 消费端，改造收敛为纯小程序侧 + 两处注释口径
+- 无表迁移、无服务端行为变更；回滚 = 撤代码
+
+### 注意事项
+- **422 同名约束保留**：展示歧义不随 id 化消失（价目表/结算台/问一问回复 `_line` 全按名展示，代码不串人眼会串）；seed 全局 upsert 按名，解除会撞二义性；问一问 containment 同名必双命中致单命中出卡逻辑失效；保留零成本。`categories._check_name_taken` 注释已改写约束存在理由，勿误删
+- 同名不串的证据在单测夹具层（API 层 422 造不出同名叶子），verify 用 card.category_id 契约断言替代链路级覆盖
+- 预填 msg 微行为变更：全部已选名 join → 只报预填品类名（更简洁准确；如需零行为差可一行回退全量反查）
+- wxml `data-id` 数值插值在 dataset 为 Number、JS 对象键强转字符串，两侧强转一致（数字 id 夹具钉死）
+- JS 对象整数键枚举按数字序（`_picked` 键序即 id 序，与旧 name 键的字典序不同）——仅按键序渲染的场合可观察，已文档化不修
+- U0 变更（无视觉变化）：无需 UI_CONTRACT/截图证据
+
+### 对抗审查修复轮（2026-12-09，PASS：无 high；4 medium + 3 low 接受，4 项拒绝登记）
+
+- **A** `order-form.js applyPrefill` 加固：预填 id 校验 `Number.isInteger && >0`、命中用 `hasOwnProperty`（挡 "constructor" 继承属性与数组下标强转）、数量 `Number.isFinite && >0`（挡 "2kg" parseFloat 前缀截断）——5 个新单测用例钉死
+- **B** verify-orders.sh 问一问段断言升级为严格契约：`type(cid) is int`（Python `isinstance(True, int)` 为真，须 `type() is` 排除 bool 蒙混）+ 精确匹配「旧空调」唯一行比对 id；命令替换传参不用共享临时文件。实现时踩坑并修复：该段最初用 `json.load(sys.stdin)`，Windows 控制台 stdin 默认 GBK 把 UTF-8 中文名解码坏导致过滤恒 0——**heredoc 读 JSON 一律 `sys.stdin.buffer.read().decode('utf-8')`**（脚本既有段全部如此，新增段勿破例）
+- **C** `check-structure.mjs` 加 wxml 静态锚点：bindtap/bindinput 行必须带 `data-id`、禁 `data-name=` 残留、movers `wx:key` 必须为 `category_id`——防 wxml/js 键口径再次漂移
+- **D** `test_categories.py` 历史价目夹具改挂 `_latest_price_list` 实际选中的列表（effective_date 最新且 < today）：原夹具挂在游离列表上，删 today-guard 回归根本照不到
+- **E** sell.js 预填改一次性消费（onLoad 取出即 `removeStorageSync`）：原实现 onShow 每次重读，脏 storage 反复预填、退出重进再次落单——与「问一问跳转是一次性草稿」语义对齐
+- **F** `topMovers` 输出补 `category_id`，movers 列表 `wx:key` 用 id 而非索引
+- 拒绝登记：第二次预填 onShow 不消费（一次性消费后为继承行为，非缺陷）；数字键排序（见上注意事项，文档化）；测试瘦身/注释重复/死 unit（打磨项，登记不修）
+
 ## [0.11.0-sale-outbound-idempotency] - 2026-12-08
 
 ### 功能

@@ -13,7 +13,7 @@
 
   <!-- 涨跌速览：真实计算的最大涨/跌各一条 -->
   <view wx:if="{{movers.length}}" class="movers">
-    <text wx:for="{{movers}}" wx:key="category_name" class="mover">
+    <text wx:for="{{movers}}" wx:key="category_id" class="mover">
       {{item.category_name}} <text class="{{item.chgUp ? 'mover-up' : 'mover-down'}}">{{item.chgText}}</text>
     </text>
   </view>
@@ -26,7 +26,7 @@
     <view wx:for="{{groups}}" wx:key="parent_name">
       <view class="cat-label">{{item.parent_name}}</view>
       <view wx:for="{{item.items}}" wx:for-item="p" wx:key="category_id">
-        <view class="row" data-name="{{p.category_name}}" bindtap="onToggle">
+        <view class="row" data-id="{{p.category_id}}" bindtap="onToggle">
           <view class="row-left">
             <view class="check {{p.on ? 'check-on' : ''}}">
               <text wx:if="{{p.on}}" class="check-mark">✓</text>
@@ -46,7 +46,7 @@
               type="digit"
               value="{{p.qty}}"
               placeholder="0"
-              data-name="{{p.category_name}}"
+              data-id="{{p.category_id}}"
               bindinput="onQtyInput"
             />
             <text class="qty-unit">{{p.unit}}</text>
