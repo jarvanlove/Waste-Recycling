@@ -46,6 +46,7 @@ function mountView() {
 
 describe("LedgerView 原型结构", () => {
   beforeEach(() => {
+    sessionStorage.clear(); // 0.15.0：未确认入账暂存键不得跨用例泄漏
     vi.clearAllMocks();
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-03T18:00:00"));
@@ -123,7 +124,61 @@ describe("LedgerView 原型结构", () => {
       method: "wechat_transfer",
       category_id: 1,
       weight: "120.5",
+      idempotency_key: expect.stringMatching(/^(?:[0-9a-f-]{20,}|sale-[0-9a-f]{16})$/), // 0.15.0：弹窗级幂等键
     });
+  });
+
+  it("reuses one idempotency key when a failed submit is retried (0.15.0)", async () => {
+    (createSale as ReturnType<typeof vi.fn>)
+      .mockRejectedValueOnce({ response: { data: { detail: "网络抖动" } } })
+      .mockResolvedValueOnce({ id: 9, amount: "500.00", memo: "卖给打包站", method: "cash", created_at: "2026-12-03T18:00:00" });
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.findAll("button").find((b) => b.text().includes("记一笔卖货"))!.trigger("click");
+    await wrapper.find(".sale-amount-input").setValue("500");
+    await wrapper.find(".sale-memo-input").setValue("卖给打包站");
+
+    const confirmBtn = wrapper.findAll("button").find((b) => b.text() === "确认入账");
+    await confirmBtn!.trigger("click"); // 首次提交失败
+    await flushPromises();
+    expect(wrapper.text()).toContain("网络抖动");
+
+    await confirmBtn!.trigger("click"); // 弹窗未关，重试必须复用同一键（服务端重放，不双减库存）
+    await flushPromises();
+    expect(createSale).toHaveBeenCalledTimes(2);
+    const firstKey = (createSale as ReturnType<typeof vi.fn>).mock.calls[0]![0].idempotency_key;
+    const retryKey = (createSale as ReturnType<typeof vi.fn>).mock.calls[1]![0].idempotency_key;
+    expect(firstKey).toMatch(/^(?:[0-9a-f-]{20,}|sale-[0-9a-f]{16})$/);
+    expect(retryKey).toBe(firstKey);
+  });
+
+  it("restores the unconfirmed sale (same key and fields) when the modal reopens (0.15.0 修复轮)", async () => {
+    (createSale as ReturnType<typeof vi.fn>).mockRejectedValueOnce({ response: { data: { detail: "网络抖动" } } });
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.findAll("button").find((b) => b.text().includes("记一笔卖货"))!.trigger("click");
+    await wrapper.find(".sale-amount-input").setValue("500");
+    await wrapper.find(".sale-memo-input").setValue("卖给打包站");
+    const firstKey = (wrapper.vm as unknown as { saleIdemKey: string }).saleIdemKey;
+    await wrapper.findAll("button").find((b) => b.text() === "确认入账")!.trigger("click");
+    await flushPromises();
+    expect(createSale).toHaveBeenCalledTimes(1);
+    // 点遮罩关闭 = 结果未明离开（不清暂存）；点「取消」按钮 = 显式放弃才清除
+    await wrapper.find(".overlay").trigger("click");
+    expect(wrapper.find(".modal").exists()).toBe(false);
+
+    await wrapper.findAll("button").find((b) => b.text().includes("记一笔卖货"))!.trigger("click"); // 重开
+    const vm = wrapper.vm as unknown as { saleIdemKey: string; saleAmount: string; saleMemo: string };
+    expect(vm.saleIdemKey).toBe(firstKey), "重开必须恢复原键（不得换键双记）";
+    expect(vm.saleAmount).toBe("500.00");
+    expect(vm.saleMemo).toBe("卖给打包站");
+    expect(wrapper.text()).toContain("结果未确认");
+
+    await wrapper.findAll("button").find((b) => b.text() === "取消")!.trigger("click"); // 显式取消清除暂存
+    await wrapper.findAll("button").find((b) => b.text().includes("记一笔卖货"))!.trigger("click");
+    const vm2 = wrapper.vm as unknown as { saleIdemKey: string; saleAmount: string };
+    expect(vm2.saleIdemKey).not.toBe(firstKey), "取消后再开必须生成新键";
+    expect(vm2.saleAmount).toBe("");
   });
 
   it("switches to quantity input for unit-priced category and rejects fraction", async () => {
@@ -214,6 +269,7 @@ describe("LedgerView 原型结构", () => {
       amount: "500.00",
       memo: "卖给打包站",
       method: "wechat_transfer",
+      idempotency_key: expect.stringMatching(/^(?:[0-9a-f-]{20,}|sale-[0-9a-f]{16})$/), // 0.15.0：幂等键随弹窗生成
     });
     expect(fetchLedger).toHaveBeenCalledTimes(2); // 初始 + 入账后刷新
   });

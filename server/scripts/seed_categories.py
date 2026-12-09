@@ -12,11 +12,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database import engine
-from app.models.entities import Category, PriceItem, PriceList
+from app.models.entities import Category, InventoryFlow, PriceItem, PriceList
 
 # (大类, [(细分, pricing_type)])；pricing_type: weight=按重, unit=按件
 # 顺序与原型 dir-1 五大类一致：纸类 / 塑料 / 金属 / 家电 / 其他
@@ -47,7 +47,20 @@ def _upsert_category(db: Session, name: str, parent_id: int | None, pricing_type
         db.add(category)
         db.flush()
     elif category.sort != sort or category.pricing_type != pricing_type:
-        # 幂等 upsert 同步顺序与计价方式，重排 CATEGORIES 后重跑即可生效
+        # 幂等 upsert 同步顺序与计价方式，重排 CATEGORIES 后重跑即可生效；
+        # 0.15.0 修复轮：计价方式受存量守卫（PUT 422 同规约）——已有库存流水的品类
+        # 不得被种子脚本静默改型（三镜 high：脚本绕过守卫会让结余口径错乱）
+        if category.pricing_type != pricing_type:
+            flow_rows = db.scalar(
+                select(func.count(InventoryFlow.id)).where(InventoryFlow.category_id == category.id)
+            )
+            if flow_rows:
+                print(
+                    f"跳过改型：品类「{name}」已有 {flow_rows} 条库存流水，"
+                    f"保持原计价方式（{category.pricing_type}）"
+                )
+                category.sort = sort
+                return category
         category.sort = sort
         category.pricing_type = pricing_type
     return category

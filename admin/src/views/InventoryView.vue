@@ -122,6 +122,7 @@ const groups = computed(() => {
               {{ flow.direction === "out" ? "出库" : "入库" }}
             </span>
             {{ flow.category_name }} · {{ flow.note }}
+            <span v-if="flow.sale_id != null" class="flow-sale">单 #{{ flow.sale_id }}</span>
           </span>
 
           <span class="c-last c-recent-meta">
@@ -292,6 +293,11 @@ const groups = computed(() => {
   border-bottom: 1px solid var(--ink);
 }
 
+.flow-sale {
+  margin-left: 6px;
+  font-size: 11px;
+  opacity: 0.6;
+}
 .tr-recent {
   min-height: 40px;
 }

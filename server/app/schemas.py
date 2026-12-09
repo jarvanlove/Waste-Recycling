@@ -420,6 +420,17 @@ class SaleCreateIn(BaseModel):
     category_id: int | None = None  # 挂品类 = 同时记出库流水（0.11.0）；None = 纯收入记账
     weight: Decimal | None = Field(default=None, gt=0, max_digits=10, decimal_places=2)
     quantity: int | None = Field(default=None, gt=0, le=9999)
+    idempotency_key: str | None = Field(default=None, max_length=64)  # 0.15.0：重试重放，不重复减库存
+
+    @field_validator("idempotency_key", mode="before")
+    @classmethod
+    def _key(cls, value):
+        if not isinstance(value, str):
+            return value
+        value = value.strip()
+        if "\x00" in value:
+            raise ValueError("幂等键含非法字符")
+        return value or None  # 空白 key 视同未传，简化客户端分支
 
     @field_validator("memo")
     @classmethod
@@ -477,6 +488,7 @@ class InventoryFlowOut(BaseModel):
     direction: str  # "in" | "out"
     weight: Decimal | None
     quantity: int | None
+    sale_id: int | None = None  # 0.15.0：卖货出库对账外键（管理端库存页可对账）
     note: str | None
     created_at: datetime
 

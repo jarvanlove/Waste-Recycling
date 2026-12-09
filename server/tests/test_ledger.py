@@ -22,8 +22,9 @@ USER = {"Authorization": "Bearer mock-test-openid-ledger"}
 
 
 def _clear(db: Session) -> None:
-    db.execute(delete(Sale))
+    # 0.15.0：inventory_flows 对 sales/settlements 有外键，必须先删流水再删主单
     db.execute(delete(InventoryFlow))
+    db.execute(delete(Sale))
     db.execute(delete(Settlement))
     db.execute(delete(OrderItem))
     db.execute(delete(Order))

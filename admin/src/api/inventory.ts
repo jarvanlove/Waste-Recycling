@@ -16,6 +16,7 @@ export interface InventoryFlow {
   direction: "in" | "out";
   weight: string | null;
   quantity: number | null;
+  sale_id?: number | null; // 0.15.0：卖货出库对账外键（入库流水为 null）
   note: string | null;
   created_at: string; // ISO
 }

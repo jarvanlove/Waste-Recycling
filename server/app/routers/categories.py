@@ -137,6 +137,12 @@ def update_category(cid: int, payload: CategoryUpdateIn, db: Session = Depends(g
         )
         if open_items:
             raise HTTPException(422, detail="该品类存在未完成的订单，请先完成或取消订单再修改计价方式")
+        # 0.15.0 存量守卫（0.11.0 审查登记）：已有库存流水（kg 或台）改型会让结余口径静默错乱
+        flow_rows = db.scalar(
+            select(func.count(InventoryFlow.id)).where(InventoryFlow.category_id == cid)
+        )
+        if flow_rows:
+            raise HTTPException(status_code=422, detail="该品类已有库存流水，变更计价方式会混淆结余口径；请新建品类，或保持原计价方式")
         category.pricing_type = payload.pricing_type
         # 只同步真正属于今天的价目（_latest_price_list 会回退历史列表，历史计量是快照不动）；
         # 消除最显眼的 kg/台 错位

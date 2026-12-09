@@ -61,8 +61,8 @@ flowchart TD
 
 ## 技术栈
 
-- **后端**：Python 3.10+ / FastAPI / SQLAlchemy 2 / Alembic / PostgreSQL 16 / pytest（167 例）
-- **管理端**：Vue 3 `<script setup>` / Vite 5 / Element Plus / vitest（60 例）/ 自研 tokens.css 设计变量（留白信任语言）
+- **后端**：Python 3.10+ / FastAPI / SQLAlchemy 2 / Alembic / PostgreSQL 16 / pytest（173 例）
+- **管理端**：Vue 3 `<script setup>` / Vite 5 / Element Plus / vitest（62 例）/ 自研 tokens.css 设计变量（留白信任语言）
 - **小程序**：微信原生（无框架）/ node 纯函数断言脚本 13 个
 - **设计**：高保真原型单文件（`design-demos/`），方向一「留白信任」盲选定稿，页面实现逐屏对照
 
@@ -100,7 +100,7 @@ cd admin && npm run dev          # http://localhost:5173，/api 代理到 8000
 # 4. 小程序：微信开发者工具导入 miniprogram/（appid: touristappid，已关 urlCheck）
 
 # 5. 测试与验收
-cd server && ./.venv/Scripts/python.exe -m pytest -q    # 167 例
+cd server && ./.venv/Scripts/python.exe -m pytest -q    # 173 例
 cd admin && npm test                                    # 43 例
 bash scripts/verify-orders.sh                           # 全链路验收（前置 PG 在线，自起 8010）
 

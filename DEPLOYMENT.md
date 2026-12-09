@@ -93,7 +93,7 @@ cd ..\admin; npm run build                                   # 令牌未变则�
 ## Rollback
 
 1. 应用回退：`git checkout <上一个 tag/commit>` → 按升级步骤重跑（alembic 只 downgrade 有防护的迁移）。
-2. 迁移回退：`cd server && .\.venv\Scripts\alembic.exe downgrade -1`。**注意**：`2f3002b828c2`（inventory_flows 加列）downgrade 有防护——存在 `weight IS NULL` 行时拒绝执行，不静默破坏按件入库数据；遇到拒绝先导出/清理再降级。
+2. 迁移回退：**先停 uvicorn（停止一切写入）**，再 `cd server && .\.venv\Scripts\alembic.exe downgrade -1`——0.15.0 起 downgrade 会先锁 `sales`/`inventory_flows` 再检查，但停写是回滚前置步骤，不在服务运行中降级。**注意**：`2f3002b828c2`（inventory_flows 加列）downgrade 有防护——存在 `weight IS NULL` 行时拒绝执行，不静默破坏按件入库数据；遇到拒绝先导出/清理再降级。
 3. 配置回退：改 `.env` 前先 `copy .env .env.bak`；令牌轮换 = 改 `.env` + 重建 admin 构建产物。
 4. 数据回退：见 `OPERATIONS.md` 的备份恢复（`pg_restore`）。
 

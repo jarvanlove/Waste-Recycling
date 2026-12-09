@@ -106,6 +106,7 @@ class Sale(Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     memo: Mapped[str]
     method: Mapped[str]  # "wechat_transfer" | "cash"
+    idempotency_key: Mapped[str | None] = mapped_column(unique=True)  # 客户端幂等键：重放返回原卖货（0.15.0）
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -123,6 +124,7 @@ class InventoryFlow(Base):
     weight: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
     quantity: Mapped[int | None]
     settlement_id: Mapped[int | None] = mapped_column(ForeignKey("settlements.id"))
+    sale_id: Mapped[int | None] = mapped_column(ForeignKey("sales.id"))  # 卖货出库对账外键（0.15.0）
     note: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 

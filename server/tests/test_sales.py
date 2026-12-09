@@ -243,3 +243,115 @@ def test_sale_outbound_appears_in_inventory_recent(client, db_connection):
     body = client.get("/api/inventory", headers=ADMIN).json()
     assert body["recent"][0]["direction"] == "out"
     assert body["recent"][0]["weight"] == "1.00"
+
+
+# ---- 0.15.0：卖货幂等键 + sale_id 对账外键 + 改型存量守卫 ----
+
+def test_sale_idempotent_retry_replays_and_does_not_double_deduct(client, db_connection):
+    """同键重试必须重放原回执：不重复 Sale、不重复出库（0.11.0 审查登记项落地）。"""
+    _clear(db_connection)
+    paper = _make_priced_category(db_connection, "幂等纸板", "0.80")
+    _settle_in(client, paper.id, weight="5")
+    payload = {
+        "amount": "10.00", "memo": "幂等重试", "method": "cash",
+        "category_id": paper.id, "weight": "2", "idempotency_key": "sale-retry-1",
+    }
+    first = client.post("/api/sales", headers=ADMIN, json=payload)
+    assert first.status_code == 200, first.text
+    retry = client.post("/api/sales", headers=ADMIN, json=payload)
+    assert retry.status_code == 200, retry.text
+    assert retry.json()["id"] == first.json()["id"], "重放必须返回原卖货"
+    assert db_connection.scalar(select(func.count(Sale.id))) == 1, "重试不得重复 Sale"
+    flows = db_connection.scalars(select(InventoryFlow).where(InventoryFlow.direction == "out")).all()
+    assert len(flows) == 1, "重试不得重复出库（库存双减是登记项要消灭的缺陷）"
+    # 出库流水挂 sale_id 对账外键
+    assert flows[0].sale_id == first.json()["id"]
+
+
+def test_sale_replay_precedes_balance_check(client, db_connection):
+    """重放优先于一切校验：首单出清结余后，同键重试不得 422（拿回原成功结果）。"""
+    _clear(db_connection)
+    paper = _make_priced_category(db_connection, "重放优先纸板", "0.80")
+    _settle_in(client, paper.id, weight="2")
+    payload = {
+        "amount": "10.00", "memo": "出清重放", "method": "cash",
+        "category_id": paper.id, "weight": "2", "idempotency_key": "sale-replay-2",
+    }
+    assert client.post("/api/sales", headers=ADMIN, json=payload).status_code == 200
+    resp = client.post("/api/sales", headers=ADMIN, json=payload)
+    assert resp.status_code == 200, "重放优先于结余不足 422"
+    assert db_connection.scalar(select(func.count(Sale.id))) == 1
+
+
+def test_sale_idempotency_key_validation(client, db_connection):
+    """键格式：strip 后入库、超长 422、NUL 422、空白视同未传。"""
+    _clear(db_connection)
+    resp = client.post("/api/sales", headers=ADMIN, json={
+        "amount": "10.00", "memo": "键格式", "method": "cash",
+        "idempotency_key": "  padded-sale-key  ",
+    })
+    assert resp.status_code == 200, resp.text
+    stored = db_connection.scalar(select(Sale.idempotency_key))
+    assert stored == "padded-sale-key"
+
+    assert client.post("/api/sales", headers=ADMIN, json={
+        "amount": "10.00", "memo": "超长", "method": "cash", "idempotency_key": "x" * 65,
+    }).status_code == 422
+    # NUL 字符按 422 拒绝（否则 psycopg 适配器抛 DataError → 500）
+    assert client.post("/api/sales", headers=ADMIN, json={
+        "amount": "10.00", "memo": "NUL", "method": "cash", "idempotency_key": "a\u0000b",
+    }).status_code == 422
+    # 空白键视同未传：两条都落库且互不撞键
+    for memo in ("空白键一", "空白键二"):
+        resp = client.post("/api/sales", headers=ADMIN, json={
+            "amount": "10.00", "memo": memo, "method": "cash", "idempotency_key": "   ",
+        })
+        assert resp.status_code == 200, resp.text
+    assert db_connection.scalar(select(func.count(Sale.id))) == 3
+
+
+def test_pricing_type_change_blocked_by_existing_flows(client, db_connection):
+    """0.15.0 存量守卫：已有库存流水的品类改计价方式 → 422（结余口径静默错乱防护）。"""
+    _clear(db_connection)
+    paper = _make_priced_category(db_connection, "守卫纸板", "0.80")
+    _settle_in(client, paper.id, weight="2")  # 造一条入库流水
+
+    resp = client.put(f"/api/categories/{paper.id}", headers=ADMIN, json={"pricing_type": "unit"})
+    assert resp.status_code == 422, resp.text
+    assert "库存流水" in resp.json()["detail"]
+
+    # 清空流水后放行（与未完成订单守卫同形态：把隐性断链变成明确拒绝）
+    db_connection.execute(delete(InventoryFlow))
+    db_connection.flush()
+    resp = client.put(f"/api/categories/{paper.id}", headers=ADMIN, json={"pricing_type": "unit"})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["pricing_type"] == "unit"
+
+
+def test_sale_idempotency_key_conflict_on_payload_mismatch(client, db_connection):
+    """0.15.0 修复轮（三镜 high）：同键异参 = 另一笔卖货——重放前比对，不一致 409。
+
+    防「响应丢失后站长改单重试」拿到旧回执却确认新金额。"""
+    _clear(db_connection)
+    first = client.post("/api/sales", headers=ADMIN, json={
+        "amount": "100.00", "memo": "原单", "method": "cash", "idempotency_key": "k-mismatch",
+    })
+    assert first.status_code == 200, first.text
+    resp = client.post("/api/sales", headers=ADMIN, json={
+        "amount": "120.00", "memo": "原单", "method": "cash", "idempotency_key": "k-mismatch",
+    })
+    assert resp.status_code == 409, resp.text
+    assert "幂等键" in resp.json()["detail"]
+    assert db_connection.scalar(select(func.count(Sale.id))) == 1, "409 不得落库"
+
+
+def test_sale_idempotency_key_trim_replays_same_sale(client, db_connection):
+    """0.15.0 修复轮：strip 后同键——带空白与不带空白是同一笔，重放同一回执。"""
+    _clear(db_connection)
+    payload = {"amount": "10.00", "memo": "trim 同键", "method": "cash"}
+    first = client.post("/api/sales", headers=ADMIN, json={**payload, "idempotency_key": "  trim-key  "})
+    assert first.status_code == 200, first.text
+    retry = client.post("/api/sales", headers=ADMIN, json={**payload, "idempotency_key": "trim-key"})
+    assert retry.status_code == 200, retry.text
+    assert retry.json()["id"] == first.json()["id"]
+    assert db_connection.scalar(select(func.count(Sale.id))) == 1

@@ -138,6 +138,23 @@ const chart = computed(() => {
   return { week, base, scale, width };
 });
 
+// 0.15.0 修复轮（三镜 high）：未确认入账暂存 sessionStorage——
+// 提交后响应丢失（关窗/刷新/再开一单）时，重开弹窗恢复原键原单，杜绝同笔卖货换键双记；
+// 成功或取消时清除
+const PENDING_SALE_KEY = "ledger-pending-sale";
+type PendingSale = { key: string; payload: Parameters<typeof createSale>[0] };
+
+function readPendingSale(): PendingSale | null {
+  try {
+    const raw = sessionStorage.getItem(PENDING_SALE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as PendingSale;
+    return typeof parsed?.key === "string" && parsed?.payload ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 function openSale() {
   saleAmount.value = "";
   saleMemo.value = "";
@@ -148,6 +165,22 @@ function openSale() {
   saleQuantity.value = "";
   saleCatOpen.value = false;
   saleCatIndex.value = 0;
+  const pending = readPendingSale();
+  if (pending) {
+    // 上一笔结果未明：恢复原键原单，站长可原样重试（同键重放）或取消（DeskView 结算台同款语义）
+    saleIdemKey.value = pending.key;
+    saleAmount.value = pending.payload.amount;
+    saleMemo.value = pending.payload.memo;
+    saleMethod.value = pending.payload.method;
+    saleCategoryId.value = pending.payload.category_id ?? null;
+    saleWeight.value = pending.payload.weight ?? "";
+    saleQuantity.value = pending.payload.quantity != null ? String(pending.payload.quantity) : "";
+    saleMsg.value = "上一笔入账结果未确认，已恢复原样：请原样重试，或取消后再记一笔";
+  } else {
+    // 弹窗打开即生成幂等键——网络重试/双击重提同一笔卖货时服务端重放原回执，
+    // 不重复 Sale+出库双写；键随弹窗生命周期重置
+    saleIdemKey.value = newSaleKey();
+  }
   saleOpen.value = true;
   if (saleCategories.value === null || saleCatError.value) {
     fetchCategoryList()
@@ -161,9 +194,21 @@ function openSale() {
   }
 }
 
+function cancelSale() {
+  sessionStorage.removeItem(PENDING_SALE_KEY);
+  saleOpen.value = false;
+}
+
 const leafCategories = computed(() => (saleCategories.value ?? []).filter((c) => c.parent_id !== null));
 const saleCategory = computed(() => leafCategories.value.find((c) => c.id === saleCategoryId.value) ?? null);
 const saleIsWeight = computed(() => saleCategory.value?.pricing_type === "weight");
+// 0.15.0：卖货幂等键（crypto.randomUUID 优先，旧内核降级 16 位随机 hex）
+const saleIdemKey = ref("");
+function newSaleKey(): string {
+  const c = globalThis.crypto as Crypto | undefined;
+  if (c && typeof c.randomUUID === "function") return c.randomUUID();
+  return `sale-${Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join("")}`;
+}
 
 async function submitSale() {
   if (saving.value) return;
@@ -204,11 +249,17 @@ async function submitSale() {
       payload.quantity = Number(qtyText);
     }
   }
+  payload.idempotency_key = saleIdemKey.value; // 0.15.0：提交期间重试复用同一键
+  // 修复轮：结果未明保护——先把键与请求体暂存，成功才清除
+  sessionStorage.setItem(PENDING_SALE_KEY, JSON.stringify({ key: saleIdemKey.value, payload }));
   saving.value = true;
   try {
-    await createSale(payload);
+    const receipt = await createSale(payload);
+    sessionStorage.removeItem(PENDING_SALE_KEY);
     saleOpen.value = false;
-    paidNotice.value = `已入账 ¥ ${fmtMoney(amount)}（${methodText(saleMethod.value)}）`;
+    // 修复轮（三镜 high）：入账提示必须按服务端回执构建——原样用表单值会在
+    // 「响应丢失后改单重试」场景下把 ¥100 回执报成 ¥120 已入账
+    paidNotice.value = `已入账 ¥ ${fmtMoney(Number(receipt.amount))}（${methodText(receipt.method)}）`;
     errorMsg.value = "";
     try {
       await reload();
@@ -313,7 +364,7 @@ async function submitSale() {
       <div class="modal">
         <div class="modal-title">记一笔卖货</div>
         <div class="field-label">金额 ¥</div>
-        <input v-model="saleAmount" class="sale-amount-input" type="text" inputmode="decimal" placeholder="0.00" />
+        <input v-model="saleAmount" class="sale-amount-input" type="text" inputmode="decimal" placeholder="0.00" :disabled="saving" />
         <div class="field-label">出库品类（可选）</div>
         <div v-if="saleCatError" class="modal-msg">品类列表加载失败，重新打开本弹窗将自动重试；不挂品类可只记收入</div>
         <div class="sale-cat-wrap" @focusout="onCatWrapFocusout">
@@ -321,6 +372,7 @@ async function submitSale() {
             ref="saleCatBtn"
             type="button"
             class="sale-cat-btn"
+            :disabled="saving"
             :aria-expanded="saleCatOpen"
             @click="saleCatOpen ? (saleCatOpen = false) : openCatMenu()"
             @keydown="onCatBtnKeydown"
@@ -348,6 +400,7 @@ async function submitSale() {
           <div class="field-label">{{ saleIsWeight ? "出库称重 kg" : "出库数量 台" }}</div>
           <input
             v-if="saleIsWeight"
+            :disabled="saving"
             v-model="saleWeight"
             class="sale-qty-input"
             type="text"
@@ -356,6 +409,7 @@ async function submitSale() {
           />
           <input
             v-else
+            :disabled="saving"
             v-model="saleQuantity"
             class="sale-qty-input"
             type="text"
@@ -365,16 +419,16 @@ async function submitSale() {
           <div class="sale-hint">将同时记一笔出库流水并扣减库存结余</div>
         </template>
         <div class="field-label">摘要</div>
-        <input v-model="saleMemo" class="sale-memo-input" type="text" placeholder="卖给下游打包站（黄板纸 1.2 吨）" />
+        <input v-model="saleMemo" class="sale-memo-input" type="text" placeholder="卖给下游打包站（黄板纸 1.2 吨）" :disabled="saving" />
         <div class="field-label">结算方式</div>
         <div class="radio-row">
-          <label class="radio-item" @click="saleMethod = 'wechat_transfer'">
+          <label class="radio-item" :class="{ 'radio-disabled': saving }" @click="!saving && (saleMethod = 'wechat_transfer')">
             <span class="radio-dot" :class="{ 'radio-dot-on': saleMethod === 'wechat_transfer' }">
               <span v-if="saleMethod === 'wechat_transfer'" class="radio-inner"></span>
             </span>
             微信转账
           </label>
-          <label class="radio-item" @click="saleMethod = 'cash'">
+          <label class="radio-item" :class="{ 'radio-disabled': saving }" @click="!saving && (saleMethod = 'cash')">
             <span class="radio-dot" :class="{ 'radio-dot-on': saleMethod === 'cash' }">
               <span v-if="saleMethod === 'cash'" class="radio-inner"></span>
             </span>
@@ -386,7 +440,7 @@ async function submitSale() {
           <button class="modal-btn btn-solid" :disabled="saving" @click="submitSale">
             {{ saving ? "入账中…" : saleCategory ? "入账并出库" : "确认入账" }}
           </button>
-          <button class="modal-btn btn-line" @click="saleOpen = false">取消</button>
+          <button class="modal-btn btn-line" :disabled="saving" @click="cancelSale">取消</button>
         </div>
       </div>
     </div>
@@ -770,6 +824,10 @@ async function submitSale() {
   margin-top: 8px;
 }
 
+.radio-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 .radio-item {
   display: flex;
   align-items: center;

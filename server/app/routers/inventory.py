@@ -73,6 +73,7 @@ def inventory(db: Session = Depends(get_db)) -> InventoryOut:
             direction=flow.direction,
             weight=flow.weight,
             quantity=flow.quantity,
+            sale_id=flow.sale_id,
             note=flow.note,
             created_at=flow.created_at,
         )
