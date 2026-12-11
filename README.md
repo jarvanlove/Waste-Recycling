@@ -114,7 +114,7 @@ cd server && ./.venv/Scripts/alembic.exe upgrade head
 ├── server/          FastAPI 后端：models / routers / schemas / alembic 迁移 / pytest
 ├── admin/           Vue3 管理端：views（按原型逐屏）/ api 封装 / vitest
 ├── miniprogram/     微信原生小程序：pages / utils（纯函数可 node 直测）/ scripts 断言
-├── scripts/         verify-orders.sh 全链路验收（唯一标记对累积库幂等）
+├── scripts/         review.sh 三镜对抗审查 / verify-orders.sh + verify/*.sh 分段验收 / db/backup-postgres.ps1 原子备份
 ├── design-demos/    高保真原型（单文件离线可开，含可交互管理端/小程序版）
 ├── qa/              UI 治理证据（实现 vs 原型并排截图、visual-qa、accessibility）
 └── docs/            实现计划（docs/superpowers/plans/）+ 设计文档
@@ -128,7 +128,7 @@ cd server && ./.venv/Scripts/alembic.exe upgrade head
 | [DEPLOYMENT.md](DEPLOYMENT.md) | 店里 Windows 单机部署步骤、环境变量、回滚 |
 | [OPERATIONS.md](OPERATIONS.md) | 健康检查、常见事故、备份恢复 |
 | [TESTING.md](TESTING.md) | 全部验证命令与最小验证矩阵 |
-| [CHANGELOG.md](CHANGELOG.md) | 版本级变更记录（0.2.0 → 0.11.0） |
+| [CHANGELOG.md](CHANGELOG.md) | 版本级变更记录（0.2.0 → 0.19.0） |
 
 ## 路线图
 

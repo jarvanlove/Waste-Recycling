@@ -26,19 +26,38 @@
 
 ## Data and Backup
 
-备份（每日，任务计划程序）：
+备份（每日，Windows 任务计划程序调用 `scripts/db/backup-postgres.ps1`，兼容 PowerShell 5.1 / 7）：
 
 ```powershell
-& "C:\Program Files\PostgreSQL\16\bin\pg_dump.exe" -U waste -h 127.0.0.1 -F c -f "D:\backup\waste_%DATE:~0,4%%DATE:~5,2%%DATE:~8,2%.dump" waste_recycling
-# 保留策略：同名按月滚动，或脚本里保留最近 30 份
+# 0. 预演（只解析配置并打印计划，不执行 pg_dump、不清理旧档）
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Work\Waste-Recycling\scripts\db\backup-postgres.ps1" -BackupDir "D:\backup" -Keep 30 -WhatIf
+
+# 1. 手动执行一次（密码优先读已设置的 $env:PGPASSWORD，否则解析根目录 .env 的 DATABASE_URL；不回显密码）
+#    默认探测 C:\Program Files\PostgreSQL\16\bin → C:\Work\application\PostgreSQL\16\bin → PATH，无需手动指定 -PgBinDir
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Work\Waste-Recycling\scripts\db\backup-postgres.ps1" -BackupDir "D:\backup" -Keep 30
+```
+
+- **原子写入与校验**：每次运行独占 `.dump.<pid>.tmp`，确认 `pg_dump` 退出码为 0、文件非空且前 5 字节严格等于 `PGDMP` custom 格式魔数后，以拒绝覆盖的方式原子改名为 `.dump`；失败自动清理 `.tmp` 并以退出码 1 报错。
+- **保留策略**：仅保留 `$BackupDir` 直接子文件中精确匹配 `waste_recycling_yyyyMMdd_HHmmss[_N].dump` 的最近 `-Keep` 份，删除前二次校验父目录与文件名正则，不触碰其他库备份、无关文件与子目录。
+- **任务计划程序注册示例**（管理员 PowerShell 执行一次；`-File` 后直接跟脚本参数，**不要**在 `-Argument` 里写 `*>`，否则会被当成脚本参数错位绑定）：
+
+```powershell
+$action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument '-NoProfile -ExecutionPolicy Bypass -File "C:\Work\Waste-Recycling\scripts\db\backup-postgres.ps1" -BackupDir "D:\backup" -Keep 30'
+$trigger = New-ScheduledTaskTrigger -Daily -At 02:30
+Register-ScheduledTask -TaskName "WasteRecycling-DailyBackup" -Action $action -Trigger $trigger -Description "昨日仓 PostgreSQL 每日备份（保留 30 份）"
+# 若需在无人登录时也运行，请在任务计划程序 GUI「常规」勾选「不管用户是否登录都要运行」并指定有 .env 读取与 D:\backup 写权限的账户；
+# 如需落盘日志，可将 Execute 改为 cmd.exe、Argument 改为 /c powershell.exe -NoProfile -ExecutionPolicy Bypass -File "..." -BackupDir "D:\backup" -Keep 30 ^>^> "C:\Work\Waste-Recycling\logs\backup.log" 2^>^&1
 ```
 
 恢复（新机器/误删后）：
 
 ```powershell
+# 前置：先停 uvicorn（停止一切写入）；密码通过 $env:PGPASSWORD 或 %APPDATA%\postgresql\pgpass.conf 提供，不要写进命令行历史
+$env:PGPASSWORD = "<数据库密码>"
 & "C:\Program Files\PostgreSQL\16\bin\createdb.exe" -U waste waste_recycling   # 若库不存在
-& "C:\Program Files\PostgreSQL\16\bin\pg_restore.exe" -U waste -d waste_recycling --clean "D:\backup\waste_YYYYMMDD.dump"
-# 恢复后：cd server && .\.venv\Scripts\alembic.exe upgrade head（确保版本到 head）
+& "C:\Program Files\PostgreSQL\16\bin\pg_restore.exe" -U waste -h 127.0.0.1 -d waste_recycling --clean "D:\backup\waste_recycling_YYYYMMDD_HHMMSS.dump"
+Remove-Item Env:\PGPASSWORD
+# 恢复后：cd server && .\.venv\Scripts\alembic.exe upgrade head（确保版本到 head），再重启 uvicorn
 ```
 
 ## Maintenance Rules

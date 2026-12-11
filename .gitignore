@@ -3,6 +3,8 @@ __pycache__/
 node_modules/
 dist/
 .env
+.env.*
+!.env.example
 *.log
 .superpowers/
 # 原型打磨截图可再生，不入库
@@ -12,3 +14,9 @@ design-demos/polish/
 
 # 微信开发者工具私有配置：真实 AppID 仅本机，不提交推送（用户裁定）
 miniprogram/project.private.config.json
+
+# 0.19.0 工程化产物：对抗审查输出、数据库备份与本地日志目录（锚定根目录，避免误伤 pages/logs）
+/.reviews/
+/backups/
+*.dump*
+/logs/

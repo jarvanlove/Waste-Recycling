@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## [0.19.0-engineering-tooling] - 2026-12-11
+
+### 工程化
+- **codex 三镜审查脚本化（`scripts/review.sh`）**：`--intent` + `--base HEAD|--staged` 一键生成送审 diff 并调用 `codex exec -s read-only`；内置 skeptic / architect / minimalist 三镜提示词模板，支持 `--jobs 1|3`（默认串行防内存压力）、`--timeout`（默认 1200s，超时/非零退出/空产物显式判失败）、`INT/TERM/EXIT` 子进程回收；提示词经 `- < prompt_file` 走 stdin，规避 Windows argv 长度上限；产物统一落 gitignored `.reviews/<ts>/`
+- **全链路验收模块化（`scripts/verify-orders.sh` + `scripts/verify/*.sh`）**：469 行单文件按业务域纯搬迁为 9 个顶层 `source` 分段（infra / orders / ledger-inventory / outbound-idempotency / addresses-session / agent-llm / site-categories / test-suites / llm-live），业务断言零改写；主入口统一持有四字段 `restore_llm()` 与 `cleanup()` EXIT trap，修复原先三次 `trap` 互相覆盖与中途失败临时文件泄漏；`70-test-suites.sh` / `90-llm-live.sh` 显式重置 cwd，修复 `VERIFY_LLM_LIVE=1` 在 `admin/` 目录下找 `.venv` 的潜在缺陷
+- **PostgreSQL 原子备份模板（`scripts/db/backup-postgres.ps1`）**：兼容 Windows PowerShell 5.1（UTF-8 BOM）与 PowerShell 7；支持 `-WhatIf` 预演、`pg_dump.exe` 多路径自动回退探测、从 `.env` `DATABASE_URL` 逐字段解析连接（密码优先级：显式参数 > `PGPASSWORD` > URL，`finally` 还原、不回显、`--no-password` 防挂起）、独占 `.<pid>.tmp` + `PGDMP` 魔数校验 + 非覆盖原子改名、仅清理 `$BackupDir` 直接子文件中最近 `-Keep` 份（默认 30）精确匹配时间戳命名的本库归档
+
+### 注意事项
+- 零 schema 变更、零新依赖、无 UI 改动（U0）；`bash scripts/verify-orders.sh` 入口与尾行 `ORDERS SLICE VERIFICATION PASSED` 契约不变
+- 修复 `OPERATIONS.md` 原备份代码块误用 cmd `%DATE%` 语法导致 PowerShell 不可运行的问题，补齐任务计划程序注册示例与恢复前置说明；`.gitattributes` 钉死 `*.sh` LF；`.gitignore` 新增根目录锚定的 `/.reviews/`、`/backups/`、`/logs/`、`.env.*`（保留 `.env.example`）及 `*.dump*`
+
+### 审查修复轮（codex ×3 三镜对抗审查：REJECT → 13 组落地 / 2 项驳回）
+- **[High·三镜共识] 10 个 shell 脚本 CRLF 入库**：Python Windows 写入默认转换行尾导致 `pipefail\r` 风险；统一归一化 LF 并新增 `.gitattributes`（`*.sh text eol=lf`）
+- **[High·三镜共识] 任务计划程序 `*>` 参数错位**：`-File` 模式下 `*>` 被绑定到 `-EnvFile`、日志路径被绑定到 `-Database`；注册示例改为纯 `-File` 参数并补无人登录账户与日志重定向说明
+- **[High·三镜共识] 备份连错实例与误删他库归档**：仅传 `-Database` 原会跳过整条 URL 解析回退默认 5432，现逐字段应用优先级且非法 URL 直接中止；保留策略由 `waste_*.dump` 通配符改为精确时间戳文件名正则，杜绝跨库前缀误删；同秒并发改用独占 `.<pid>.tmp` + 非覆盖 `[IO.File]::Move`
+- **[High·三镜共识] 审查排除漏洞与误伤**：`.env.bak`、`admin/.env.production`、`.dump.gz/.bak` 原可进入提示词，现 `.gitignore` 与 `review.sh` 同步覆盖 `.env.*` / `*.dump*` 并去掉 `--binary`；哨兵正则补路径边界，不再误伤 `config.js.example`
+- **[High·三镜共识] LLM 快照与统一 cleanup 边界**：首次改写前校验四字段快照；恢复请求加 10s 超时与 HTTP 状态检查，失败保留快照并返回非零；段内恢复核对后解除 EXIT 二次恢复，避免覆盖管理员后续保存；主入口预置空资源变量并逐项加引号判空清理，`kill` 后 `wait` 释放端口
+- **[Medium·三镜] 脚本健壮性**：`70-test-suites.sh` 独立 `cd` 防 `&&` 吞错；8010/8012 启动前端口预检 + 轮询子进程存活检查；`60-site-categories.sh` 自清理改走应用 `engine` 杜绝跨库误删；默认验收注入本地不可达的占位 LLM 双 key（引擎 rule 零外网，干净机器无需真实 key 即可跑通，8012 实弹段仍读真实 `.env`）
+- **[Medium/Low·三镜] 审查脚本与备份细节**：拒绝重复镜头与非空 `--out` 目录防混稿；INT/TERM 回收并 `exit 130`；末行改 `REVIEW COMPLETED`；`--staged` 提示核对索引版本；`pg_dump` 加 `--no-password` 与魔数 `-ceq` 严格校验
+- **驳回登记**：自动 `git add -N` 新文件（不静默改用户索引，改为显式警告）；Git Bash 调 `taskkill //T //F` 强杀进程树（跨平台脆弱，已有单镜超时上限兜底）
+
 ## [0.18.0-admin-ops-ledger-inventory-desk] - 2026-12-11
 
 ### 功能

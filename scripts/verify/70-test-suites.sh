@@ -1,0 +1,17 @@
+# 三端测试套件：显式重置 cwd（独立 cd 必成功，避免 && 左侧失败被 set -e 吞掉）
+cd "$ROOT/server"
+./.venv/Scripts/python.exe -m pytest 2>&1 | tail -1
+cd "$ROOT/admin"
+npm test 2>&1 | grep -E "Test Files.*passed"
+node "$ROOT/miniprogram/scripts/check-structure.mjs"
+node "$ROOT/miniprogram/scripts/test-auth.mjs"
+node "$ROOT/miniprogram/scripts/test-group-prices.mjs"
+node "$ROOT/miniprogram/scripts/test-home-seq.mjs"
+node "$ROOT/miniprogram/scripts/test-order-form.mjs"
+node "$ROOT/miniprogram/scripts/test-order-view.mjs"
+node "$ROOT/miniprogram/scripts/test-mine-view.mjs"
+node "$ROOT/miniprogram/scripts/test-mine-page.mjs"
+node "$ROOT/miniprogram/scripts/test-ask-page.mjs"
+node "$ROOT/miniprogram/scripts/test-sell-address.mjs"
+node "$ROOT/miniprogram/scripts/test-sell-prefill.mjs"
+node "$ROOT/miniprogram/scripts/test-site.mjs"

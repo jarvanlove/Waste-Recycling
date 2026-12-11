@@ -1,0 +1,2 @@
+# Git Bash 脚本在 Windows 上必须保持 LF，防止 core.autocrlf 或编辑器引入 CRLF 破坏续行与 shebang
+*.sh text eol=lf

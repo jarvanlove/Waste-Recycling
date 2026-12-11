@@ -50,7 +50,10 @@ $env:VITE_ADMIN_TOKEN="<强随机令牌>"; npm run build
 #    起始于: C:\Work\Waste-Recycling\server ；输出重定向到 C:\Work\Waste-Recycling\logs\uvicorn.log
 #    （可选）用 NSSM 注册为 Windows 服务：nssm install waste-recycling "<python.exe路径>" "-m uvicorn app.main:app --host 0.0.0.0 --port 8000"
 
-# 7. 小程序：微信开发者工具导入 miniprogram/，config.js BASE_URL 改 http://<机器IP>:8000
+# 7. 每日备份：注册任务计划程序（模板见 OPERATIONS.md「Data and Backup」，支持 -WhatIf 预演）
+#    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Work\Waste-Recycling\scripts\db\backup-postgres.ps1" -PgBinDir "C:\Program Files\PostgreSQL\16\bin" -BackupDir "D:\backup" -Keep 30
+
+# 8. 小程序：微信开发者工具导入 miniprogram/，config.js BASE_URL 改 http://<机器IP>:8000
 #    体验版/正式版上传前确认 appid；开发阶段资质事务不在代码范围
 ```
 
@@ -100,8 +103,10 @@ cd ..\admin; npm run build                                   # 令牌未变则�
 ## Known Deployment Files
 
 - `docker-compose.yml`：仅 Linux/db 参考，Windows 单机不用
-- `scripts/verify-orders.sh`：全链路验收（Git Bash + PG 在线，自起 8010 端口，不碰 8000）
-- 任务计划程序 / NSSM：uvicorn 常驻载体（非仓库文件，步骤见 Deploy Steps）
+- `scripts/verify-orders.sh`（+ `scripts/verify/*.sh`）：全链路验收（Git Bash + PG 在线，自起 8010 端口，不碰 8000）
+- `scripts/review.sh`：codex CLI 三镜只读对抗审查（默认串行、带超时与敏感文件排除，产物落 gitignored `.reviews/`）
+- `scripts/db/backup-postgres.ps1`：PostgreSQL 原子备份与保留策略模板（兼容 PowerShell 5.1 / 7，任务计划程序每日调用，见 OPERATIONS.md）
+- 任务计划程序 / NSSM：uvicorn 常驻与每日备份载体（非仓库文件，步骤见 Deploy Steps）
 
 ## When To Update This File
 
