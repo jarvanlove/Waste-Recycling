@@ -32,10 +32,13 @@ class ChatClient:
                 messages=msgs,
                 tools=tools,
                 tool_choice="auto" if tools else None,
-                max_tokens=400,
+                max_tokens=800,  # 0.17.0：带思考链模型 + get_order 多行 JSON 时 400 会截断正文
                 temperature=0.3,
             )
-            msg = resp.choices[0].message
+            choice = resp.choices[0]
+            if getattr(choice, "finish_reason", None) == "length":
+                raise ValueError("LLM 输出被 max_tokens 截断")
+            msg = choice.message
             text = (msg.content or "").strip()
             calls = msg.tool_calls or []
             if not calls:

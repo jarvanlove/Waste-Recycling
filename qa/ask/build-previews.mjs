@@ -29,6 +29,8 @@ const ask = async (message) => {
 };
 const r1 = await ask("旧空调多少钱？");
 const r2 = await ask("纸板呢");
+const r3 = await ask("我的单到哪了");
+const r4 = await ask("今日金价多少");
 if (!r1.card) throw new Error("旧空调应出草稿卡片");
 
 const messages = [
@@ -36,10 +38,14 @@ const messages = [
   { from: "agent", text: r1.reply, card: r1.card },
   { from: "user", text: "纸板呢" },
   { from: "agent", text: r2.reply, card: null },
+  { from: "user", text: "我的单到哪了" },
+  { from: "agent", text: r3.reply, card: null },
+  { from: "user", text: "今日金价多少" },
+  { from: "agent", text: r4.reply, card: null },
 ];
 
 const askBody = `
-  <div class="head-note">AI 报价问答 · 数据来自今日价目（${esc(dateText)}）</div>
+  <div class="head-note">AI 报价与订单查询 · 今日价目（${esc(dateText)}）</div>
   <div class="msg-list">
     ${messages.map((m) => `
     <div class="msg-row ${m.from === "user" ? "msg-row-user" : "msg-row-agent"}">

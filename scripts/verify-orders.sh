@@ -281,6 +281,46 @@ body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
 assert '150' in body['reply'], 'rule 模式必须走规则引擎报价'
 "
 rm -f "$ASK_JSON"
+# 0.17.0：rule 模式查单（本人最新已结算单 OID2）+ 越权隔离 + 域外金价引导（中文走文件 + UTF-8 stdin）
+ORDER_NO2=$(curl -s -H "Authorization: Bearer mock-verify-smoke-user" "$BASE/api/orders/$OID2" | "$PY" -c "import sys,json;print(json.load(sys.stdin)['order_no'])")
+ASK_JSON=$(mktemp)
+printf '%s' '{"message":"我的单到哪了"}' > "$ASK_JSON"
+curl -s -X POST -H "Authorization: Bearer mock-verify-smoke-user" -H "Content-Type: application/json" --data-binary @"$ASK_JSON" "$BASE/api/agent/chat" \
+  | "$PY" -c "
+import sys, json
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+assert '$ORDER_NO2' in body['reply'] and '已完成' in body['reply'], '本人查单应返回最新单状态'
+assert body['card'] is None
+"
+printf '%s' '{"message":"上次结算多少钱"}' > "$ASK_JSON"
+curl -s -X POST -H "Authorization: Bearer mock-verify-smoke-user" -H "Content-Type: application/json" --data-binary @"$ASK_JSON" "$BASE/api/agent/chat" \
+  | "$PY" -c "
+import sys, json
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+assert '$ORDER_NO2' in body['reply'] and '实际结算' in body['reply'], '上次结算应报最近已结算单与实付金额'
+"
+printf '%s' "{\"message\":\"单号 $ORDER_NO2 好了吗\"}" > "$ASK_JSON"
+curl -s -X POST -H "Authorization: Bearer mock-verify-smoke-user" -H "Content-Type: application/json" --data-binary @"$ASK_JSON" "$BASE/api/agent/chat" \
+  | "$PY" -c "
+import sys, json
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+assert '$ORDER_NO2' in body['reply'] and '已完成' in body['reply'], '本人按单号查应返回该单状态'
+"
+curl -s -X POST -H "Authorization: Bearer mock-verify-other-user" -H "Content-Type: application/json" --data-binary @"$ASK_JSON" "$BASE/api/agent/chat" \
+  | "$PY" -c "
+import sys, json
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+assert '没查到单号' in body['reply'] and '已完成' not in body['reply'] and '实际结算' not in body['reply'], '他人单号不得泄漏订单状态与金额'
+"
+printf '%s' '{"message":"今日金价多少"}' > "$ASK_JSON"
+curl -s -X POST -H "Authorization: Bearer mock-verify-smoke-user" -H "Content-Type: application/json" --data-binary @"$ASK_JSON" "$BASE/api/agent/chat" \
+  | "$PY" -c "
+import sys, json
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+assert '只熟悉本站的回收价' in body['reply'] and '上门收' in body['reply'], '域外金价应给引导话术而非裸拒'
+assert body['card'] is None
+"
+rm -f "$ASK_JSON"
 node "$ROOT/miniprogram/scripts/test-login-page.mjs" | grep -q "OK login"
 # 还原问答段前置前的引擎配置：全字段必须与快照一致（F4，含中断路径的 trap 兜底）
 restore_llm

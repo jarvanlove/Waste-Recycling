@@ -1,5 +1,5 @@
 <view class="page">
-  <view class="head-note">AI 报价问答 · 数据来自今日价目（{{dateText}}）</view>
+  <view class="head-note">AI 报价与订单查询 · 今日价目（{{dateText}}）</view>
 
   <scroll-view class="chat-scroll" scroll-y scroll-into-view="{{scrollInto}}" scroll-with-animation>
     <view class="msg-list">

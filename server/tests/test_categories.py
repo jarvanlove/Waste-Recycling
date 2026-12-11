@@ -148,13 +148,23 @@ def test_update_pricing_type_keeps_historical_list_untouched(client, db_connecti
 
     category = _make_leaf_with_price(db_connection, "测试历史不改")
     today = date.today()
-    # 开发库有 verify 脚本残留的往日价目（effective_date 唯一），往回找第一个空闲日期
-    taken = set(db_connection.scalars(select(PriceList.effective_date)))
-    past = today - timedelta(days=1)
-    while past.isoformat() in taken:
-        past -= timedelta(days=1)
-    # 把价目挪到过去（模拟「今日无价目」）
     price_list = db_connection.scalar(select(PriceList).where(PriceList.effective_date == today.isoformat()))
+    # 挪到「最近一份其他历史列表」之前，保证回退选中的是别人而非挪过去的自己——
+    # 原逻辑挪到第一个空闲昨天，在今天与最近价目隔天（如 12-11 vs 12-09）时会撞上自己（0.17.0 日期漂移修复）
+    others = db_connection.scalars(
+        select(PriceList).where(PriceList.id != price_list.id).order_by(PriceList.effective_date.desc())
+    ).all()
+    if others:
+        taken = {p.effective_date for p in others}
+        past = date.fromisoformat(others[0].effective_date) - timedelta(days=1)
+        while past.isoformat() in taken:
+            past -= timedelta(days=1)
+    else:
+        # 对照列表放昨天，fixture 挪到前天，保证回退选中的是对照列表而非 fixture 自己
+        past = today - timedelta(days=2)
+        db_connection.add(PriceList(effective_date=(past + timedelta(days=1)).isoformat()))
+        db_connection.flush()
+    # 把价目挪到过去（模拟「今日无价目」）
     price_list.effective_date = past.isoformat()
     db_connection.flush()
     # 0.12.0 审查修复：fixture 品类必须挂在 router 实际回退选中的那份历史列表上

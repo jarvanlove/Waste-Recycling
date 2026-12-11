@@ -57,6 +57,9 @@ def test_tool_specs_shape():
         names.add(spec["function"]["name"])
         assert spec["function"]["parameters"]["type"] == "object"
     assert names == {"get_today_prices", "get_order"}
+    order_spec = next(s for s in TOOL_SPECS if s["function"]["name"] == "get_order")["function"]
+    assert "required" not in order_spec["parameters"], "全参数可选，省略 required 兼容严格校验供应商"
+    assert order_spec["parameters"]["properties"]["status"]["enum"] == ["pending", "accepted", "done", "cancelled"]
 
 
 def test_client_init():
@@ -140,9 +143,9 @@ class _FakeToolCall:
 
 
 class _FakeResp:
-    def __init__(self, content=None, tool_calls=None):
+    def __init__(self, content=None, tool_calls=None, finish_reason=None):
         message = type("M", (), {"content": content, "tool_calls": tool_calls})()
-        self.choices = [type("C", (), {"message": message})()]
+        self.choices = [type("C", (), {"message": message, "finish_reason": finish_reason})()]
 
 
 class _FakeCompletions:
@@ -211,6 +214,12 @@ def test_client_empty_response_raises():
         c.chat([{"role": "user", "content": "hi"}])
 
 
+def test_client_rejects_length_truncation():
+    c, _ = _client_with([_FakeResp(content="你的单实际结算 ¥1", finish_reason="length")])
+    with pytest.raises(ValueError, match="截断"):
+        c.chat([{"role": "user", "content": "hi"}])
+
+
 class FakeChatClient:
     """answer_with_llm 用的假 client：记录 tools，可选跑一遍 execute，可选抛错。"""
 
@@ -266,7 +275,7 @@ def test_llm_path_uses_client_and_attaches_card(client, db_connection, monkeypat
     body = client.post("/api/agent/chat", headers=USER, json={"message": "旧空调多少钱"}).json()
     assert body["reply"] == fake.reply
     assert len(fake.calls) == 1
-    assert [t["function"]["name"] for t in fake.calls[0]["tools"]] == ["get_today_prices"]
+    assert [t["function"]["name"] for t in fake.calls[0]["tools"]] == ["get_today_prices", "get_order"]
     card = body["card"]
     assert card is not None
     assert card["category_name"] == "旧空调"
@@ -369,3 +378,299 @@ def test_chat_client_preserves_reasoning_content_in_tool_followup():
     assert out == "最终答复"
     assistant_msg = calls[1]["messages"][1]  # tool_calls 后的 assistant 消息
     assert assistant_msg["reasoning_content"] == "思考：先查今日价目"
+
+
+# ---------- 0.17.0：域外话术确定性拦截 + get_order 查单 ----------
+
+
+@pytest.mark.parametrize("question", ["今日金价多少", "黄金价格", "今天股票行情", "今天天气好吗", "比特币多少钱"])
+def test_out_of_domain_redirects_warmly(client, db_connection, question):
+    _clear(db_connection)
+    _seed_today(db_connection, _DEFAULT_ROWS)
+    _set_site(db_connection, provider="rule")
+    body = client.post("/api/agent/chat", headers=USER, json={"message": question}).json()
+    assert "只熟悉本站的回收价" in body["reply"]
+    assert "上门收" in body["reply"]
+    assert "拿不准" not in body["reply"]
+    assert body["card"] is None
+
+
+def test_out_of_domain_without_pricelist(client, db_connection):
+    _clear(db_connection)
+    _set_site(db_connection, provider="rule")
+    body = client.post("/api/agent/chat", headers=USER, json={"message": "今日金价"}).json()
+    assert "只熟悉本站的回收价" in body["reply"]
+    assert "价目还没更新" not in body["reply"]
+
+
+def test_out_of_domain_does_not_hijack_price_mix(client, db_connection):
+    _clear(db_connection)
+    _seed_today(db_connection, _DEFAULT_ROWS)
+    _set_site(db_connection, provider="rule")
+    body = client.post("/api/agent/chat", headers=USER, json={"message": "纸皮多少钱，顺便今天天气怎么样"}).json()
+    assert "黄板纸（纸皮）" in body["reply"]
+
+
+def test_out_of_domain_short_circuits_llm(client, db_connection, monkeypatch):
+    _clear(db_connection)
+    _seed_today(db_connection, _DEFAULT_ROWS)
+    _set_site(db_connection)
+    _patch_llm_settings(monkeypatch)
+    fake = FakeChatClient()
+    monkeypatch.setattr("app.routers.agent.ChatClient", lambda **kwargs: fake)
+    body = client.post("/api/agent/chat", headers=USER, json={"message": "今日金价多少"}).json()
+    assert "只熟悉本站的回收价" in body["reply"]
+    assert len(fake.calls) == 0, "纯域外问题应在调 LLM 前确定性短路"
+
+
+@pytest.mark.parametrize(
+    "msg,hit",
+    [
+        ("我的单到哪了", True),
+        ("上次结算多少钱", True),
+        ("单号 R20261209-4820 好了吗", True),
+        ("单号R20261209-4820好了吗", True),
+        ("尾号 4820 好了吗", True),
+        ("r20261209-4820", True),
+        ("师傅接单了吗", True),
+        ("纸皮多少钱", False),
+        ("旧空调两台多少钱", False),
+        ("预约上门多少钱", False),
+        ("下单怎么收费", False),
+        ("今日金价", False),
+    ],
+)
+def test_order_intent_matching(msg, hit):
+    assert engine._order_intent(msg)[0] is hit
+
+
+def _seed_done_order(client, db: Session, weight: str = "2.00", unit_price: str = "1.50") -> tuple[str, str]:
+    """真实 API 建单 → 接单 → 现金结算；返回 (order_no, 实付金额字符串)。"""
+    _seed_today(db, _DEFAULT_ROWS)
+    ADMIN = {"X-Admin-Token": "test-admin-token"}
+    created = client.post(
+        "/api/orders", headers=USER,
+        json={"type": "dropoff", "items": [{"category_id": _iron_id(db), "weight": weight}]},
+    ).json()
+    oid, order_no = created["id"], created["order_no"]
+    client.post(f"/api/admin/orders/{oid}/accept", headers=ADMIN)
+    amount = str((Decimal(weight) * Decimal(unit_price)).quantize(Decimal("0.01")))
+    resp = client.post(
+        "/api/settlements", headers=ADMIN,
+        json={
+            "order_id": oid, "method": "cash",
+            "items": [{"category_id": _iron_id(db), "weight": weight}],
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    return order_no, amount
+
+
+def _iron_id(db: Session) -> int:
+    cat = db.query(Category).filter_by(name="废铁").order_by(Category.id.desc()).first()
+    return cat.id
+
+
+def test_rule_mode_order_queries(client, db_connection):
+    _clear(db_connection)
+    _set_site(db_connection, provider="rule")
+    order_no, amount = _seed_done_order(client, db_connection)
+
+    body = client.post("/api/agent/chat", headers=USER, json={"message": "我的单到哪了"}).json()
+    assert order_no in body["reply"] and "已完成" in body["reply"] and amount in body["reply"]
+    assert body["card"] is None
+
+    # 再下一笔新待接单：问「上次结算」应跳过最新待接单，报最近已结算单
+    _seed_today_extra_pending(client, db_connection)
+    body = client.post("/api/agent/chat", headers=USER, json={"message": "上次结算多少钱"}).json()
+    assert order_no in body["reply"] and f"实际结算 ¥{amount}（现金）" in body["reply"]
+
+    body = client.post("/api/agent/chat", headers=USER, json={"message": f"单号 {order_no.lower()} 好了吗"}).json()
+    assert order_no in body["reply"] and "已完成" in body["reply"]
+
+    # 整数重量去尾零不误删有效位（Decimal('20') 直接 rstrip('0') 会变成 2）
+    no3 = _seed_today_extra_pending(client, db_connection, weight="20.00")
+    body = client.post("/api/agent/chat", headers=USER, json={"message": f"单号 {no3} 好了吗"}).json()
+    assert "废铁20kg" in body["reply"] and "废铁2kg" not in body["reply"]
+
+
+def _seed_today_extra_pending(client, db: Session, weight: str = "1.00", time_slot: str | None = None) -> str:
+    payload = {"type": "pickup" if time_slot else "dropoff", "items": [{"category_id": _iron_id(db), "weight": weight}]}
+    if time_slot:
+        payload["time_slot"] = time_slot
+        payload["address"] = "幸福路1号"
+    return client.post("/api/orders", headers=USER, json=payload).json()["order_no"]
+
+
+def test_order_query_scoped_to_user(client, db_connection):
+    _clear(db_connection)
+    _set_site(db_connection, provider="rule")
+    order_no, amount = _seed_done_order(client, db_connection)
+    other = {"Authorization": "Bearer mock-test-openid-agent-other"}
+
+    body = client.post("/api/agent/chat", headers=other, json={"message": f"单号 {order_no} 好了吗"}).json()
+    assert "没查到单号" in body["reply"]
+    assert amount not in body["reply"] and "废铁" not in body["reply"]
+
+    body = client.post("/api/agent/chat", headers=other, json={"message": "我的单到哪了"}).json()
+    assert "还没有订单" in body["reply"] and "上门收" in body["reply"]
+
+
+def test_order_query_with_empty_price_list(client, db_connection):
+    _clear(db_connection)
+    _set_site(db_connection, provider="rule")
+    order_no, _ = _seed_done_order(client, db_connection)
+    _clear(db_connection)  # 清空价目，订单仍在
+    body = client.post("/api/agent/chat", headers=USER, json={"message": "我的单到哪了"}).json()
+    assert order_no in body["reply"] and "已完成" in body["reply"]
+    assert "价目还没更新" not in body["reply"]
+
+
+def test_llm_executes_get_order_tool(client, db_connection, monkeypatch):
+    _clear(db_connection)
+    _set_site(db_connection)
+    order_no, amount = _seed_done_order(client, db_connection)
+    _patch_llm_settings(monkeypatch)
+    seen_args: list[dict] = []
+
+    class OrderClient(FakeChatClient):
+        def chat(self, messages, tools=None, execute=None, max_rounds=4):
+            self.calls.append({"messages": messages, "tools": tools})
+            seen_args.append(json.loads(execute("get_order", {"order_no": order_no.lower()})))
+            return f"你的单 {order_no} 已完成，实际结算 ¥{amount}（现金）。"
+
+    fake = OrderClient()
+    monkeypatch.setattr("app.routers.agent.ChatClient", lambda **kwargs: fake)
+    # 无强订单关键词的口语查单走 LLM 工具循环；含「单号/订单」的强意图已在引擎层确定性短路
+    body = client.post("/api/agent/chat", headers=USER, json={"message": "我那个旧空调的钱到了吗"}).json()
+    assert body["reply"] == f"你的单 {order_no} 已完成，实际结算 ¥{amount}（现金）。"
+    assert body["card"] is None
+    assert seen_args[0][0]["order_no"] == order_no and seen_args[0][0]["status_text"] == "已完成"
+    assert seen_args[0][0]["total_estimated"] is None, "已结算单不再返回可能过期的预估合计"
+
+
+def test_llm_empty_order_tool_output_not_attached_with_card():
+    """引擎层：LLM 调 get_order 返回 [] 时原样交给模型，且回复不挂草稿卡片。"""
+    items = [
+        {"category_id": 1, "category_name": "旧空调", "parent_name": "家电",
+         "unit_price": "150.00", "unit": "台", "pricing_type": "unit"},
+    ]
+    calls: list[tuple] = []
+
+    def fake_lookup(no, st, latest_settled=False):
+        calls.append((no, st, latest_settled))
+        return []
+
+    class Recorder:
+        def chat(self, messages, tools=None, execute=None, max_rounds=4):
+            assert [t["function"]["name"] for t in tools] == ["get_today_prices", "get_order"]
+            assert json.loads(execute("get_order", {"order_no": "单号r20990101-1"})) == []
+            assert json.loads(execute("get_order", {"order_no": " ", "status": "bogus"})) == []
+            assert json.loads(execute("get_order", {"latest_settled": True})) == []
+            assert json.loads(execute("get_order", {})) == []
+            with pytest.raises(ValueError):
+                execute("unknown_tool", {})
+            return "没查到这单，请到「订单」页核对单号。"
+
+    reply, called = engine._llm_reply("我那个单怎样了", items, Recorder(), "test", order_lookup=fake_lookup)
+    assert reply == "没查到这单，请到「订单」页核对单号。"
+    assert called is True
+    assert calls[0] == ("R20990101-1", None, False)
+    assert calls[2] == (None, None, True)
+
+
+def test_strong_order_intent_short_circuits_llm(client, db_connection, monkeypatch):
+    _clear(db_connection)
+    _set_site(db_connection)
+    order_no, amount = _seed_done_order(client, db_connection)
+    _patch_llm_settings(monkeypatch)
+    fake = FakeChatClient()
+    monkeypatch.setattr("app.routers.agent.ChatClient", lambda **kwargs: fake)
+    body = client.post("/api/agent/chat", headers=USER, json={"message": "单号R20261211-9999好了吗"}).json()
+    assert "没查到单号 R20261211-9999" in body["reply"]
+    assert len(fake.calls) == 0
+
+
+def test_llm_hallucinated_order_fact_falls_back_to_rule(client, db_connection, monkeypatch):
+    _clear(db_connection)
+    _set_site(db_connection)
+    order_no, amount = _seed_done_order(client, db_connection)
+    _patch_llm_settings(monkeypatch)
+    hallucinated = f"你的单 {order_no} 已完成，实际结算 ¥999.00（现金）。"
+    monkeypatch.setattr("app.routers.agent.ChatClient", lambda **kwargs: FakeChatClient(reply=hallucinated))
+    body = client.post("/api/agent/chat", headers=USER, json={"message": "我那个旧空调的钱到了吗"}).json()
+    assert "¥999.00" not in body["reply"]
+    assert "150.00" in body["reply"], "幻觉查单被拦截后降级为安全的规则引擎回复"
+
+
+def test_llm_card_suppressed_when_get_order_called():
+    """口语查单未触发强意图正则时，只要 LLM 调过 get_order，就不挂按件草稿卡片。"""
+    items = [
+        {"category_id": 1, "category_name": "旧空调", "parent_name": "家电",
+         "unit_price": "150.00", "unit": "台", "pricing_type": "unit"},
+    ]
+
+    class Recorder:
+        def chat(self, messages, tools=None, execute=None, max_rounds=4):
+            execute("get_order", {})
+            return "你有一单旧空调已完成，实际结算 ¥150.00。"
+
+    res = engine.answer_with_llm("我那个旧空调钱到了吗", items, Recorder(), order_lookup=lambda no, st, ls=False: [])
+    assert res["card"] is None
+
+
+def test_order_numeric_tail_and_status_filter(client, db_connection):
+    _clear(db_connection)
+    _set_site(db_connection, provider="rule")
+    order_no, amount = _seed_done_order(client, db_connection)
+    tail = order_no.rsplit("-", 1)[1].lstrip("0")
+    body = client.post("/api/agent/chat", headers=USER, json={"message": f"尾号 {tail} 好了吗"}).json()
+    assert order_no in body["reply"] and "已完成" in body["reply"]
+
+    _seed_today_extra_pending(client, db_connection)
+    body = client.post("/api/agent/chat", headers=USER, json={"message": "我已完成的那单"}).json()
+    assert order_no in body["reply"] and "已完成" in body["reply"]
+
+    body = client.post("/api/agent/chat", headers=USER, json={"message": "我的待接单订单"}).json()
+    assert "待接单" in body["reply"]
+
+
+def test_latest_settled_behind_three_pending(client, db_connection):
+    _clear(db_connection)
+    _set_site(db_connection, provider="rule")
+    order_no, amount = _seed_done_order(client, db_connection)
+    for _ in range(3):
+        _seed_today_extra_pending(client, db_connection)
+    body = client.post("/api/agent/chat", headers=USER, json={"message": "上次结算多少钱"}).json()
+    assert order_no in body["reply"] and f"实际结算 ¥{amount}" in body["reply"]
+
+
+def test_pickup_time_slot_shown_and_pii_sanitized(client, db_connection):
+    from app.models.entities import User
+    from app.routers.agent import _make_order_lookup
+
+    _clear(db_connection)
+    _set_site(db_connection, provider="rule")
+    _seed_today(db_connection, _DEFAULT_ROWS)
+    no_ok = _seed_today_extra_pending(client, db_connection, time_slot="上午 09:00-11:00")
+    no_bad = _seed_today_extra_pending(client, db_connection, time_slot="我家在幸福路3栋，09:00-11:00来")
+
+    body = client.post("/api/agent/chat", headers=USER, json={"message": f"单号 {no_ok} 什么时候来"}).json()
+    assert "预约 上午 09:00-11:00" in body["reply"]
+
+    user = db_connection.query(User).filter_by(openid="mock-test-openid-agent").one()
+    rows = {r["order_no"]: r for r in _make_order_lookup(db_connection, user)(None, None, False)}
+    assert rows[no_ok]["time_slot"] == "上午 09:00-11:00"
+    assert rows[no_bad]["time_slot"] is None, "夹带地址的自由文本 time_slot 不得进入 LLM 上下文"
+
+
+def test_external_market_phrase_not_hijacked_by_category_name(client, db_connection):
+    _clear(db_connection)
+    _seed_today(db_connection, _DEFAULT_ROWS + [("金属", "废铜", "weight", "45.00")])
+    _set_site(db_connection, provider="rule")
+    body = client.post("/api/agent/chat", headers=USER, json={"message": "今天铜期货涨了吗"}).json()
+    assert "只熟悉本站的回收价" in body["reply"]
+    assert "45.00" not in body["reply"]
+
+    body = client.post("/api/agent/chat", headers=USER, json={"message": "废铜回收多少钱"}).json()
+    assert "¥45.00/kg" in body["reply"]
