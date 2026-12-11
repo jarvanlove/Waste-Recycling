@@ -234,3 +234,136 @@ def test_ledger_memo_head_with_phone_run_falls_back(client, db_connection):
     assert "上门收货" in memo
     assert "13800003721" not in memo
     assert "陈女士" not in memo
+
+
+# ---------- 0.18.0：台账日期/类型筛选 + 分页 + CSV 导出 ----------
+
+
+def test_ledger_date_range_and_kind_filters(client, db_connection):
+    _clear(db_connection)
+    today = date.today()
+    for i, (days_ago, memo) in enumerate([
+        (0, "今天卖货"), (0, "今天卖货第二笔"), (3, "三天前卖货"), (8, "八天前卖货"),
+    ]):
+        db_connection.add(Sale(
+            amount=Decimal("100.00"), memo=memo, method="cash",
+            created_at=datetime.combine(today - timedelta(days=days_ago), time(12, i)),
+        ))
+    db_connection.add(Settlement(
+        order_id=None, amount=Decimal("40.00"), method="cash",
+        created_at=datetime.combine(today, time(9, 0)),
+    ))
+    db_connection.flush()
+
+    body = client.get("/api/ledger", headers=ADMIN).json()
+    assert body["total"] == 5 and len(body["rows"]) == 5
+    assert body["today_income"] == "200.00" and body["today_expense"] == "40.00"
+
+    # 含首尾整天：3 天前 12:00 应被 date_to 当天覆盖
+    d3 = (today - timedelta(days=3)).isoformat()
+    filtered = client.get(f"/api/ledger?date_from={d3}&date_to={d3}", headers=ADMIN).json()
+    assert filtered["total"] == 1 and filtered["rows"][0]["memo"] == "三天前卖货"
+    assert filtered["today_income"] == "200.00", "汇总卡不受筛选影响"
+
+    income_only = client.get("/api/ledger?kind=income&page_size=2", headers=ADMIN).json()
+    assert income_only["total"] == 4 and len(income_only["rows"]) == 2
+    assert all(r["kind"] == "income" for r in income_only["rows"])
+
+    expense_only = client.get("/api/ledger?kind=expense", headers=ADMIN).json()
+    assert expense_only["total"] == 1 and expense_only["rows"][0]["kind"] == "expense"
+
+
+def test_ledger_invalid_date_range_and_bad_date_422(client, db_connection):
+    _clear(db_connection)
+    assert client.get("/api/ledger?date_from=2026-12-10&date_to=2026-12-01", headers=ADMIN).status_code == 422
+    assert client.get("/api/ledger/export.csv?date_from=2026-12-10&date_to=2026-12-01", headers=ADMIN).status_code == 422
+    assert client.get("/api/ledger?date_from=not-a-date", headers=ADMIN).status_code == 422
+    assert client.get("/api/ledger?kind=bogus", headers=ADMIN).status_code == 422
+
+
+def test_ledger_pagination_merges_across_tables(client, db_connection):
+    _clear(db_connection)
+    base = datetime.combine(date.today(), time(10, 0))
+    for i in range(25):
+        ts = base + timedelta(minutes=i)
+        if i % 2 == 0:
+            db_connection.add(Sale(amount=Decimal("10.00"), memo=f"卖货{i:02d}", method="cash", created_at=ts))
+        else:
+            db_connection.add(Settlement(order_id=None, amount=Decimal("5.00"), method="cash", created_at=ts))
+    db_connection.flush()
+
+    seen: list[str] = []
+    for page in (1, 2, 3):
+        body = client.get(f"/api/ledger?page={page}&page_size=10", headers=ADMIN).json()
+        assert body["total"] == 25 and body["page"] == page
+        seen.extend(r["memo"] for r in body["rows"])
+    assert len(seen) == 25
+    assert sum(1 for m in seen if m.startswith("卖货")) == 13
+    assert seen.count("收货付款 · 无关联订单") == 12
+    assert seen[0].endswith("24") and seen[1] == "收货付款 · 无关联订单"
+
+
+def test_ledger_export_csv_bom_formula_guard_and_filters(client, db_connection):
+    _clear(db_connection)
+    assert client.get("/api/ledger/export.csv").status_code == 401
+    db_connection.add(Sale(
+        amount=Decimal("88.50"), memo='=HYPERLINK("http://evil"),"引号"\n换行',
+        method="wechat_transfer",
+    ))
+    db_connection.add(Sale(amount=Decimal("12.00"), memo="正常卖货", method="cash"))
+    db_connection.add(Settlement(order_id=None, amount=Decimal("30.00"), method="cash"))
+    db_connection.flush()
+
+    resp = client.get("/api/ledger/export.csv?kind=income", headers=ADMIN)
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/csv")
+    assert resp.content.startswith(b"\xef\xbb\xbf"), "UTF-8 BOM 供 Excel 识别中文"
+    text = resp.content.decode("utf-8-sig")
+    assert "收货付款" not in text, "kind=income 不应导出支出"
+    assert "'=HYPERLINK" in text, "公式注入前缀单引号"
+    assert "88.50" in text and "12.00" in text
+    assert '""引号""' in text, "RFC-4180 引号转义"
+
+
+def test_ledger_tie_breaker_max_date_and_future_summary_exclusion(client, db_connection):
+    _clear(db_connection)
+    today = date.today()
+    base = datetime.combine(today, time(10, 0))
+    db_connection.add(Sale(amount=Decimal("10.00"), memo="早卖货", method="cash", created_at=base))
+    db_connection.add(Settlement(order_id=None, amount=Decimal("20.00"), method="cash", created_at=base))
+    db_connection.add(Sale(amount=Decimal("30.00"), memo="晚卖货", method="cash", created_at=base))
+    # 明日回填单不得进入今日/本月/本周汇总与今日结算摘要
+    tomorrow_noon = datetime.combine(today + timedelta(days=1), time(12, 0))
+    db_connection.add(Settlement(order_id=None, amount=Decimal("999.00"), method="cash", created_at=tomorrow_noon))
+    db_connection.add(Sale(amount=Decimal("888.00"), memo="明日卖货", method="cash", created_at=tomorrow_noon))
+    db_connection.flush()
+
+    body = client.get(f"/api/ledger?date_from={today}&date_to={today}", headers=ADMIN).json()
+    assert [r["memo"] for r in body["rows"][:3]] == [
+        "收货付款 · 无关联订单", "晚卖货", "早卖货",
+    ], "同时间戳按 kind ASC（expense 先于 income）、ref_id DESC"
+    assert body["today_expense"] == "20.00" and body["today_income"] == "40.00"
+    assert body["month_net"] == "20.00"
+
+    summary = client.get("/api/settlements/today", headers=ADMIN).json()
+    assert summary["count"] == 1 and summary["total"] == "20.00"
+
+    # 最大可表示结束日期不得 OverflowError
+    assert client.get("/api/ledger?date_to=9999-12-31", headers=ADMIN).status_code == 200
+    assert client.get("/api/ledger/export.csv?date_to=9999-12-31", headers=ADMIN).status_code == 200
+
+    # 地址头夹带空格/连字符分隔手机号同样回退脱敏
+    paper = _make_priced_category(db_connection, "脱敏纸板", "0.80")
+    resp = client.post("/api/orders", headers=USER, json={
+        "type": "pickup", "time_slot": "今天下午 14:00–17:00",
+        "address": "梧桐里 12 号 138-0000-0000 张先生 · 三单元",
+        "items": [{"category_id": paper.id, "weight": "1"}],
+    })
+    order = resp.json()
+    client.post(f"/api/admin/orders/{order['id']}/accept", headers=ADMIN)
+    client.post("/api/settlements", headers=ADMIN, json={
+        "order_id": order["id"], "items": [{"category_id": paper.id, "weight": "1"}], "method": "cash",
+    })
+    memos = [r["memo"] for r in client.get("/api/ledger?kind=expense", headers=ADMIN).json()["rows"]]
+    assert any("上门收货" in m for m in memos)
+    assert all("138" not in m and "张先生" not in m for m in memos)

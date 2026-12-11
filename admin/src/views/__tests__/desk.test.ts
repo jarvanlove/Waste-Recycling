@@ -325,4 +325,144 @@ describe("DeskView 原型结构", () => {
     expect(wrapper.text()).toContain("单价最多两位小数");
     expect(wrapper.text()).toContain("还没有明细");
   });
+
+  it("filters categories by search box and shows empty hint on miss", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const search = wrapper.find(".cat-search");
+    await search.setValue("旧空调");
+    expect(wrapper.findAll(".cat-item").length).toBe(1);
+    expect(wrapper.text()).toContain("家电");
+
+    await search.setValue("不存在的货");
+    expect(wrapper.findAll(".cat-item").length).toBe(0);
+    expect(wrapper.text()).toContain("无匹配品类");
+
+    // 锁单时仍可搜索（只禁选品）
+    (createSettlement as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("network"));
+    await wrapper.find(".big-input").setValue("2");
+    await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
+    await wrapper.findAll("button").find((b) => b.text() === "确认收款")!.trigger("click");
+    await flushPromises();
+    await search.setValue("纸板");
+    expect(wrapper.findAll(".cat-item").length).toBe(1);
+    expect((wrapper.find(".cat-item").element as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("focuses weight input on category pick and adds line via Enter", async () => {
+    const wrapper = mount(DeskView, { attachTo: document.body, global: { plugins: [ElementPlus] } });
+    await flushPromises();
+    const acBtn = wrapper.findAll(".cat-item").find((b) => b.text().includes("旧空调"))!;
+    await acBtn.trigger("click");
+    await flushPromises();
+    const qtyEl = wrapper.find(".big-input").element as HTMLInputElement;
+    expect(document.activeElement).toBe(qtyEl);
+
+    await wrapper.find(".big-input").setValue("2");
+    await wrapper.find(".big-input").trigger("keydown.enter");
+    expect(wrapper.text()).toContain("300.00");
+    expect((wrapper.find(".big-input").element as HTMLInputElement).value).toBe("");
+    expect(document.activeElement).toBe(qtyEl);
+    wrapper.unmount();
+  });
+
+  it("loads a bill line back into weigh column on click, but ignores clicks when locked", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find(".price-input").setValue("0.70");
+    await wrapper.find(".big-input").setValue("5.5");
+    await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
+
+    // 先切到别的品类，再点明细行回填
+    await wrapper.findAll(".cat-item").find((b) => b.text().includes("旧空调"))!.trigger("click");
+    expect((wrapper.find(".big-input").element as HTMLInputElement).value).toBe("");
+
+    await wrapper.find(".bill-edit").trigger("click");
+    await flushPromises();
+    expect((wrapper.find(".big-input").element as HTMLInputElement).value).toBe("5.5");
+    expect((wrapper.find(".price-input").element as HTMLInputElement).value).toBe("0.70");
+    expect(wrapper.text()).toContain("纸板（按重计）");
+
+    // 锁单后点明细行不回填
+    (createSettlement as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("network"));
+    await wrapper.findAll("button").find((b) => b.text() === "确认收款")!.trigger("click");
+    await flushPromises();
+    await wrapper.find(".big-input").setValue("1");
+    await wrapper.find(".bill-edit").trigger("click");
+    expect((wrapper.find(".big-input").element as HTMLInputElement).value).toBe("1");
+  });
+
+  it("blocks bill edits while payment request is still in flight (0.18.0 三镜 high)", async () => {
+    let rejectPay!: (e: unknown) => void;
+    (createSettlement as ReturnType<typeof vi.fn>).mockReturnValueOnce(
+      new Promise((_, rej) => { rejectPay = rej; }),
+    );
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find(".big-input").setValue("2");
+    await wrapper.find(".big-input").trigger("keydown.enter");
+
+    await wrapper.findAll("button").find((b) => b.text() === "确认收款")!.trigger("click");
+    // 慢请求在途：明细回填、删行、切品类、改结算方式均须冻结
+    await wrapper.find(".bill-edit").trigger("click");
+    await wrapper.findAll(".cat-item").find((b) => b.text().includes("旧空调"))!.trigger("click");
+    await wrapper.findAll(".radio-item").find((r) => r.text().includes("现金"))!.trigger("click");
+    await wrapper.find(".big-input").setValue("9");
+    await wrapper.find(".big-input").trigger("keydown.enter");
+    expect((wrapper.find(".bill-edit").element as HTMLButtonElement).disabled).toBe(true);
+    expect((wrapper.find(".cat-item").element as HTMLButtonElement).disabled).toBe(true);
+    expect(wrapper.text()).toContain("¥ 1.60");
+    expect(wrapper.text()).toContain("2kg × ¥0.80");
+
+    rejectPay(new Error("network"));
+    await flushPromises();
+    expect(wrapper.text()).toContain("账单已锁定");
+    await wrapper.findAll("button").find((b) => b.text() === "确认收款")!.trigger("click");
+    await flushPromises();
+    const calls = (createSettlement as ReturnType<typeof vi.fn>).mock.calls;
+    expect(calls[1][0]).toEqual(calls[0][0]);
+  });
+
+  it("treats FastAPI 422 array detail as a correctable validation error, not a lock", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find(".big-input").setValue("2");
+    await wrapper.find(".big-input").trigger("keydown.enter");
+    (createSettlement as ReturnType<typeof vi.fn>).mockRejectedValueOnce({
+      response: { status: 422, data: { detail: [{ msg: "Input should be less than or equal to 10000" }] } },
+    });
+    await wrapper.findAll("button").find((b) => b.text() === "确认收款")!.trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("输入校验未通过");
+    expect(wrapper.text()).not.toContain("账单已锁定");
+    expect((wrapper.find(".bill-edit").element as HTMLButtonElement).disabled).toBe(false);
+    await wrapper.find(".bill-edit").trigger("click");
+    await wrapper.find(".big-input").setValue("1");
+    await wrapper.find(".big-input").trigger("keydown.enter");
+    expect(wrapper.text()).toContain("1kg × ¥0.80");
+  });
+
+  it("keeps snapshot unit_price override for unpriced preloaded category across repeated corrections", async () => {
+    routeState.obj.query = { order: "12" };
+    (fetchAdminOrder as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ...PRELOAD_ORDER,
+      items: [{ category_id: 9, category_name: "旧风扇", pricing_type: "weight", weight: "2.00", quantity: null, unit_price: "3.50", amount: "7.00", unit: "kg" }],
+    });
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find(".bill-edit").trigger("click");
+    await wrapper.find(".big-input").setValue("4");
+    await wrapper.find(".big-input").trigger("keydown.enter");
+    // 入行后 priceEdit 被清空，再次直接改重量入行仍须携带快照单价
+    await wrapper.find(".big-input").setValue("5");
+    await wrapper.find(".big-input").trigger("keydown.enter");
+    await wrapper.findAll("button").find((b) => b.text() === "确认收款")!.trigger("click");
+    await flushPromises();
+    expect(createSettlement).toHaveBeenCalledWith(
+      expect.objectContaining({
+        order_id: 12,
+        items: [{ category_id: 9, weight: "5", unit_price: "3.50" }],
+      }),
+    );
+  });
 });

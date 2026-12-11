@@ -1,6 +1,7 @@
 from decimal import Decimal
+from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session, aliased
 
@@ -10,11 +11,15 @@ from app.schemas import InventoryFlowOut, InventoryItemOut, InventoryOut
 
 router = APIRouter()
 
-_RECENT_LIMIT = 20
-
 
 @router.get("")
-def inventory(db: Session = Depends(get_db)) -> InventoryOut:
+def inventory(
+    category_id: int | None = None,
+    direction: Literal["in", "out"] | None = None,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+) -> InventoryOut:
     Parent = aliased(Category)
 
     # 注意：汇总与最近入库列表是两个查询（READ COMMITTED 各自取快照），极端并发下同一响应
@@ -60,11 +65,21 @@ def inventory(db: Session = Depends(get_db)) -> InventoryOut:
         for row in rows
     ]
 
+    flow_conds = []
+    if category_id is not None:
+        flow_conds.append(InventoryFlow.category_id == category_id)
+    if direction is not None:
+        flow_conds.append(InventoryFlow.direction == direction)
+    recent_total = db.scalar(
+        select(func.count(InventoryFlow.id)).where(*flow_conds)
+    ) or 0
     recent_rows = db.execute(
         select(InventoryFlow, Category.name)
         .join(Category, Category.id == InventoryFlow.category_id)
+        .where(*flow_conds)
         .order_by(InventoryFlow.created_at.desc(), InventoryFlow.id.desc())
-        .limit(_RECENT_LIMIT)
+        .limit(page_size)
+        .offset((page - 1) * page_size)
     ).all()
     recent = [
         InventoryFlowOut(
@@ -88,4 +103,7 @@ def inventory(db: Session = Depends(get_db)) -> InventoryOut:
         total_quantity=total_quantity,
         items=items,
         recent=recent,
+        recent_total=recent_total,
+        recent_page=page,
+        recent_page_size=page_size,
     )

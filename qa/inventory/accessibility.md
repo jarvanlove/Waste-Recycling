@@ -9,3 +9,4 @@
 - 原生语义：按钮均为原生 `<button>`；表头与行为 div flex 行（与流水账/结算台同裁定：数据量小、视觉原型驱动，V1 不上 table 语义）。
 - 已知限制：无焦点管理需求（无弹窗）；与流水账一致的自绘行无 ARIA 表格角色（V1 接受）。
 - 0.11.0：出库方向标「出库」为 11px 文字徽章（非仅颜色区分，与「入库」文字并列）；--error #8A3B2E 徽章文字于纸白 ≥ 4.5:1。
+- 0.18.0：流水品类筛选为自绘 listbox（UI 铁律禁原生 select）：`button[aria-expanded]` + `div[role=listbox]` + `button[role=option][aria-selected]`，Enter/Space 开合、ArrowUp/Down 按聚焦项移动、Enter 选中、Esc 回焦触发钮、focusout 关闭；方向筛选为 `role="group" aria-label="流水方向"` 分段按钮；分页按钮首末页 `disabled`，加载中禁重点；列表请求带序号守卫防旧响应覆盖。

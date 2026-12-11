@@ -14,9 +14,9 @@
 |---|---|---|
 | 价目表 | 按大类分组每日价目（按重 kg / 按件 台），调价留痕、发布生效、涨跌对比 | 0.2.0 |
 | 订单流 | 小程序下单（估重/报件数 + 地址簿 + 上门时段），看板接单/完成，居民可取消 | 0.3.0 / 0.4.0 |
-| 称重结算 | 上门单按实际称重结算（可手改单价），到店散客直接开单收款（微信/现金） | 0.4.0 |
-| 流水账 | 收货支出与卖货收入并列，今日/本周汇总，卖货登记（可挂品类即出库） | 0.5.0 / 0.11.0 |
-| 库存 | 结算自动入库 + 卖货出库，净结余聚合，双向最近流水 | 0.8.0 / 0.11.0 |
+| 称重结算 | 上门单按实际称重结算（可手改单价），到店散客直接开单收款（微信/现金）；品类搜索、回车入行、明细点选回填 | 0.4.0 / 0.18.0 |
+| 流水账 | 收货支出与卖货收入并列，今日/本周汇总，卖货登记（可挂品类即出库）；日期/类型筛选、分页与 CSV 导出 | 0.5.0 / 0.11.0 / 0.18.0 |
+| 库存 | 结算自动入库 + 卖货出库，净结余聚合，出入库流水按品类/方向筛选与分页 | 0.8.0 / 0.11.0 / 0.18.0 |
 | 基础设置 | 品类管理（增删改/计价方式/引用守卫删除）、站点信息（小程序实时生效） | 0.9.0 |
 | 问一问 | LLM 报价问答（未配置/异常自动回退规则引擎），按件品类出草稿卡片一键预填下单 | 0.7.0 / 0.10.0 |
 | 登录与引擎 | 微信一键登录（code2session，session_key 不落库；mock 开发并行双闸）；问一问多供应商主备链（MiniMax 主 / DeepSeek 备 / 规则兜底），官方 /models 实时选型不写死 | 0.13.0 |
@@ -61,8 +61,8 @@ flowchart TD
 
 ## 技术栈
 
-- **后端**：Python 3.10+ / FastAPI / SQLAlchemy 2 / Alembic / PostgreSQL 16 / pytest（206 例）
-- **管理端**：Vue 3 `<script setup>` / Vite 5 / Element Plus / vitest（62 例）/ 自研 tokens.css 设计变量（留白信任语言）
+- **后端**：Python 3.10+ / FastAPI / SQLAlchemy 2 / Alembic / PostgreSQL 16 / pytest（212 例）
+- **管理端**：Vue 3 `<script setup>` / Vite 5 / Element Plus / vitest（78 例）/ 自研 tokens.css 设计变量（留白信任语言）
 - **小程序**：微信原生（无框架）/ node 纯函数断言脚本 13 个
 - **设计**：高保真原型单文件（`design-demos/`），方向一「留白信任」盲选定稿，页面实现逐屏对照
 
@@ -100,8 +100,8 @@ cd admin && npm run dev          # http://localhost:5173，/api 代理到 8000
 # 4. 小程序：微信开发者工具导入 miniprogram/（appid: touristappid，已关 urlCheck）
 
 # 5. 测试与验收
-cd server && ./.venv/Scripts/python.exe -m pytest -q    # 206 例
-cd admin && npm test                                    # 43 例
+cd server && ./.venv/Scripts/python.exe -m pytest -q    # 212 例
+cd admin && npm test                                    # 78 例
 bash scripts/verify-orders.sh                           # 全链路验收（前置 PG 在线，自起 8010）
 
 # 数据库迁移（改模型后）

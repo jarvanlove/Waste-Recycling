@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
-import { fetchInventory, type Inventory, type InventoryItem } from "../api/inventory";
+import { computed, nextTick, onMounted, ref } from "vue";
+import { fetchInventory, type FlowDirection, type Inventory, type InventoryItem } from "../api/inventory";
 
 const data = ref<Inventory | null>(null);
 const errorMsg = ref("");
@@ -9,26 +9,138 @@ const loading = ref(false);
 const now = new Date();
 const dateNote = `${now.getMonth() + 1}月${now.getDate()}日`;
 
+// 0.18.0：出入库流水品类/方向筛选 + 分页（品类结余汇总不受筛选影响）
+const flowCatId = ref<number | null>(null);
+const flowDir = ref<FlowDirection | null>(null);
+const flowPage = ref(1);
+const flowPageSize = 20;
+const flowCatOpen = ref(false);
+const flowCatIndex = ref(0);
+const flowCatBtn = ref<HTMLButtonElement | null>(null);
+const flowCatMenu = ref<HTMLDivElement | null>(null);
+
+// 品类选项直接取未筛选的库存结余表（已按大类/品类排序，含全部有入库活动的叶子品类），
+// 不再额外调用带四路引用计数的设置品类接口（0.18.0 审查修复）
+const flowCatOptions = computed(() => [
+  { id: null as number | null, name: "全部品类" },
+  ...(data.value?.items ?? []).map((i) => ({ id: i.category_id as number | null, name: i.name })),
+]);
+const flowCatName = computed(
+  () => flowCatOptions.value.find((o) => o.id === flowCatId.value)?.name ?? "全部品类",
+);
+const totalFlowPages = computed(() =>
+  Math.max(1, Math.ceil((data.value?.recent_total ?? 0) / flowPageSize)),
+);
+
 let reloadSeq = 0; // 只允许最新一轮 GET 更新页面（防旧响应盖新）
 async function reload() {
   const my = ++reloadSeq;
   loading.value = true;
   try {
-    const resp = await fetchInventory();
+    const resp = await fetchInventory({
+      category_id: flowCatId.value ?? undefined,
+      direction: flowDir.value ?? undefined,
+      page: flowPage.value,
+      page_size: flowPageSize,
+    });
     if (my === reloadSeq) {
       data.value = resp;
       errorMsg.value = "";
     }
+  } catch {
+    if (my === reloadSeq) errorMsg.value = "库存加载失败，请重试";
   } finally {
     if (my === reloadSeq) loading.value = false;
   }
 }
 function onRetry() {
-  reload().catch(() => {
-    errorMsg.value = "库存加载失败，请重试";
-  });
+  void reload();
 }
-onMounted(onRetry);
+onMounted(() => {
+  onRetry();
+});
+
+function setFlowDir(d: FlowDirection | null) {
+  flowDir.value = d;
+  flowPage.value = 1;
+  onRetry();
+}
+
+function goFlowPage(delta: number) {
+  if (loading.value) return;
+  const next = Math.min(totalFlowPages.value, Math.max(1, flowPage.value + delta));
+  if (next === flowPage.value) return;
+  flowPage.value = next;
+  onRetry();
+}
+
+function flowCatEls(): HTMLButtonElement[] {
+  return Array.from(flowCatMenu.value?.querySelectorAll("button") ?? []);
+}
+
+function chooseFlowCat(id: number | null) {
+  flowCatId.value = id;
+  flowPage.value = 1;
+  flowCatOpen.value = false;
+  flowCatBtn.value?.focus();
+  onRetry();
+}
+
+async function openFlowCatMenu() {
+  const i = flowCatOptions.value.findIndex((o) => o.id === flowCatId.value);
+  flowCatIndex.value = i >= 0 ? i : 0;
+  flowCatOpen.value = true;
+  await nextTick();
+  flowCatEls()[flowCatIndex.value]?.focus();
+}
+
+function closeFlowCatMenu() {
+  flowCatOpen.value = false;
+  flowCatBtn.value?.focus();
+}
+
+function onFlowCatBtnKeydown(e: KeyboardEvent) {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    if (flowCatOpen.value) closeFlowCatMenu();
+    else void openFlowCatMenu();
+  } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    void openFlowCatMenu();
+  } else if (e.key === "Escape" && flowCatOpen.value) {
+    closeFlowCatMenu();
+  }
+}
+
+function onFlowCatOptionKeydown(e: KeyboardEvent) {
+  const len = flowCatOptions.value.length;
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    const els = flowCatEls();
+    const cur = els.indexOf(e.target as HTMLButtonElement);
+    flowCatIndex.value = ((cur >= 0 ? cur : flowCatIndex.value) + 1) % len;
+    els[flowCatIndex.value]?.focus();
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    const els = flowCatEls();
+    const cur = els.indexOf(e.target as HTMLButtonElement);
+    flowCatIndex.value = ((cur >= 0 ? cur : flowCatIndex.value) - 1 + len) % len;
+    els[flowCatIndex.value]?.focus();
+  } else if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    const idx = flowCatEls().indexOf(e.target as HTMLButtonElement);
+    chooseFlowCat(flowCatOptions.value[idx >= 0 ? idx : flowCatIndex.value].id);
+  } else if (e.key === "Escape") {
+    e.preventDefault();
+    closeFlowCatMenu();
+  }
+}
+
+function onFlowCatFocusout(e: FocusEvent) {
+  const next = e.relatedTarget as HTMLElement | null;
+  if (next && (next === flowCatBtn.value || flowCatMenu.value?.contains(next))) return;
+  flowCatOpen.value = false;
+}
 
 function fmtTime(iso: string): string {
   const d = new Date(iso);
@@ -113,23 +225,68 @@ const groups = computed(() => {
       </template>
       <div v-else class="tr-empty">暂无入库记录，结算成功后自动入库</div>
 
-      <!-- 最近流水（入库 + 出库，0.11.0 起双向） -->
-      <template v-if="data.recent.length > 0">
-        <div class="section-head">最近流水</div>
-        <div v-for="flow in data.recent" :key="flow.id" class="tr tr-recent">
-          <span class="c-name c-note">
-            <span class="flow-dir" :class="{ 'flow-dir-out': flow.direction === 'out' }">
-              {{ flow.direction === "out" ? "出库" : "入库" }}
-            </span>
-            {{ flow.category_name }} · {{ flow.note }}
-            <span v-if="flow.sale_id != null" class="flow-sale">单 #{{ flow.sale_id }}</span>
-          </span>
-
-          <span class="c-last c-recent-meta">
-            {{ flow.weight != null ? `${flow.weight} kg` : `${flow.quantity} 台` }} · {{ fmtTime(flow.created_at) }}
-          </span>
+      <!-- 出入库流水（入库 + 出库，0.11.0 起双向；0.18.0 起筛选分页） -->
+      <div class="section-head">出入库流水</div>
+      <div class="flow-filter">
+        <div class="flow-cat-wrap" @focusout="onFlowCatFocusout">
+          <button
+            ref="flowCatBtn"
+            type="button"
+            class="flow-cat-btn"
+            :aria-expanded="flowCatOpen"
+            @click="flowCatOpen ? (flowCatOpen = false) : openFlowCatMenu()"
+            @keydown="onFlowCatBtnKeydown"
+          >
+            <span>{{ flowCatName }}</span>
+            <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true">
+              <path d="M1 1 L5 5 L9 1" fill="none" stroke="currentColor" stroke-width="1.2" />
+            </svg>
+          </button>
+          <div v-if="flowCatOpen" ref="flowCatMenu" class="flow-cat-menu" role="listbox" @keydown="onFlowCatOptionKeydown">
+            <button
+              v-for="(opt, i) in flowCatOptions"
+              :key="opt.id ?? -1"
+              type="button"
+              role="option"
+              :aria-selected="flowCatId === opt.id"
+              :class="['flow-cat-opt', { 'flow-cat-opt-on': flowCatId === opt.id, 'flow-cat-opt-active': flowCatIndex === i }]"
+              @click="chooseFlowCat(opt.id)"
+            >
+              {{ opt.name }}
+            </button>
+          </div>
         </div>
-      </template>
+        <div class="seg-group" role="group" aria-label="流水方向">
+          <button
+            v-for="d in ([[null, '全部'], ['in', '入库'], ['out', '出库']] as const)"
+            :key="d[0] ?? 'all'"
+            type="button"
+            class="seg-btn"
+            :class="{ 'seg-btn-on': flowDir === d[0] }"
+            @click="setFlowDir(d[0])"
+          >{{ d[1] }}</button>
+        </div>
+      </div>
+      <div v-if="data.recent.length === 0" class="tr-empty">暂无符合条件的流水</div>
+      <div v-for="flow in data.recent" :key="flow.id" class="tr tr-recent">
+        <span class="c-name c-note">
+          <span class="flow-dir" :class="{ 'flow-dir-out': flow.direction === 'out' }">
+            {{ flow.direction === "out" ? "出库" : "入库" }}
+          </span>
+          {{ flow.category_name }} · {{ flow.note }}
+          <span v-if="flow.sale_id != null" class="flow-sale">单 #{{ flow.sale_id }}</span>
+        </span>
+
+        <span class="c-last c-recent-meta">
+          {{ flow.weight != null ? `${flow.weight} kg` : `${flow.quantity} 台` }} · {{ fmtTime(flow.created_at) }}
+        </span>
+      </div>
+      <div v-if="data.recent_total > 0" class="pager">
+        <span class="pager-total">共 {{ data.recent_total }} 条</span>
+        <button type="button" class="pager-btn" :disabled="flowPage <= 1 || loading" @click="goFlowPage(-1)">上一页</button>
+        <span class="pager-info">第 {{ flowPage }} / {{ totalFlowPages }} 页</span>
+        <button type="button" class="pager-btn" :disabled="flowPage >= totalFlowPages || loading" @click="goFlowPage(1)">下一页</button>
+      </div>
     </template>
   </div>
 </template>
@@ -324,5 +481,139 @@ const groups = computed(() => {
 
 .c-recent-meta {
   font-size: 12px;
+}
+
+.flow-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.flow-cat-wrap {
+  position: relative;
+  min-width: 180px;
+}
+
+.flow-cat-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  background: transparent;
+  font-size: 13px;
+  color: var(--ink);
+  padding: 7px 10px;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+
+.flow-cat-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 100%;
+  z-index: 5;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.flow-cat-opt {
+  display: block;
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--hairline-soft);
+  background: transparent;
+  font-size: 13px;
+  color: var(--ink);
+  padding: 9px 12px;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+
+.flow-cat-opt:last-child {
+  border-bottom: none;
+}
+
+.flow-cat-opt-active {
+  background: rgba(47, 93, 58, 0.08);
+}
+
+.flow-cat-opt-on {
+  color: var(--pine);
+}
+
+.seg-group {
+  display: inline-flex;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.seg-btn {
+  border: none;
+  border-right: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 13px;
+  padding: 7px 12px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.seg-btn:last-child {
+  border-right: none;
+}
+
+.seg-btn-on {
+  background: var(--pine);
+  color: var(--paper);
+}
+
+.flow-cat-btn:focus-visible,
+.flow-cat-opt:focus-visible,
+.seg-btn:focus-visible,
+.pager-btn:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 2px;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 12px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.pager-total {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.pager-btn {
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.pager-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 </style>

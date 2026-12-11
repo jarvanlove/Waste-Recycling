@@ -275,6 +275,9 @@ class LedgerOut(BaseModel):
     month_net: Decimal  # 本月收入 − 支出，可为负
     rows: list[LedgerRow]
     week: list[WeekPoint]
+    total: int = 0
+    page: int = 1
+    page_size: int = 20
 
     @field_serializer("today_expense", "today_income", "month_net")
     def _serialize_amount(self, value: Decimal) -> str:
@@ -503,10 +506,13 @@ class InventoryFlowOut(BaseModel):
 
 class InventoryOut(BaseModel):
     total_categories: int
-    total_weight: Decimal  # 全部在库品类入库合计
+    total_weight: Decimal  # 全部在库品类净结余
     total_quantity: int
     items: list[InventoryItemOut]
-    recent: list[InventoryFlowOut]  # 最近入库流水，上限 20 条
+    recent: list[InventoryFlowOut]  # 出入库流水当前页（默认 20 条/页）
+    recent_total: int = 0
+    recent_page: int = 1
+    recent_page_size: int = 20
 
     @field_serializer("total_weight")
     def _serialize_weight(self, value: Decimal) -> str:

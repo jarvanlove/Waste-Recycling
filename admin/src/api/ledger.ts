@@ -20,6 +20,19 @@ export interface Ledger {
   month_net: string;
   rows: LedgerRow[];
   week: WeekPoint[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export type LedgerKind = "all" | "expense" | "income";
+
+export interface LedgerQuery {
+  date_from?: string; // YYYY-MM-DD，含当天
+  date_to?: string; // YYYY-MM-DD，含当天
+  kind?: LedgerKind;
+  page?: number;
+  page_size?: number;
 }
 
 export interface SaleResult {
@@ -30,8 +43,15 @@ export interface SaleResult {
   created_at: string;
 }
 
-export async function fetchLedger(): Promise<Ledger> {
-  const resp = await http.get<Ledger>("/ledger");
+export async function fetchLedger(params: LedgerQuery = {}): Promise<Ledger> {
+  const resp = await http.get<Ledger>("/ledger", { params });
+  return resp.data;
+}
+
+export async function exportLedgerCsv(
+  params: Omit<LedgerQuery, "page" | "page_size"> = {},
+): Promise<Blob> {
+  const resp = await http.get<Blob>("/ledger/export.csv", { params, responseType: "blob" });
   return resp.data;
 }
 

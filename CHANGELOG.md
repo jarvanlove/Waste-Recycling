@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## [0.18.0-admin-ops-ledger-inventory-desk] - 2026-12-11
+
+### 功能
+- **流水账筛选、分页与 CSV 导出**：`GET /api/ledger` 新增 `date_from`/`date_to`（含首尾整天）、`kind=all|expense|income`、`page`/`page_size`（1..100）可选参数，响应补 `total`/`page`/`page_size`；新增 `GET /api/ledger/export.csv`（UTF-8 BOM + 收支拆列无符号数 + 公式注入前置 `'` 防护，沿用筛选条件、忽略分页、上限 5000 行）。管理端 `/ledger` 新增快捷区间/自定义日期文本/收支分段筛选栏、分页脚与「导出 CSV」按钮（axios blob 下载，规避 `X-Admin-Token` 无法走原生链接的问题）
+- **库存流水筛选与分页**：`GET /api/inventory` 新增 `category_id`、`direction=in|out`、`page`/`page_size`，响应补 `recent_total`/`recent_page`/`recent_page_size`；品类结余表与三张汇总卡保持全量净结余口径不变。管理端 `/inventory`「最近流水」升级「出入库流水」，新增品类自绘 listbox（键盘可达）、方向分段按钮与分页脚
+- **称重台连续操作与快捷修正**：品类树支持按品类名/大类名搜索；品类行改语义化 `<button>`（键盘可达），选品后自动聚焦并全选称重框；称重框/单价框支持 Enter 入行、入行后清空回焦；点击右侧明细行主体回填品类/数量/手改单价至中栏直接修正（结果未明锁单时禁选品与回填）
+- **经营汇总下推 SQL**：台账今日/本月/本周汇总改为 `date_trunc('day', created_at)` 分组 `SUM(amount)` 后 Python 折叠，不再物化全部流水 ORM 行；`GET /api/settlements/today` 改为 SQL `count(*)` + `coalesce(sum(amount), 0)`
+
+### 设计原理
+- **跨表分页下推数据库**：结算与卖货两表构造同构子查询 `(ref_id, created_at, kind, amount, method)` → `UNION ALL` → `count(*)` + 排序 `LIMIT/OFFSET`，仅对当前页 20 行批量水化订单明细（复用 `_settlement_memo()` 地址头/手机号脱敏），消除 N+1 与全表拉取
+- **零 schema 变更、零新依赖、零新增 hex**：索引与 Alembic 迁移留待独立性能切片用 `EXPLAIN ANALYZE` 验证；日期筛选采用纯文本 `YYYY-MM-DD` + 前端校验，既不违反「禁原生控件」铁律也不引入日历组件；自绘 listbox 与分段按钮复用既有 dir-1 语言
+
+### 注意事项
+- 无数据库迁移；旧客户端不带新参数调用行为向后兼容（台账默认第 1 页 20 条，替代原固定截断最近 100 条）
+- pytest 206→212 / vitest 62→78 / verify PASSED（新增台账筛选分页、CSV BOM/401、库存方向筛选断言）；U1 证据归档于 `qa/{ledger,inventory,admin-desk}/`（1440×900 与 390×844 实拍，脚本 `qa/shot_admin_ops.py`）
+- 已知限制：管理端整体为桌面站长端布局，390px 视口下固定侧栏挤压内容区属既有外壳限制（记录于 visual-qa）；台账 OFFSET 翻页在新单并发写入时可能跨页重复（单站低频场景，游标分页留后续）
+
+### 审查修复轮（codex ×3 三镜对抗审查：REJECT → 12 项落地 / 4 项驳回）
+- **[High·三镜共识] 入账在途改单致同键重放不一致**：慢请求 pending 期间仍可点明细回填、删行、切品类与改结算方式，响应丢失后同键重试会携带新重量拿到旧回执。新增统一 `editLocked`（`paying || billLocked || paid`）冻结全部表单与明细操作，并加快照回归测试
+- **[Medium·Skeptic] 422 校验数组 detail 误锁单**：FastAPI Pydantic 422 的 `detail` 为数组，原 `typeof detail === "string"` 判断落入「结果未明」分支锁单且隐藏「再开一单」。改为按 4xx 状态与数组 `detail` 提取可修正错误，绝不锁单
+- **[Medium·三镜] 未定价预载品类二次入行丢单价覆盖**：回填后 `priceEdit` 被清空，再次改重量入行会丢掉快照单价导致服务端 422；今日无定价品类强制 `edited=true` 携带快照/手填单价
+- **[Medium·三镜] 台账筛选/翻页竞态与过期失败覆盖**：筛选请求在途时禁点翻页（杜绝「第 2 / 1 页」）；`reloadSeq` 守卫同时覆盖失败分支，旧请求迟到报错不再污染新筛选结果（库存页同改）
+- **[Medium·Minimalist/Architect] 库存品类下拉去掉多余 `fetchCategoryList`**：直接复用未筛选的 `inventory.items`（省掉每次进页四路引用计数查询与静默空下拉）；两个自绘 listbox 方向键从实际聚焦项起步，修复 Tab 后焦点与内部索引分叉
+- **[Medium/Low·三镜] 日期边界与汇总口径**：支持单边起止日期；`date_to=9999-12-31` 不再 `OverflowError`；台账日汇总与 `/api/settlements/today` 加上 `< 明日零点` 上界，排除明日回填单
+- **[Low·Skeptic/Architect] CSV 健壮性**：导出超 5000 条时按钮明示「导出最近 5000 条」并在下载后提示缩小日期范围；公式注入防护补 `\n` 与全角 `＝＋－＠`；地址头去空格/连字符后再查手机号段，堵住 `138-0000-0000` 绕过
+- **[性能·Minimalist] 导出消除二次查询**：UNION 收入臂直接投影 `Sale.memo`，不再对 5000 个卖货 ID 做第二次 ORM 查询；`verify-orders.sh` CSV 断言失败时亦清理临时文件
+- **驳回登记**：跨页游标快照、5000 行流式 CSV（单站数据量级过度设计）、跨午夜浏览器时区自动刷新；旧无参默认 20 条替代 100 条（前后端同仓部署，小程序不消费该接口）
+
 ## [0.17.0-qa-domain-and-order-tool] - 2026-12-11
 
 ### 功能

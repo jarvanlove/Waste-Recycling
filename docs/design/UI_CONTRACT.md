@@ -35,6 +35,7 @@ Lower-priority sources must not override higher-priority sources.
 - 0.11.0（2026-12-08）：流水账卖货弹窗新增「出库品类（可选）」**自绘下拉**（UI 铁律：禁原生 select，button+listbox、键盘可达）+ 按计价方式出 称重/数量 输入（挂品类 = 卖货同时记出库流水，超结余 422 服务端文案上屏，挂品类时按钮明示「入账并出库」）；库存页「最近入库」段更名「最近流水」并加 出库/入库 文字方向标、聚合改净结余口径，品类表时间列保留「最近入库」语义。两页均无原型基线或原型无该入口，属 dir-1 语言推导（ledger-u1 / inventory-u1，截图与 QA 报告已更新）
 - 0.11.0 审查修复轮（2026-12-08，codex ×3 判定 CONTESTED → 全项修复）：结算台新增「结果未明锁单」交互态（异常分支，证据为 vitest 用例）；下拉 Enter 按聚焦项选中；幂等键 getRandomValues 兜底（LAN HTTP 非安全上下文）。驳回登记（留后续切片）：计价方式变更存量守卫、卖货幂等键、flow.sale_id 对账外键
 - 0.13.0（2026-12-09）：小程序登录页（mp-login-u1）为 U1 新页，品牌名+Slogan+单按钮，视觉零新增 hex，按钮复用墨绿实底语言；管理端设置页「问一问引擎」区块（settings-llm-u1）复用 settings-u1 区块语言，radio/switch 全自绘（UI 铁律），供应商未配置时 disabled + 提示
+- 0.18.0（2026-12-11）：管理端经营完善（ledger-u1 / inventory-u1 / admin-desk-u1）：① 流水账汇总卡与表格间新增筛选栏（快捷区间分段 + `YYYY-MM-DD` 纯文本起止输入 + 收支分段）与分页脚，头部新增「导出 CSV」（axios blob 下载，规避 X-Admin-Token 无法走原生链接的问题），原型无此入口属有意推导；② 库存「最近流水」升级「出入库流水」，新增品类自绘 listbox + 方向分段 + 分页脚（无原型基线，沿用 dir-1 推导）；③ 称重台新增品类搜索框、品类行改语义化 `<button>`、选品/入行自动聚焦称重框、Enter 入行、点击明细行回填修正。零新增 hex、零新依赖；390px 下固定侧栏挤压属既有桌面站长端外壳限制。实拍脚本 `qa/shot_admin_ops.py`，证据见各模块 `qa/*/{visual-qa.md,accessibility.md}`
 
 ## Visual Direction Baseline
 

@@ -17,10 +17,14 @@ const LEDGER = vi.hoisted(() => ({
     { label: "周二", expense: "180.00", income: "620.00" },
     { label: "今天", expense: "261.00", income: "1850.00" },
   ],
+  total: 4,
+  page: 1,
+  page_size: 20,
 }));
 
 vi.mock("../../api/ledger", () => ({
   fetchLedger: vi.fn().mockResolvedValue(LEDGER),
+  exportLedgerCsv: vi.fn().mockResolvedValue(new Blob(["﻿时间,类型"], { type: "text/csv" })),
   createSale: vi.fn().mockResolvedValue({
     id: 9, amount: "500.00", memo: "卖给打包站", method: "cash", created_at: "2026-12-03T18:00:00",
   }),
@@ -36,7 +40,7 @@ vi.mock("../../api/categories", () => ({
   }),
 }));
 
-import { createSale, fetchLedger } from "../../api/ledger";
+import { createSale, exportLedgerCsv, fetchLedger } from "../../api/ledger";
 import { fetchCategoryList } from "../../api/categories";
 import LedgerView from "../LedgerView.vue";
 
@@ -338,5 +342,175 @@ describe("LedgerView 原型结构", () => {
     await flushPromises();
     expect(wrapper.text()).toContain("9,999.00");
     expect(wrapper.text()).toContain("5,555.00"); // 新响应的净额未被旧响应盖回
+  });
+
+  it("applies preset ranges and kind filter, resetting to page 1", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const clickSeg = async (label: string) => {
+      await wrapper.findAll(".seg-btn").find((b) => b.text() === label)!.trigger("click");
+      await flushPromises();
+    };
+    await clickSeg("近7天");
+    expect(fetchLedger).toHaveBeenLastCalledWith({
+      date_from: "2026-11-27", date_to: "2026-12-03", kind: "all", page: 1, page_size: 20,
+    });
+    await clickSeg("本月");
+    expect(fetchLedger).toHaveBeenLastCalledWith({
+      date_from: "2026-12-01", date_to: "2026-12-03", kind: "all", page: 1, page_size: 20,
+    });
+    await clickSeg("卖货收入");
+    expect(fetchLedger).toHaveBeenLastCalledWith({
+      date_from: "2026-12-01", date_to: "2026-12-03", kind: "income", page: 1, page_size: 20,
+    });
+    await clickSeg("全部");
+    expect(fetchLedger).toHaveBeenLastCalledWith({
+      kind: "income", page: 1, page_size: 20,
+    });
+  });
+
+  it("validates custom YYYY-MM-DD range before calling API", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const callsBefore = (fetchLedger as ReturnType<typeof vi.fn>).mock.calls.length;
+    const inputs = wrapper.findAll(".date-input");
+
+    await inputs[0]!.setValue("2026/12/01");
+    await inputs[1]!.setValue("2026-12-03");
+    await wrapper.find(".filter-apply").trigger("click");
+    expect(wrapper.text()).toContain("日期格式须为 YYYY-MM-DD");
+
+    await inputs[0]!.setValue("2026-12-05");
+    await inputs[1]!.setValue("2026-12-01");
+    await wrapper.find(".filter-apply").trigger("click");
+    expect(wrapper.text()).toContain("开始日期不能晚于结束日期");
+    expect(fetchLedger).toHaveBeenCalledTimes(callsBefore);
+
+    await inputs[0]!.setValue("2026-12-01");
+    await inputs[1]!.setValue("2026-12-03");
+    await wrapper.find(".filter-apply").trigger("click");
+    await flushPromises();
+    expect(fetchLedger).toHaveBeenLastCalledWith({
+      date_from: "2026-12-01", date_to: "2026-12-03", kind: "all", page: 1, page_size: 20,
+    });
+  });
+
+  it("paginates merged ledger rows with boundary buttons disabled", async () => {
+    (fetchLedger as ReturnType<typeof vi.fn>).mockResolvedValue({ ...LEDGER, total: 25 });
+    const wrapper = mountView();
+    await flushPromises();
+    const prev = wrapper.findAll(".pager-btn").find((b) => b.text() === "上一页")!;
+    const next = wrapper.findAll(".pager-btn").find((b) => b.text() === "下一页")!;
+    expect((prev.element as HTMLButtonElement).disabled).toBe(true);
+    expect((next.element as HTMLButtonElement).disabled).toBe(false);
+
+    await next.trigger("click");
+    await flushPromises();
+    expect(fetchLedger).toHaveBeenLastCalledWith({ kind: "all", page: 2, page_size: 20 });
+
+    (fetchLedger as ReturnType<typeof vi.fn>).mockResolvedValue({ ...LEDGER, total: 25, page: 2 });
+    await wrapper.findAll(".pager-btn").find((b) => b.text() === "上一页")!.trigger("click");
+    await flushPromises();
+    expect(fetchLedger).toHaveBeenLastCalledWith({ kind: "all", page: 1, page_size: 20 });
+  });
+
+  it("exports filtered CSV as a blob download and surfaces export errors", async () => {
+    const createUrl = vi.fn(() => "blob:mock");
+    const revokeUrl = vi.fn();
+    vi.stubGlobal("URL", { ...URL, createObjectURL: createUrl, revokeObjectURL: revokeUrl });
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    try {
+      const wrapper = mountView();
+      await flushPromises();
+      await wrapper.findAll(".seg-btn").find((b) => b.text() === "收货支出")!.trigger("click");
+      await flushPromises();
+
+      await wrapper.find(".export-btn").trigger("click");
+      await flushPromises();
+      expect(exportLedgerCsv).toHaveBeenCalledWith({ kind: "expense" });
+      expect(createUrl).toHaveBeenCalledTimes(1);
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+      expect(revokeUrl).toHaveBeenCalledWith("blob:mock");
+
+      (exportLedgerCsv as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("boom"));
+      await wrapper.find(".export-btn").trigger("click");
+      await flushPromises();
+      expect(wrapper.text()).toContain("导出失败，请重试");
+    } finally {
+      clickSpy.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("blocks next-page clicks while a filter request is pending and ignores stale failures", async () => {
+    let resolveFilter!: (v: unknown) => void;
+    (fetchLedger as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce({ ...LEDGER, total: 100 }) // 首屏 5 页
+      .mockReturnValueOnce(new Promise((res) => { resolveFilter = res; })); // 切筛选挂起
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.findAll(".seg-btn").find((b) => b.text() === "卖货收入")!.trigger("click");
+    const nextBtn = wrapper.findAll(".pager-btn").find((b) => b.text() === "下一页")!;
+    expect((nextBtn.element as HTMLButtonElement).disabled).toBe(true);
+    await nextBtn.trigger("click");
+    expect(fetchLedger).toHaveBeenCalledTimes(2); // 未发出 page=2 请求
+
+    // 旧请求迟到失败不得把新筛选成功盖成错误
+    let rejectStale!: (e: unknown) => void;
+    (fetchLedger as ReturnType<typeof vi.fn>)
+      .mockReturnValueOnce(new Promise((_, rej) => { rejectStale = rej; }))
+      .mockResolvedValueOnce({ ...LEDGER, total: 1, rows: [LEDGER.rows[0]!] });
+    await wrapper.findAll(".seg-btn").find((b) => b.text() === "收货支出")!.trigger("click");
+    await wrapper.findAll(".seg-btn").find((b) => b.text() === "全部")!.trigger("click");
+    await flushPromises();
+    rejectStale(new Error("late boom"));
+    resolveFilter({ ...LEDGER, total: 1 });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain("流水账加载失败");
+    expect(wrapper.text()).toContain("第 1 / 1 页");
+  });
+
+  it("supports single-sided custom date range and warns on 5000-row export cap", async () => {
+    const createUrl = vi.fn(() => "blob:mock");
+    vi.stubGlobal("URL", { ...URL, createObjectURL: createUrl, revokeObjectURL: vi.fn() });
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    try {
+      (fetchLedger as ReturnType<typeof vi.fn>).mockResolvedValue({ ...LEDGER, total: 5001 });
+      const wrapper = mountView();
+      await flushPromises();
+      const inputs = wrapper.findAll(".date-input");
+      await inputs[0]!.setValue("2026-12-01");
+      await wrapper.find(".filter-apply").trigger("click");
+      await flushPromises();
+      expect(fetchLedger).toHaveBeenLastCalledWith({
+        date_from: "2026-12-01", date_to: undefined, kind: "all", page: 1, page_size: 20,
+      });
+      expect(wrapper.find(".export-btn").text()).toContain("导出最近 5000 条");
+      await wrapper.find(".export-btn").trigger("click");
+      await flushPromises();
+      expect(wrapper.text()).toContain("已导出最近 5000 条，更早记录请缩小日期范围");
+    } finally {
+      clickSpy.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("moves arrow navigation from the currently focused sale option after Tab", async () => {
+    (fetchCategoryList as ReturnType<typeof vi.fn>).mockResolvedValue({
+      items: [
+        { id: 1, name: "黄板纸", parent_id: 11, pricing_type: "weight", sort: 1, has_refs: true, child_count: 0 },
+        { id: 2, name: "旧空调", parent_id: 12, pricing_type: "unit", sort: 1, has_refs: true, child_count: 0 },
+      ],
+    });
+    const wrapper = mount(LedgerView, { attachTo: document.body, global: { plugins: [ElementPlus] } });
+    await flushPromises();
+    await wrapper.findAll("button").find((b) => b.text().includes("记一笔卖货"))!.trigger("click");
+    await flushPromises();
+    await wrapper.find(".sale-cat-btn").trigger("click");
+    const opts = wrapper.findAll(".sale-cat-opt");
+    opts[1]!.element.focus(); // Tab 聚焦「黄板纸」，内部 index 仍停在 0
+    await opts[1]!.trigger("keydown", { key: "ArrowDown" });
+    expect(document.activeElement).toBe(opts[2]!.element); // 应到「旧空调」而非跳回「黄板纸」
+    wrapper.unmount();
   });
 });

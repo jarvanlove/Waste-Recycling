@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from "vue";
-import { createSale, fetchLedger, type Ledger } from "../api/ledger";
+import {
+  createSale, exportLedgerCsv, fetchLedger,
+  type Ledger, type LedgerKind, type LedgerQuery,
+} from "../api/ledger";
 import { fetchCategoryList, type CategoryItem } from "../api/categories";
 
 const ledger = ref<Ledger | null>(null);
@@ -75,12 +78,16 @@ function onCatOptionKeydown(e: KeyboardEvent) {
   const len = catOptions.value.length;
   if (e.key === "ArrowDown") {
     e.preventDefault();
-    saleCatIndex.value = (saleCatIndex.value + 1) % len;
-    catOptionEls()[saleCatIndex.value]?.focus();
+    const els = catOptionEls();
+    const cur = els.indexOf(e.target as HTMLButtonElement);
+    saleCatIndex.value = ((cur >= 0 ? cur : saleCatIndex.value) + 1) % len;
+    els[saleCatIndex.value]?.focus();
   } else if (e.key === "ArrowUp") {
     e.preventDefault();
-    saleCatIndex.value = (saleCatIndex.value - 1 + len) % len;
-    catOptionEls()[saleCatIndex.value]?.focus();
+    const els = catOptionEls();
+    const cur = els.indexOf(e.target as HTMLButtonElement);
+    saleCatIndex.value = ((cur >= 0 ? cur : saleCatIndex.value) - 1 + len) % len;
+    els[saleCatIndex.value]?.focus();
   } else if (e.key === "Enter" || e.key === " ") {
     e.preventDefault();
     // 以事件源（聚焦中的选项）为准，而非 saleCatIndex —— Tab 移焦点不改 index（对抗审查 0.11.0）
@@ -102,16 +109,140 @@ const now = new Date();
 const dateNote = `${now.getMonth() + 1}月${now.getDate()}日`;
 
 let reloadSeq = 0; // 只允许最新一轮 GET 更新页面（防旧响应盖新）
+const loading = ref(false);
 async function reload() {
   const my = ++reloadSeq;
-  const data = await fetchLedger();
-  if (my === reloadSeq) ledger.value = data;
+  loading.value = true;
+  try {
+    const data = await fetchLedger({
+      ...appliedRange.value,
+      kind: kind.value,
+      page: page.value,
+      page_size: pageSize,
+    });
+    if (my === reloadSeq) {
+      ledger.value = data;
+      errorMsg.value = "";
+    }
+  } catch {
+    if (my === reloadSeq) errorMsg.value = "流水账加载失败，请刷新重试";
+  } finally {
+    if (my === reloadSeq) loading.value = false;
+  }
 }
 onMounted(() => {
-  reload().catch(() => {
-    errorMsg.value = "流水账加载失败，请刷新重试";
-  });
+  void reload();
 });
+
+// 0.18.0：台账筛选（预设 + 自定义 YYYY-MM-DD 文本，避开原生日期控件外观）+ 分页 + CSV 导出
+type PresetKey = "today" | "7d" | "month" | "all" | "custom";
+const preset = ref<PresetKey>("all");
+const dateFrom = ref("");
+const dateTo = ref("");
+const appliedRange = ref<Pick<LedgerQuery, "date_from" | "date_to">>({});
+const kind = ref<LedgerKind>("all");
+const page = ref(1);
+const pageSize = 20;
+const filterMsg = ref("");
+const exporting = ref(false);
+
+const totalPages = computed(() => Math.max(1, Math.ceil((ledger.value?.total ?? 0) / pageSize)));
+const exportCapped = computed(() => (ledger.value?.total ?? 0) > 5000);
+
+function isoDay(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function presetRange(p: Exclude<PresetKey, "custom">): Pick<LedgerQuery, "date_from" | "date_to"> {
+  const now = new Date();
+  if (p === "all") return {};
+  if (p === "today") return { date_from: isoDay(now), date_to: isoDay(now) };
+  if (p === "7d") {
+    const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+    return { date_from: isoDay(from), date_to: isoDay(now) };
+  }
+  return { date_from: isoDay(new Date(now.getFullYear(), now.getMonth(), 1)), date_to: isoDay(now) };
+}
+
+function applyPreset(p: Exclude<PresetKey, "custom">) {
+  preset.value = p;
+  const range = presetRange(p);
+  dateFrom.value = range.date_from ?? "";
+  dateTo.value = range.date_to ?? "";
+  appliedRange.value = range;
+  page.value = 1;
+  filterMsg.value = "";
+  void reload();
+}
+
+function isValidDayText(v: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const [y, m, d] = v.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
+
+function applyCustomRange() {
+  const from = dateFrom.value.trim();
+  const to = dateTo.value.trim();
+  if (!from && !to) return applyPreset("all");
+  if ((from && !isValidDayText(from)) || (to && !isValidDayText(to))) {
+    filterMsg.value = "日期格式须为 YYYY-MM-DD（如 2026-12-01）";
+    return;
+  }
+  if (from && to && from > to) {
+    filterMsg.value = "开始日期不能晚于结束日期";
+    return;
+  }
+  preset.value = "custom";
+  appliedRange.value = {
+    date_from: from || undefined,
+    date_to: to || undefined,
+  };
+  page.value = 1;
+  filterMsg.value = "";
+  void reload();
+}
+
+function setKind(k: LedgerKind) {
+  if (kind.value === k) return;
+  kind.value = k;
+  page.value = 1;
+  void reload();
+}
+
+function goPage(delta: number) {
+  if (loading.value) return;
+  const next = Math.min(totalPages.value, Math.max(1, page.value + delta));
+  if (next === page.value) return;
+  page.value = next;
+  void reload();
+}
+
+async function onExport() {
+  if (exporting.value) return;
+  exporting.value = true;
+  filterMsg.value = "";
+  try {
+    const blob = await exportLedgerCsv({ ...appliedRange.value, kind: kind.value });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ledger_${isoDay(new Date())}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    if (exportCapped.value) filterMsg.value = "已导出最近 5000 条，更早记录请缩小日期范围";
+  } catch {
+    filterMsg.value = "导出失败，请重试";
+  } finally {
+    exporting.value = false;
+  }
+}
 
 const fmtMoney = (v: string | number) =>
   Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -261,9 +392,9 @@ async function submitSale() {
     // 「响应丢失后改单重试」场景下把 ¥100 回执报成 ¥120 已入账
     paidNotice.value = `已入账 ¥ ${fmtMoney(Number(receipt.amount))}（${methodText(receipt.method)}）`;
     errorMsg.value = "";
-    try {
-      await reload();
-    } catch {
+    page.value = 1;
+    await reload();
+    if (errorMsg.value) {
       errorMsg.value = "刷新失败，入账已生效，请刷新页面查看最新流水";
     }
   } catch (err: unknown) {
@@ -280,6 +411,9 @@ async function submitSale() {
     <div class="module-head">
       <span class="module-title">流水账</span>
       <span class="head-right">
+        <button class="export-btn" :disabled="exporting" @click="onExport">
+          {{ exporting ? "导出中…" : exportCapped ? "导出最近 5000 条" : "导出 CSV" }}
+        </button>
         <button class="sale-open-btn" @click="openSale">记一笔卖货</button>
         <span class="module-note">{{ dateNote }}</span>
       </span>
@@ -305,6 +439,37 @@ async function submitSale() {
         </div>
       </div>
 
+      <!-- 筛选栏：预设区间 + 自定义日期文本 + 收支类型 -->
+      <div class="filter-bar">
+        <div class="seg-group" role="group" aria-label="快捷日期">
+          <button
+            v-for="p in ([['today', '今天'], ['7d', '近7天'], ['month', '本月'], ['all', '全部']] as const)"
+            :key="p[0]"
+            type="button"
+            class="seg-btn"
+            :class="{ 'seg-btn-on': preset === p[0] }"
+            @click="applyPreset(p[0])"
+          >{{ p[1] }}</button>
+        </div>
+        <div class="date-inputs">
+          <input v-model="dateFrom" class="date-input" type="text" placeholder="开始 YYYY-MM-DD" aria-label="开始日期" @keyup.enter="applyCustomRange" />
+          <span class="date-sep">—</span>
+          <input v-model="dateTo" class="date-input" type="text" placeholder="结束 YYYY-MM-DD" aria-label="结束日期" @keyup.enter="applyCustomRange" />
+          <button type="button" class="filter-apply" @click="applyCustomRange">查询</button>
+        </div>
+        <div class="seg-group" role="group" aria-label="流水类型">
+          <button
+            v-for="k in ([['all', '全部'], ['expense', '收货支出'], ['income', '卖货收入']] as const)"
+            :key="k[0]"
+            type="button"
+            class="seg-btn"
+            :class="{ 'seg-btn-on': kind === k[0] }"
+            @click="setKind(k[0])"
+          >{{ k[1] }}</button>
+        </div>
+      </div>
+      <div v-if="filterMsg" class="filter-msg">{{ filterMsg }}</div>
+
       <!-- 流水表 -->
       <div class="tr-head">
         <span class="c-time">时间</span>
@@ -322,6 +487,12 @@ async function submitSale() {
           {{ r.kind === "income" ? "+" : "-" }}¥ {{ fmtMoney(r.amount) }}
         </span>
         <span class="c-method">{{ methodText(r.method) }}</span>
+      </div>
+      <div class="pager">
+        <span class="pager-total">共 {{ ledger.total }} 条</span>
+        <button type="button" class="pager-btn" :disabled="loading || page <= 1" @click="goPage(-1)">上一页</button>
+        <span class="pager-info">第 {{ page }} / {{ totalPages }} 页</span>
+        <button type="button" class="pager-btn" :disabled="loading || page >= totalPages" @click="goPage(1)">下一页</button>
       </div>
 
       <!-- 本周收支 -->
@@ -537,6 +708,139 @@ async function submitSale() {
 
 .sum-num-green {
   color: #2f5d3a;
+}
+
+.export-btn {
+  height: 44px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--hairline, rgba(26, 26, 24, 0.16));
+  color: var(--ink-soft, #55534c);
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  background: transparent;
+  border-radius: var(--radius-control, 3px);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.export-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.export-btn:focus-visible,
+.seg-btn:focus-visible,
+.date-input:focus-visible,
+.filter-apply:focus-visible,
+.pager-btn:focus-visible {
+  outline: 2px solid var(--pine, #2f5d3a);
+  outline-offset: 2px;
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.seg-group {
+  display: inline-flex;
+  border: 1px solid var(--hairline, rgba(26, 26, 24, 0.16));
+  border-radius: var(--radius-control, 3px);
+  overflow: hidden;
+}
+
+.seg-btn {
+  border: none;
+  border-right: 1px solid var(--hairline, rgba(26, 26, 24, 0.16));
+  background: transparent;
+  color: var(--ink-soft, #55534c);
+  font-size: 13px;
+  padding: 7px 12px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.seg-btn:last-child {
+  border-right: none;
+}
+
+.seg-btn-on {
+  background: var(--pine, #2f5d3a);
+  color: var(--paper, #fafaf7);
+}
+
+.date-inputs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.date-input {
+  width: 136px;
+  border: none;
+  border-bottom: 1px solid var(--hairline, rgba(26, 26, 24, 0.16));
+  background: transparent;
+  color: var(--ink, #1a1a18);
+  font-size: 13px;
+  font-family: inherit;
+  padding: 7px 2px;
+}
+
+.date-sep {
+  color: var(--ink-soft, #55534c);
+}
+
+.filter-apply,
+.pager-btn {
+  border: 1px solid var(--hairline, rgba(26, 26, 24, 0.16));
+  background: transparent;
+  color: var(--ink, #1a1a18);
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: var(--radius-control, 3px);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.pager-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.filter-msg {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--error, #8a3b2e);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 12px;
+  font-size: 13px;
+  color: var(--ink-soft, #55534c);
+}
+
+.pager-total {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .date-input {
+    width: 112px;
+  }
+  .filter-bar {
+    gap: 10px;
+  }
 }
 
 .tr-head {

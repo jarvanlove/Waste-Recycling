@@ -382,3 +382,47 @@ def test_inventory_nets_unit_category_and_keeps_inbound_timestamp(client, db_con
     assert row["total_quantity"] == 2
     assert row["total_weight"] == "0.00"  # SUM 跳过 NULL，coalesce 归零
     assert datetime.fromisoformat(row["last_in_at"]) == inbound_at  # 出库不改写入库时间
+
+
+# ---------- 0.18.0：出入库流水品类/方向筛选 + 分页 ----------
+
+
+def test_inventory_flow_filter_and_pagination(client, db_connection):
+    _clear(db_connection)
+    paper = _make_priced_category(db_connection, "分页纸板", "0.80")
+    iron = _make_priced_category(db_connection, "分页废铁", "1.50")
+    base = datetime(2026, 12, 10, 8, 0)
+    for i in range(25):
+        db_connection.add(InventoryFlow(
+            category_id=paper.id, direction="in" if i % 2 == 0 else "out",
+            weight=Decimal("2.00"), note=f"纸板流水{i:02d}", created_at=base.replace(minute=i),
+        ))
+    db_connection.add(InventoryFlow(
+        category_id=iron.id, direction="in", weight=Decimal("5.00"), note="废铁入库", created_at=base,
+    ))
+    # 第二品类也有出库流水：确保移除 category_id 谓词会改变 total 与行集合（0.18.0 审查修复）
+    db_connection.add(InventoryFlow(
+        category_id=iron.id, direction="out", weight=Decimal("0.50"), note="废铁出库", created_at=base,
+    ))
+    db_connection.flush()
+
+    all_page1 = client.get("/api/inventory", headers=ADMIN).json()
+    assert all_page1["recent_total"] == 27 and len(all_page1["recent"]) == 20
+    assert all_page1["recent_page"] == 1 and all_page1["recent_page_size"] == 20
+
+    out_page = client.get(
+        f"/api/inventory?category_id={paper.id}&direction=out&page=1&page_size=10", headers=ADMIN,
+    ).json()
+    assert out_page["recent_total"] == 12 and len(out_page["recent"]) == 10
+    assert all(f["category_name"] == "分页纸板" and f["direction"] == "out" for f in out_page["recent"])
+    # 库存结余汇总不受流水筛选影响
+    assert out_page["total_categories"] == 2 and out_page["total_weight"] == "6.50"
+
+    out_p2 = client.get(
+        f"/api/inventory?category_id={paper.id}&direction=out&page=2&page_size=10", headers=ADMIN,
+    ).json()
+    assert out_p2["recent_total"] == 12 and len(out_p2["recent"]) == 2
+    ids_1 = {f["id"] for f in out_page["recent"]}
+    assert ids_1.isdisjoint({f["id"] for f in out_p2["recent"]})
+
+    assert client.get("/api/inventory?direction=bogus", headers=ADMIN).status_code == 422

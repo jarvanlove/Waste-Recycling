@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { fetchTodayPrices, type TodayPriceItem } from "../api/prices";
 import { fetchAdminOrder } from "../api/orders";
@@ -56,6 +56,19 @@ let lineKey = 0;
 // 结算结果未明（请求无响应/网络错误，服务端可能已入账）时锁定账单：禁止改单，
 // 只允许原样重试（同键安全重放）或再开一单。防止「改单后同键重试拿到旧回执」（对抗审查 0.11.0）
 const billLocked = ref(false);
+// 入账请求在途（paying）、结果未明锁单（billLocked）或已入账（paid）时禁止改单：
+// 防止慢请求期间改重量后同键重试，拿到与界面不一致的旧回执（0.18.0 三镜 high）
+const editLocked = computed(() => paying.value || billLocked.value || paid.value !== null);
+// 0.18.0 称重台体验：品类搜索 + 选品/入行自动聚焦称重框 + 点击明细行回填修正
+const catQuery = ref("");
+const qtyInput = ref<HTMLInputElement | null>(null);
+
+function focusQty(selectAll = false) {
+  void nextTick(() => {
+    qtyInput.value?.focus();
+    if (selectAll) qtyInput.value?.select();
+  });
+}
 
 const now = new Date();
 const dateNote = `${now.getMonth() + 1}月${now.getDate()}日`;
@@ -82,6 +95,17 @@ const groups = computed(() => {
   return out;
 });
 
+const filteredGroups = computed(() => {
+  const q = catQuery.value.trim();
+  if (!q) return groups.value;
+  return groups.value
+    .map((g) => ({
+      name: g.name,
+      items: g.items.filter((it) => it.category_name.includes(q) || g.name.includes(q)),
+    }))
+    .filter((g) => g.items.length > 0);
+});
+
 const unitPrice = computed(() => {
   if (!selected.value) return 0;
   const edited = parseFloat(priceEdit.value);
@@ -99,17 +123,37 @@ const total = computed(() =>
 );
 
 function pick(item: TodayPriceItem) {
-  if (billLocked.value) return;
+  if (editLocked.value) return;
   selected.value = item;
   qty.value = "";
   priceEdit.value = "";
   msg.value = "";
+  focusQty(true);
+}
+
+function editLine(line: BillLine) {
+  if (editLocked.value) return;
+  const found = priceItems.value.find((it) => it.category_id === line.category_id);
+  // 预载订单中「今日未定价」的品类不在 priceItems 里，用行快照兜底回填，不丢原预估单价
+  selected.value = found ?? {
+    category_id: line.category_id,
+    category_name: line.name,
+    parent_name: null,
+    pricing_type: line.pricingType,
+    unit_price: line.price,
+    prev_price: null,
+    unit: line.unit,
+  };
+  qty.value = String(line.qty);
+  priceEdit.value = line.edited || !found ? line.price : "";
+  msg.value = "";
+  focusQty(true);
 }
 
 function addLine() {
   msg.value = "";
-  if (billLocked.value) {
-    msg.value = "结算结果未明，账单已锁定：请原样重试或再开一单";
+  if (editLocked.value) {
+    if (billLocked.value) msg.value = "结算结果未明，账单已锁定：请原样重试或再开一单";
     return;
   }
   if (!selected.value) return;
@@ -137,6 +181,7 @@ function addLine() {
     }
   }
   // 同品类加入即替换旧行（修正预载称重的自然操作），避免结算时重复品类 422
+  const hasTodayPrice = priceItems.value.some((p) => p.category_id === selected.value!.category_id);
   bill.value = bill.value.filter((l) => l.category_id !== selected.value!.category_id);
   bill.value.push({
     key: ++lineKey,
@@ -147,14 +192,16 @@ function addLine() {
     pricingType: selected.value.pricing_type,
     price: unitPrice.value.toFixed(2),
     amount: lineAmount.value,
-    edited: priceText !== "",
+    // 今日未定价品类即使清空改价框，也必须携带快照/手填单价，否则服务端 422（0.18.0 审查修复）
+    edited: priceText !== "" || !hasTodayPrice,
   });
   qty.value = "";
   priceEdit.value = "";
+  focusQty();
 }
 
 function removeLine(key: number) {
-  if (billLocked.value) return;
+  if (editLocked.value) return;
   bill.value = bill.value.filter((l) => l.key !== key);
 }
 
@@ -201,11 +248,18 @@ async function confirmPay() {
     };
     await reloadSummary();
   } catch (err: unknown) {
-    const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+    const resp = (err as { response?: { status?: number; data?: { detail?: unknown } } })?.response;
+    const detail = resp?.data?.detail;
     if (typeof detail === "string") {
       msg.value = detail; // 服务端已给出明确结论（4xx），账单可继续编辑
+    } else if (Array.isArray(detail)) {
+      // FastAPI Pydantic 422 的 detail 为数组：属可修正的输入校验错误，绝不能误判锁单（0.18.0 审查修复）
+      const first = detail[0] as { msg?: string } | undefined;
+      msg.value = first?.msg ? `输入校验未通过：${first.msg}` : "输入校验未通过，请检查明细数值";
+    } else if (resp?.status !== undefined && resp.status >= 400 && resp.status < 500) {
+      msg.value = `结算请求被拒绝（${resp.status}），请检查账单后重试`;
     } else {
-      // 结果未明：请求可能已到达服务端 → 锁定账单，原样重试（同键重放）或再开一单
+      // 结果未明（无响应 / 5xx）：请求可能已到达服务端 → 锁定账单，原样重试（同键重放）或再开一单
       billLocked.value = true;
       msg.value = "结算结果未明，账单已锁定：请原样重试或再开一单";
     }
@@ -295,18 +349,22 @@ const fmtPrice = (v: string | number) => {
       <!-- 左：品类 -->
       <div class="cat-col">
         <div class="col-label">品类</div>
-        <div v-for="g in groups" :key="g.name">
+        <input v-model="catQuery" class="cat-search" type="search" placeholder="搜索品类或大类" aria-label="搜索品类或大类" />
+        <div v-if="filteredGroups.length === 0" class="cat-empty">无匹配品类</div>
+        <div v-for="g in filteredGroups" :key="g.name">
           <div class="cat-group-label">{{ g.name }}</div>
-          <div
+          <button
             v-for="it in g.items"
             :key="it.category_id"
+            type="button"
             class="cat-item"
             :class="{ 'cat-item-on': selected?.category_id === it.category_id }"
+            :disabled="editLocked"
             @click="pick(it)"
           >
             <span>{{ it.category_name }}</span>
             <span class="cat-item-price">¥{{ fmtPrice(it.unit_price) }}/{{ it.unit }}</span>
-          </div>
+          </button>
         </div>
       </div>
 
@@ -317,24 +375,26 @@ const fmtPrice = (v: string | number) => {
         </div>
         <div class="big-input-row">
           <input
+            ref="qtyInput"
             v-model="qty"
             class="big-input"
             type="number"
             min="0"
             :step="isPiece ? '1' : '0.1'"
             placeholder="0"
-            :disabled="billLocked"
+            :disabled="editLocked"
+            @keydown.enter="addLine"
           />
           <span class="big-unit">{{ isPiece ? "台" : "kg" }}</span>
         </div>
         <div class="price-row">
           <span>今日单价 ¥</span>
-          <input v-model="priceEdit" class="price-input" type="number" min="0" step="0.1" :placeholder="selected ? String(selected.unit_price) : ''" :disabled="billLocked" />
+          <input v-model="priceEdit" class="price-input" type="number" min="0" step="0.1" :placeholder="selected ? String(selected.unit_price) : ''" :disabled="editLocked" @keydown.enter="addLine" />
           <span>/ {{ selected?.unit ?? "" }}（可手改）</span>
         </div>
         <div class="amount-label">本行金额</div>
         <span class="amount">¥ {{ lineAmount }}</span>
-        <button class="add-btn" :class="{ 'add-btn-disabled': !qtyValid || billLocked }" @click="addLine">加入明细</button>
+        <button class="add-btn" :class="{ 'add-btn-disabled': !qtyValid || editLocked }" @click="addLine">加入明细</button>
         <div v-if="msg" class="desk-msg">{{ msg }}</div>
       </div>
 
@@ -366,10 +426,12 @@ const fmtPrice = (v: string | number) => {
             结算结果未明，账单已锁定 — 请勿改单。点「确认收款」原样重试（安全，不会重复入账），或「再开一单」放弃本单。
           </div>
           <div v-for="l in bill" :key="l.key" class="bill-row">
-            <span class="bill-name">{{ l.name }}</span>
-            <span class="bill-qty">{{ l.qty }}{{ l.unit }} × ¥{{ fmtPrice(l.price) }}</span>
-            <span class="bill-amt">¥{{ fmt(l.amount) }}</span>
-            <button class="bill-del" title="删除此行" :disabled="billLocked" @click="removeLine(l.key)">×</button>
+            <button type="button" class="bill-edit" :disabled="editLocked" title="点击回填称重栏修正" @click="editLine(l)">
+              <span class="bill-name">{{ l.name }}</span>
+              <span class="bill-qty">{{ l.qty }}{{ l.unit }} × ¥{{ fmtPrice(l.price) }}</span>
+              <span class="bill-amt">¥{{ fmt(l.amount) }}</span>
+            </button>
+            <button class="bill-del" title="删除此行" :disabled="editLocked" @click="removeLine(l.key)">×</button>
           </div>
           <div class="total-row">
             <span class="total-label">合计</span>
@@ -377,14 +439,14 @@ const fmtPrice = (v: string | number) => {
           </div>
 
           <div class="field-label">结算方式</div>
-          <div class="radio-row" :class="{ 'radio-row-locked': billLocked }">
-            <label class="radio-item" @click="!billLocked && (payMethod = 'wechat_transfer')">
+          <div class="radio-row" :class="{ 'radio-row-locked': editLocked }">
+            <label class="radio-item" @click="!editLocked && (payMethod = 'wechat_transfer')">
               <span class="radio-dot" :class="{ 'radio-dot-on': payMethod === 'wechat_transfer' }">
                 <span v-if="payMethod === 'wechat_transfer'" class="radio-inner"></span>
               </span>
               微信转账
             </label>
-            <label class="radio-item" @click="!billLocked && (payMethod = 'cash')">
+            <label class="radio-item" @click="!editLocked && (payMethod = 'cash')">
               <span class="radio-dot" :class="{ 'radio-dot-on': payMethod === 'cash' }">
                 <span v-if="payMethod === 'cash'" class="radio-inner"></span>
               </span>
@@ -465,16 +527,53 @@ const fmtPrice = (v: string | number) => {
   padding: 14px 0 4px;
 }
 
+.cat-search {
+  width: 100%;
+  box-sizing: border-box;
+  border: none;
+  border-bottom: 1px solid var(--hairline, rgba(26, 26, 24, 0.16));
+  background: transparent;
+  color: var(--ink, #1a1a18);
+  font-family: inherit;
+  font-size: 13px;
+  padding: 6px 0;
+}
+
+.cat-empty {
+  padding: 16px 0;
+  font-size: 13px;
+  color: var(--ink-soft, #55534c);
+}
+
 .cat-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  width: 100%;
   min-height: 44px;
   padding: 8px 0 8px 12px;
   cursor: pointer;
+  border-top: none;
+  border-right: none;
   border-left: 2px solid transparent;
   border-bottom: 1px solid rgba(26, 26, 24, 0.1);
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
   font-size: 14px;
+}
+
+.cat-item:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.cat-item:focus-visible,
+.bill-edit:focus-visible,
+.cat-search:focus-visible {
+  outline: 2px solid var(--pine, #2f5d3a);
+  outline-offset: 2px;
 }
 
 .cat-item-on {
@@ -621,6 +720,26 @@ const fmtPrice = (v: string | number) => {
   padding: 10px 0;
   border-bottom: 1px solid rgba(26, 26, 24, 0.1);
   font-size: 14px;
+}
+
+.bill-edit {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.bill-edit:disabled {
+  cursor: not-allowed;
 }
 
 .bill-name {

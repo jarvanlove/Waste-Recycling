@@ -26,10 +26,22 @@ export interface Inventory {
   total_weight: string;
   total_quantity: number;
   items: InventoryItem[];
-  recent: InventoryFlow[]; // 最近入库流水，上限 20 条
+  recent: InventoryFlow[];
+  recent_total: number;
+  recent_page: number;
+  recent_page_size: number;
 }
 
-export async function fetchInventory(): Promise<Inventory> {
-  const resp = await http.get<Inventory>("/inventory");
+export type FlowDirection = "in" | "out";
+
+export interface InventoryQuery {
+  category_id?: number;
+  direction?: FlowDirection;
+  page?: number;
+  page_size?: number;
+}
+
+export async function fetchInventory(params: InventoryQuery = {}): Promise<Inventory> {
+  const resp = await http.get<Inventory>("/inventory", { params });
   return resp.data;
 }

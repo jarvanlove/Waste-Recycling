@@ -9,3 +9,4 @@
 - 原生语义：按钮均为原生 `<button>`，输入为原生 `<input>`；周图为装饰性 SVG（数据在表格与汇总中均可读，不依赖图形）。
 - 已知限制：自绘 radio 无 role="radio"（沿用结算台裁定，V1 接受）；弹窗无焦点陷阱（沿用前裁定）。
 - 0.11.0：出库品类为自绘下拉（UI 铁律禁原生 select）：button + listbox 面板，aria-expanded/aria-selected，Enter/Space 开合、方向键循环移动、Esc 关闭并回焦、focusout 外点关闭、focus-visible 轮廓；重量/数量输入有文字 label（出库称重 kg / 出库数量 台）；hint 文字说明后果（记出库流水扣减结余）。
+- 0.18.0：快捷区间与流水类型均为 `role="group"` + `aria-label` 的原生 `<button>` 分段组，选中态用墨绿实底（非仅颜色：当前查询区间与类型由选中块明确指示）；起止日期输入带 `aria-label`（开始日期/结束日期）并支持 Enter 提交，格式或先后错误时页内给出具体文案；分页按钮为原生 `<button>`，首末页 `disabled`；CSV 导出按钮导出中 `disabled` 且防重复点击；筛选/翻页请求带序号守卫，旧响应不会覆盖新筛选结果。

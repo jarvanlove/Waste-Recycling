@@ -1,10 +1,10 @@
 schema_version: 1
 id: ledger-u1
-title: 流水账模块：汇总三格+流水表+本周收支图+卖货登记（可挂品类出库，0.11.0）
+title: 流水账模块：汇总三格+流水表+本周收支图+卖货登记（可挂品类出库，0.11.0）+筛选分页与CSV导出（0.18.0）
 ui_level: U1
 stage: verification
 created_at: '2026-12-03T18:08:27+08:00'
-updated_at: '2026-12-08T18:30:00+08:00'
+updated_at: '2026-12-11T12:00:00+08:00'
 scope:
   routes: []
   states:
@@ -48,6 +48,8 @@ evidence:
   - qa/ledger/impl-sale-outbound.png
   - qa/ledger/impl-sale-outbound-open.png
   - qa/ledger/impl-sale-outbound-390.png
+  - qa/ledger/impl-ledger-filters.png
+  - qa/ledger/impl-ledger-filters-390.png
   visual_qa_report: qa/ledger/visual-qa.md
   accessibility_reports:
   - qa/ledger/accessibility.md

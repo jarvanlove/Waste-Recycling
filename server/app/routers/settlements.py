@@ -1,8 +1,8 @@
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -165,8 +165,8 @@ def create_settlement(payload: SettlementCreateIn, db: Session = Depends(get_db)
 @router.get("/today")
 def today_summary(db: Session = Depends(get_db)) -> TodaySettlementOut:
     today_start = datetime.combine(date.today(), time.min)
-    rows = db.scalars(select(Settlement).where(Settlement.created_at >= today_start)).all()
-    return TodaySettlementOut(
-        count=len(rows),
-        total=sum((row.amount for row in rows), Decimal("0")).quantize(Decimal("0.01")),
-    )
+    count, total = db.execute(
+        select(func.count(Settlement.id), func.coalesce(func.sum(Settlement.amount), 0))
+        .where(Settlement.created_at >= today_start, Settlement.created_at < today_start + timedelta(days=1))
+    ).one()
+    return TodaySettlementOut(count=count, total=Decimal(total).quantize(Decimal("0.01")))

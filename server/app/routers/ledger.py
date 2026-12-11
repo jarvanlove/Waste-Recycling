@@ -1,10 +1,13 @@
+import csv
+import io
+import re
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
-import re
 from types import SimpleNamespace
+from typing import Literal
 
-from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from sqlalchemy import func, literal, select, union_all
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -15,9 +18,8 @@ from app.schemas import LedgerOut, LedgerRow, WeekPoint
 router = APIRouter()
 
 _WEEK_LABELS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
-_ROWS_LIMIT = 100
-
-
+_EXPORT_LIMIT = 5000
+_CSV_UNSAFE_START = ("=", "+", "-", "@", "\t", "\r", "\n", "＝", "＋", "－", "＠")
 _PHONE_RUN = re.compile(r"\d{7,}")
 
 
@@ -35,80 +37,155 @@ def _settlement_memo(settlement: Settlement, order: Order | None, items) -> str:
     if order.address:
         if "·" in order.address:
             addr_head = order.address.split("·")[0].strip()
-            if not _PHONE_RUN.search(addr_head):
+            if not _PHONE_RUN.search(re.sub(r"[\s-]", "", addr_head)):
                 return f"{head} · {addr_head}"
         return f"{head} · 上门收货"
     return f"到店散客 · {head}"
 
 
+def _validate_range(date_from: date | None, date_to: date | None) -> None:
+    if date_from is not None and date_to is not None and date_from > date_to:
+        raise HTTPException(status_code=422, detail="开始日期不能晚于结束日期")
+
+
+def _flow_union(date_from: date | None, date_to: date | None, kind: Literal["all", "expense", "income"]):
+    """结算（支出）+ 卖货（收入）同构子查询 UNION ALL，排序/计数/分页全部下推 PostgreSQL。"""
+    start = datetime.combine(date_from, time.min) if date_from is not None else None
+    # date.max 加一天会 OverflowError；9999-12-31 已是最大可表示日期，无需上界
+    end = (
+        None
+        if date_to is None or date_to == date.max
+        else datetime.combine(date_to + timedelta(days=1), time.min)
+    )
+    parts = []
+    if kind in ("all", "expense"):
+        s_conds = []
+        if start is not None:
+            s_conds.append(Settlement.created_at >= start)
+        if end is not None:
+            s_conds.append(Settlement.created_at < end)
+        parts.append(select(
+            Settlement.id.label("ref_id"),
+            Settlement.created_at.label("created_at"),
+            literal("expense").label("kind"),
+            Settlement.amount.label("amount"),
+            Settlement.method.label("method"),
+            literal(None, type_=Sale.memo.type).label("sale_memo"),
+        ).where(*s_conds))
+    if kind in ("all", "income"):
+        i_conds = []
+        if start is not None:
+            i_conds.append(Sale.created_at >= start)
+        if end is not None:
+            i_conds.append(Sale.created_at < end)
+        parts.append(select(
+            Sale.id.label("ref_id"),
+            Sale.created_at.label("created_at"),
+            literal("income").label("kind"),
+            Sale.amount.label("amount"),
+            Sale.method.label("method"),
+            Sale.memo.label("sale_memo"),
+        ).where(*i_conds))
+    return union_all(*parts).subquery()
+
+
+def _hydrate_rows(db: Session, page_rows: list) -> list[LedgerRow]:
+    """按当前页 ref_id 批量回填摘要（卖货摘要随 UNION 投影；仅结算单查明细与订单）。"""
+    settle_ids = [r.ref_id for r in page_rows if r.kind == "expense"]
+    settle_map: dict[int, tuple[Settlement, Order | None]] = {}
+    items_by_order: dict[int, list] = {}
+    if settle_ids:
+        for s, order in db.execute(
+            select(Settlement, Order)
+            .outerjoin(Order, Order.id == Settlement.order_id)
+            .where(Settlement.id.in_(settle_ids))
+        ).all():
+            settle_map[s.id] = (s, order)
+        order_ids = [o.id for _, o in settle_map.values() if o is not None]
+        if order_ids:
+            for item, category_name in db.execute(
+                select(OrderItem, Category.name)
+                .join(Category, Category.id == OrderItem.category_id)
+                .where(OrderItem.order_id.in_(order_ids))
+            ):
+                items_by_order.setdefault(item.order_id, []).append(SimpleNamespace(
+                    category_name=category_name,
+                    pricing_type=item.pricing_type,
+                    weight=item.weight,
+                    quantity=item.quantity,
+                ))
+
+    rows: list[LedgerRow] = []
+    for r in page_rows:
+        if r.kind == "expense":
+            pair = settle_map.get(r.ref_id)
+            if pair is None:
+                continue
+            s, order = pair
+            memo = _settlement_memo(s, order, items_by_order.get(order.id if order else -1, []))
+        else:
+            memo = r.sale_memo or ""
+        rows.append(LedgerRow(
+            created_at=r.created_at, kind=r.kind, memo=memo, amount=r.amount, method=r.method,
+        ))
+    return rows
+
+
+def _daily_sums(db: Session, model, floor: datetime, upper: datetime) -> dict[date, Decimal]:
+    day_col = func.date_trunc("day", model.created_at)
+    return {
+        day.date(): total
+        for day, total in db.execute(
+            select(day_col, func.coalesce(func.sum(model.amount), 0))
+            .where(model.created_at >= floor, model.created_at < upper)
+            .group_by(day_col)
+        ).all()
+    }
+
+
 @router.get("")
-def ledger(db: Session = Depends(get_db)) -> LedgerOut:
+def ledger(
+    date_from: date | None = None,
+    date_to: date | None = None,
+    kind: Literal["all", "expense", "income"] = "all",
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+) -> LedgerOut:
+    _validate_range(date_from, date_to)
     today = date.today()
     today_start = datetime.combine(today, time.min)
-    month_start = datetime.combine(today.replace(day=1), time.min)
+    tomorrow_start = today_start + timedelta(days=1)
+    month_start_date = today.replace(day=1)
     week_start = datetime.combine(today - timedelta(days=today.isoweekday() - 1), time.min)
-    floor = min(week_start, month_start)
+    floor = min(week_start, today_start.replace(day=1))
 
-    # 汇总窗口（周/月）数据：金额从结算/卖货记录直接聚合，与订单展示字段无关
-    win_settlements = db.scalars(select(Settlement).where(Settlement.created_at >= floor)).all()
-    win_sales = db.scalars(select(Sale).where(Sale.created_at >= floor)).all()
-
-    today_expense = sum((s.amount for s in win_settlements if s.created_at >= today_start), Decimal("0"))
-    today_income = sum((s.amount for s in win_sales if s.created_at >= today_start), Decimal("0"))
-    month_expense = sum((s.amount for s in win_settlements if s.created_at >= month_start), Decimal("0"))
-    month_income = sum((s.amount for s in win_sales if s.created_at >= month_start), Decimal("0"))
+    s_daily = _daily_sums(db, Settlement, floor, tomorrow_start)
+    i_daily = _daily_sums(db, Sale, floor, tomorrow_start)
+    today_expense = s_daily.get(today, Decimal("0"))
+    today_income = i_daily.get(today, Decimal("0"))
+    month_expense = sum((v for d, v in s_daily.items() if d >= month_start_date), Decimal("0"))
+    month_income = sum((v for d, v in i_daily.items() if d >= month_start_date), Decimal("0"))
 
     week: list[WeekPoint] = []
     for i in range(today.isoweekday()):
-        day_start = week_start + timedelta(days=i)
-        day_end = day_start + timedelta(days=1)
-        label = "今天" if day_start.date() == today else _WEEK_LABELS[i]
+        day_start = (week_start + timedelta(days=i)).date()
+        label = "今天" if day_start == today else _WEEK_LABELS[i]
         week.append(WeekPoint(
             label=label,
-            expense=sum((s.amount for s in win_settlements if day_start <= s.created_at < day_end), Decimal("0")).quantize(Decimal("0.01")),
-            income=sum((s.amount for s in win_sales if day_start <= s.created_at < day_end), Decimal("0")).quantize(Decimal("0.01")),
+            expense=s_daily.get(day_start, Decimal("0")).quantize(Decimal("0.01")),
+            income=i_daily.get(day_start, Decimal("0")).quantize(Decimal("0.01")),
         ))
 
-    # 流水行：全历史各取最近 N 条合并裁 N（不受周/月窗口截断）
-    settlements = db.execute(
-        select(Settlement, Order)
-        .outerjoin(Order, Order.id == Settlement.order_id)
-        .order_by(Settlement.created_at.desc(), Settlement.id.desc())
-        .limit(_ROWS_LIMIT)
+    union = _flow_union(date_from, date_to, kind)
+    total = db.scalar(select(func.count()).select_from(union)) or 0
+    page_rows = db.execute(
+        select(union)
+        .order_by(union.c.created_at.desc(), union.c.kind.asc(), union.c.ref_id.desc())
+        .limit(page_size)
+        .offset((page - 1) * page_size)
     ).all()
-    sales = db.scalars(
-        select(Sale).order_by(Sale.created_at.desc(), Sale.id.desc()).limit(_ROWS_LIMIT)
-    ).all()
-
-    # 摘要所需的明细一次性批量取回（避免逐笔 N+1）
-    order_ids = [order.id for _, order in settlements if order is not None]
-    items_by_order: dict[int, list] = {}
-    if order_ids:
-        for item, category_name in db.execute(
-            select(OrderItem, Category.name)
-            .join(Category, Category.id == OrderItem.category_id)
-            .where(OrderItem.order_id.in_(order_ids))
-        ):
-            items_by_order.setdefault(item.order_id, []).append(SimpleNamespace(
-                category_name=category_name,
-                pricing_type=item.pricing_type,
-                weight=item.weight,
-                quantity=item.quantity,
-            ))
-
-    rows = [
-        LedgerRow(
-            created_at=s.created_at, kind="expense",
-            memo=_settlement_memo(s, order, items_by_order.get(order.id if order else -1, [])),
-            amount=s.amount, method=s.method,
-        )
-        for s, order in settlements
-    ] + [
-        LedgerRow(created_at=sale.created_at, kind="income", memo=sale.memo, amount=sale.amount, method=sale.method)
-        for sale in sales
-    ]
-    rows.sort(key=lambda r: r.created_at, reverse=True)
-    rows = rows[:_ROWS_LIMIT]
+    rows = _hydrate_rows(db, page_rows)
 
     return LedgerOut(
         today_expense=today_expense.quantize(Decimal("0.01")),
@@ -116,4 +193,52 @@ def ledger(db: Session = Depends(get_db)) -> LedgerOut:
         month_net=(month_income - month_expense).quantize(Decimal("0.01")),
         rows=rows,
         week=week,
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
+
+
+def _csv_safe(value: str) -> str:
+    """防 Excel/WPS 公式注入：= + - @ 及制表/回车开头的单元格前置单引号。"""
+    return f"'{value}" if value.startswith(_CSV_UNSAFE_START) else value
+
+
+@router.get("/export.csv")
+def export_ledger_csv(
+    date_from: date | None = None,
+    date_to: date | None = None,
+    kind: Literal["all", "expense", "income"] = "all",
+    db: Session = Depends(get_db),
+) -> Response:
+    """按当前筛选导出全量台账（上限 5000 行，忽略分页）；UTF-8 BOM 兼容 Excel 中文。"""
+    _validate_range(date_from, date_to)
+    union = _flow_union(date_from, date_to, kind)
+    page_rows = db.execute(
+        select(union)
+        .order_by(union.c.created_at.desc(), union.c.kind.asc(), union.c.ref_id.desc())
+        .limit(_EXPORT_LIMIT)
+    ).all()
+    rows = _hydrate_rows(db, page_rows)
+
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator="\r\n")
+    writer.writerow(["时间", "类型", "摘要", "收入(元)", "支出(元)", "结算方式"])
+    kind_text = {"expense": "收货付款", "income": "卖货收入"}
+    method_text = {"cash": "现金", "wechat_transfer": "微信转账"}
+    for row in rows:
+        is_income = row.kind == "income"
+        writer.writerow([
+            row.created_at.strftime("%Y-%m-%d %H:%M:%S"),
+            _csv_safe(kind_text.get(row.kind, row.kind)),
+            _csv_safe(row.memo),
+            f"{row.amount:.2f}" if is_income else "",
+            "" if is_income else f"{row.amount:.2f}",
+            _csv_safe(method_text.get(row.method, row.method)),
+        ])
+    filename = f"ledger_{datetime.now():%Y%m%d_%H%M%S}.csv"
+    return Response(
+        content="﻿" + buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

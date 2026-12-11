@@ -4,7 +4,7 @@ title: 管理端订单看板与称重结算台页面（按 dir-1 原型）
 ui_level: U1
 stage: verification
 created_at: '2026-12-03T15:47:31+08:00'
-updated_at: '2026-12-08T18:30:00+08:00'
+updated_at: '2026-12-11T12:00:00+08:00'
 scope:
   routes: []
   states:
@@ -44,6 +44,8 @@ approvals:
 evidence:
   screenshots:
   - qa/admin-desk/impl-orders.png
+  - qa/admin-desk/impl-desk-search-edit.png
+  - qa/admin-desk/impl-desk-search-edit-390.png
   visual_qa_report: qa/admin-desk/visual-qa.md
   accessibility_reports:
   - qa/admin-desk/accessibility.md

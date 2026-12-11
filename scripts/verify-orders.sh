@@ -84,6 +84,27 @@ hit = [r for r in body['rows'] if mark in r['memo']]
 assert hit and hit[0]['kind'] == 'income' and hit[0]['amount'] == '1850.00', '本轮卖货必须出现在流水行'
 "
 test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/ledger")" = "401"
+# 0.18.0：台账 kind 筛选 + 分页 + CSV 导出（BOM / 本轮唯一卖货标记 / 401）
+curl -s -H "$AH" "$BASE/api/ledger?kind=income&page=1&page_size=5" | "$PY" -c "
+import sys, json
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+assert body['total'] >= 1 and len(body['rows']) <= 5, '分页条数与 total 必须返回'
+assert all(r['kind'] == 'income' for r in body['rows']), 'kind=income 只返回卖货收入'
+"
+CSV_TMP=$(mktemp)
+test "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/ledger/export.csv")" = "401"
+curl -s -H "$AH" "$BASE/api/ledger/export.csv?kind=income" -o "$CSV_TMP"
+if ! "$PY" -c "
+import os, sys
+raw = open(sys.argv[1], 'rb').read()
+assert raw.startswith(b'\xef\xbb\xbf'), 'CSV 须带 UTF-8 BOM'
+text = raw.decode('utf-8-sig')
+assert os.environ['SALE_MARK'] in text and '收入(元)' in text, 'CSV 须含本轮卖货标记与表头'
+" "$CSV_TMP"; then
+  rm -f "$CSV_TMP"
+  exit 1
+fi
+rm -f "$CSV_TMP"
 test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$AH" -H 'Content-Type: application/json' "$BASE/api/sales" -d '{"amount":"0","memo":"x","method":"cash"}')" = "422"
 
 # 卖货出库回环（0.11.0）：挂品类卖货扣减净结余，超结余 422；中文 body 走文件
@@ -113,6 +134,15 @@ assert row is not None, '出库后品类仍须在库存聚合中'
 assert Decimal(row['total_weight']) == before - Decimal('0.50'), f'净结余须扣减 0.50（{before} → {row[\"total_weight\"]}）'
 hit = [r for r in body['recent'] if mark in (r['note'] or '')]
 assert len(hit) == 1 and hit[0]['direction'] == 'out' and hit[0]['weight'] == '0.50', '本轮卖货必须产生一条 0.50kg 出库流水'
+"
+# 0.18.0：库存流水按品类 + 方向筛选（本轮出库流水在累积库首页可见）
+curl -s -H "$AH" "$BASE/api/inventory?category_id=$CID&direction=out&page=1&page_size=10" | "$PY" -c "
+import os, sys, json
+mark = os.environ['OUT_MARK']
+body = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+assert body['recent_total'] >= 1 and body['recent_page_size'] == 10
+assert all(r['category_name'] and r['direction'] == 'out' for r in body['recent'])
+assert any(mark in (r['note'] or '') for r in body['recent']), '筛选结果须含本轮出库流水'
 "
 
 # 0.15.0：同键重试必须重放原回执——同一 sale id、结余不双减、出库流水挂 sale_id
