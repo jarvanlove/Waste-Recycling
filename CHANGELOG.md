@@ -1,5 +1,43 @@
 # CHANGELOG
 
+## [0.20.0-db-indexes] - 2026-12-14
+
+### 功能
+- **7 个非冗余热查询索引**（模型 `entities.py` + 手写迁移 `e6f7a8b9c0d1_hot_query_indexes.py`）：全库原 0 个二级索引（PG 不自动给外键建索引），新增 `settlements(created_at,id)`、`settlements(order_id,id)`、`sales(created_at,id)`、`inventory_flows(category_id,direction,created_at,id)`、`order_items(order_id)`、`orders(status,created_at,id)`、`orders(user_id,created_at,id)`
+- **隔离基准脚本 `scripts/db/bench-indexes.py`**：创建一次性临时库 `waste_recycling_bench_<pid>` → 迁移至前版 `d5e6f7a8b9c0` → 集合式灌入 29 万行合成数据（30k 订单 / 40k 结算 / 40k 卖货 / 120k 流水）→ `ANALYZE` + 预热后实测 16 条热查询 `EXPLAIN (ANALYZE, BUFFERS)` → 迁移至 `head` 复测，`finally` 自动 `DROP DATABASE ... WITH (FORCE)`，产物落 gitignored `.reviews/index-bench/<ts>/`
+- **新增 `server/tests/test_indexes.py`（5 例）**：模型索引精确匹配、无冗余单列索引、开发库 `inspect` 落库校验、事务内 `EXPLAIN` 验证品类+方向倒序命中复合索引且无顶层 `Sort`、迁移 `INDEXES` 与模型对称防漂移
+
+### 设计原理
+- **复合索引左前缀复用**：`inventory_flows(category_id, direction, created_at, id)` 同时覆盖品类+方向筛选与仅品类筛选（避免再建冗余单列 `category_id` 索引）；普通升序 btree 借助 PG 反向扫描直接满足 `ORDER BY created_at DESC, id DESC`，消除 Top-N 分页的全表 `Sort`
+- **不写死全表聚合计划**：全表净结余/全量引用计数在 PG 下仍可能选 `Seq Scan + HashAggregate`（顺序读比随机回表便宜），只优化选择性查询、日期范围与 Top-N 排序
+
+### 实测对比（临时库 PostgreSQL 16.9 热缓存，品类 12 含 7,500 条流水/2,500 条出库，用户 1 含 300 单，shared_buffers=128MB）
+| 查询 | Before | After | 缓冲区 (hit) | 计划变化 |
+|---|---:|---:|---|---|
+| 台账全量 Top-20（`ledger_union_page_all`） | 57.87 ms | **0.04 ms** | 806 → 8 | Seq Scan×2 → Index Scan×2 |
+| 库存品类+方向分页（`inventory_flows_cat_dir_page`） | 7.09 ms | **0.06 ms** | 1328 → 23 | Seq Scan → Index Scan（反向扫描免 Sort） |
+| 居民我的订单（`my_orders`） | 1.93 ms | **0.03 ms** | 440 → 22 | Seq Scan → Index Only Scan |
+| 订单明细水化（`order_items_hydrate`） | 4.51 ms | **0.06 ms** | 500 → 80 | Seq Scan → Index Scan |
+| 按单查最新结算（`latest_settlement_by_order`） | 0.85 ms | **0.01 ms** | 124 → 3 | pkey 扫描 → Index Scan |
+| 今日结算摘要（`settlements_today_summary`） | 2.32 ms | **0.08 ms** | 311 → 27 | Seq Scan → Bitmap Heap Scan |
+| 台账 30 天 Top-20（`ledger_union_page_30d`） | 5.12 ms | **1.20 ms** | 704 → 61 | Seq Scan×2 → Bitmap Heap Scan×2 |
+| 仅品类分页 / 卖货前结余校验 | 7.45 / 7.00 ms | 2.75 / 2.65 ms | 1328 → 1368 | 跨 direction 分组合并，Bitmap Heap Scan |
+| 未筛选库存首页分页（`inventory_flows_unfiltered_page`） | 44.87 ms | 42.26 ms | 1371 → 1371 | 无全局 created_at 索引，仍为 Seq Scan（已知边界） |
+| 全表净结余聚合（`inventory_net_balance`） | 66.94 ms | 65.94 ms | 1347 → 1347 | 仍为 Seq Scan（优化器正常决策） |
+
+### 注意事项
+- 零业务 SQL 变更、零新依赖、无 UI 改动（U0）；普通 `CREATE INDEX` 对每张表取 `SHARE` 锁（不阻塞读、阻塞写），普通 `DROP INDEX` 取 `ACCESS EXCLUSIVE` 锁（阻塞读写），均持有至整批迁移事务提交；迁移内置 `SET LOCAL lock_timeout = '15s'`，遇长事务持锁超过 15s 自动整批回滚释放锁，请在低峰维护窗口执行
+- **禁止直接跑 `alembic revision --autogenerate`**：模型与库存在既有漂移（`SiteSettings` 模型未声明 `ck_site_settings_llm_provider`、`idempotency_key` 模型无长度而库为 `String(64)`），索引变更须手写迁移并做 `downgrade -1` / `upgrade head` 往返
+- pytest 212 → 217；原始 JSON 计划归档于 `.reviews/index-bench/20261214-152948-13428/`
+
+### 审查修复轮（两轮 codex ×3 三镜对抗审查：2 组 High / 多组 Medium/Low 落地，2 项部分驳回）
+- **[High·三镜共识] 基准可能写入开发库**：`URL.set(database=...)` 保留连接串中的 `?dbname=` 查询参数可能覆盖临时库名；现剥离 `dbname` 参数并在建引擎后断言 `current_database() == bench_db` 才执行迁移/灌数（已做注入攻击实测，开发库行数不变）
+- **[High·三镜共识] 库存三条基准测了不存在的品类 10（空索引查找）**：种子实际生成品类 11–26；改用含 7,500 条流水的品类 12，并在计时前用显式异常核对各窗口行数（含单独核对卖货 1,500 行、14 个日期桶、300 单用户、4 笔结算订单）与分页返回行数，全部重测更新上表
+- **[Medium·三镜] 时钟漂移、版本归因与锁保护**：造数与查询窗口统一锚定固定基准日（近期数据散布 14 天，避免隔天/跨月变空查询）；After 固定为 `e6f7a8b9c0d1`；报告读取 `SHOW server_version`；迁移内置 `SET LOCAL lock_timeout = '15s'` 防无限锁等待，修正 `DROP INDEX` 的 `ACCESS EXCLUSIVE` 锁说明并删除「亚秒级」承诺
+- **[Medium·三镜] 回归测试与脚本健壮性**：落库校验补 `column_names` 有序列比对；免 Sort 测试取消 `enable_seqscan=off`，遍历整棵计划树排除 `Sort`/`Incremental Sort` 并断言 `Backward` Index Scan，测试行用显式 ID 不消耗开发库序列；模型断言只锁定本切片 7 索引；`CREATE DATABASE` 用随机后缀并紧随设置清理标记，失败也删库；基准脚本检查改用显式异常防 `-O` 剥离；产物目录追加 PID 防冲突
+- **[终审·三镜] 迁移子进程隔离与零泄漏**：`run_alembic` 显式 `-c server/alembic.ini` 并清除 `ALEMBIC_CONFIG` 环境变量（防指向部署库配置），异常只报 revision + 退出码、不拼接 stderr（根除含空格/`%40`/空用户密码的泄漏面）；测试品类同样改用显式主键零序列消耗
+- **部分驳回**：pytest 内另建临时库跑迁移往返、无 `alembic_version` 时强制失败——单测沿用 `test_zz_db_safety.py` 的 `create_all` 兼容约定，迁移往返由 TESTING.md 部署流程与实跑覆盖；未筛选库存首页需全局 `created_at` 索引才能免排序，12 万行 42ms 暂符合 V1 预期，记录为已知边界
+
 ## [0.19.0-engineering-tooling] - 2026-12-11
 
 ### 工程化

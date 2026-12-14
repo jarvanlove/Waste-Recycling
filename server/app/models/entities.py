@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, ForeignKey, Numeric, UniqueConstraint, func
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -62,6 +62,10 @@ class PriceItem(Base):
 
 class Order(Base):
     __tablename__ = "orders"
+    __table_args__ = (
+        Index("ix_orders_status_created_at_id", "status", "created_at", "id"),
+        Index("ix_orders_user_id_created_at_id", "user_id", "created_at", "id"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     order_no: Mapped[str | None] = mapped_column(unique=True)  # 骨架阶段可空，业务任务补生成规则
@@ -75,6 +79,7 @@ class Order(Base):
 
 class OrderItem(Base):
     __tablename__ = "order_items"
+    __table_args__ = (Index("ix_order_items_order_id", "order_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"))
@@ -88,6 +93,10 @@ class OrderItem(Base):
 
 class Settlement(Base):
     __tablename__ = "settlements"
+    __table_args__ = (
+        Index("ix_settlements_created_at_id", "created_at", "id"),
+        Index("ix_settlements_order_id_id", "order_id", "id"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id"))
@@ -101,6 +110,7 @@ class Sale(Base):
     """卖货登记：卖给下游的收入（V1 只记一笔金额+摘要，按品类出库属库存切片）。"""
 
     __tablename__ = "sales"
+    __table_args__ = (Index("ix_sales_created_at_id", "created_at", "id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
@@ -117,6 +127,9 @@ class InventoryFlow(Base):
     """
 
     __tablename__ = "inventory_flows"
+    __table_args__ = (
+        Index("ix_inventory_flows_category_direction_created", "category_id", "direction", "created_at", "id"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"))

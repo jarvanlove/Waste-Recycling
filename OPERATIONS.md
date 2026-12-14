@@ -20,6 +20,7 @@
 | 小程序价目/下单页一直加载失败 | `config.js BASE_URL` 是否指向机器 IP；防火墙入站 8000；`curl http://<IP>:8000/health` 从手机同网段试 | 放行 TCP 8000；BASE_URL 改 `http://<机器IP>:8000` 重新编译预览 |
 | 管理端报 CORS 拒绝 | 响应头 `access-control-allow-origin` 缺失；`.env` 的 `CORS_ORIGINS` | `CORS_ORIGINS` 加管理端来源（逗号分隔）后重启 |
 | `alembic current` 非 head | 发版漏跑迁移 | `cd server; .\.venv\Scripts\alembic.exe upgrade head` |
+| 台账/库存分页随数据量变慢 | `psql` 跑 `EXPLAIN (ANALYZE, BUFFERS)` 沿计划树查 `Sort`/`Incremental Sort`（含 `Limit → Sort`）；或仓库根目录跑 `server/.venv/Scripts/python.exe scripts/db/bench-indexes.py` 在隔离临时库对比 7 个热查询索引 | 确认迁移已到 head（`e6f7a8b9c0d1` 含 `ix_settlements_*` / `ix_inventory_flows_*` 等 7 索引）；跑完 `ANALYZE` 更新统计信息；禁止 `--autogenerate`（模型有既有漂移，索引迁移一律手写）；迁移内置 15s `lock_timeout`，请在低峰窗口执行（普通 `CREATE INDEX` 阻塞写、`DROP INDEX` 阻塞读写，超时自动回滚）；未筛选库存首页无全局时间索引，数据量大时再评估 |
 | 启动报端口占用 | `netstat -ano \| findstr :8000` 拿 PID | 结束占用进程；开发机 8010 是 verify 脚本专用口 |
 | 结算成功但库存看不到入库 | `GET /api/inventory` 是否有该品类聚合行；库存页「最近入库」note 是否含结算单号 | 正常应自动入库；无行则查 uvicorn 日志该请求是否 5xx |
 | 品类删除按钮置灰 | `GET /api/categories` 该行的 `has_refs`/`child_count`（title 提示给原因） | 清理价目/订单/流水/子品类引用后即可删 |

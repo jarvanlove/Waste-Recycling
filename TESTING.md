@@ -6,7 +6,7 @@
 
 ```bash
 cd server
-./.venv/Scripts/python.exe -m pytest -q            # 单元/接口测试（当前 212 例；agent LLM 用例 Fake 注入零触网）
+./.venv/Scripts/python.exe -m pytest -q            # 单元/接口测试（当前 217 例；agent LLM 用例 Fake 注入零触网）
 ./.venv/Scripts/alembic.exe current                # 必须是 (head)
 # 迁移改动强制往返验证：先 downgrade -1 再 upgrade head（deploy 前必跑）
 ./.venv/Scripts/python.exe scripts/seed_categories.py --with-demo-prices
@@ -37,6 +37,14 @@ VERIFY_LLM_LIVE=1 bash scripts/verify-orders.sh  # 可选：追加 8012 真微�
 bash scripts/review.sh --intent "<切片目标>" --jobs 1 --timeout 1200   # codex 三镜只读审查，末行 REVIEW COMPLETED，产物在 .reviews/<ts>/（自动排除小程序密钥配置/.env*/*.dump*）
 pwsh -NoProfile -File scripts/db/backup-postgres.ps1 -BackupDir "D:\backup" -WhatIf   # 备份预演（不执行 dump、不删旧档）
 ```
+
+数据库索引基准（0.20.0，仓库根目录执行；只建删 `waste_recycling_bench_<pid>` 临时库，不动开发库）：
+
+```bash
+server/.venv/Scripts/python.exe scripts/db/bench-indexes.py   # 29 万行合成数据，16 条热查询 EXPLAIN (ANALYZE, BUFFERS) 前后对比 → .reviews/index-bench/<ts>/report.md
+```
+
+新增索引改动时同步核对 `server/tests/test_indexes.py`（模型 metadata ↔ 迁移 `INDEXES` ↔ 开发库 `inspect` 三方一致，且品类+方向倒序查询无顶层 `Sort`）；禁止对存在既有漂移的模型直接跑 `--autogenerate`。
 
 小程序纯函数/页面桩脚本（项目根目录 node 直跑）：
 

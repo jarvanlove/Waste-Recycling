@@ -61,7 +61,7 @@ flowchart TD
 
 ## 技术栈
 
-- **后端**：Python 3.10+ / FastAPI / SQLAlchemy 2 / Alembic / PostgreSQL 16 / pytest（212 例）
+- **后端**：Python 3.10+ / FastAPI / SQLAlchemy 2 / Alembic / PostgreSQL 16 / pytest（217 例）
 - **管理端**：Vue 3 `<script setup>` / Vite 5 / Element Plus / vitest（78 例）/ 自研 tokens.css 设计变量（留白信任语言）
 - **小程序**：微信原生（无框架）/ node 纯函数断言脚本 13 个
 - **设计**：高保真原型单文件（`design-demos/`），方向一「留白信任」盲选定稿，页面实现逐屏对照
