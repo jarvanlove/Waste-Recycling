@@ -18,12 +18,12 @@
     "missing_policy": "block_for_p1_p0"
   },
   "l0": {
-    "git_head": "6a3bc9ab939e3e70983c61e407d456981f3e8bda"
+    "git_head": "aecca5f33b8725ce23e6a17a6bb694bfbdcd3c6a"
   },
   "l1_files": [
     {
       "path": "PRODUCT_SPEC.md",
-      "hash": "b9c451204faeb33568501ce426d7c0d03a6d2e5d177d092a60e4efd716e50e5e",
+      "hash": "4591e8a35f8d427214a0b9a4d409cb8482562648dfb6978566048f416d74ff32",
       "authority": "L1"
     },
     {
@@ -33,7 +33,7 @@
     },
     {
       "path": "TASKS.md",
-      "hash": "506754a3081cdae1f0b8078b6c662f209c0e914aee2d4a7085393e985e06881c",
+      "hash": "c6a129f8f58b4ab4b9f459944a3e5c6243f937273e5a869bd61f7dc06d380cae",
       "authority": "L1"
     }
   ],
@@ -49,15 +49,15 @@
   ],
   "conflicts": [],
   "status": "missing",
-  "context": "# OTW Context Pack\n- query: Initialize the first evidence-backed project snapshot.\n- status: missing\n- token_budget: 6000\n- L1 controls: PRODUCT_SPEC.md@b9c451204fae, ARCHITECTURE.md@9adb77f61bc6, TASKS.md@506754a3081c\n- project_memory: 20_projects/active/waste-recycling/project.memory.md@ba41988da7f4 [trusted]\n- PRODUCT_SPEC.md: - Project slug: `waste-recycling`\n- ARCHITECTURE.md: - TODO: document project runtime and framework shape.\n- TASKS.md: | CTRL-001 | Adopt ObsidianToWiki project control files | P3 | Control files exist and entrypoints reference them without overwriting project-specific rules | Done |\n- project_memory excerpt: -\n",
+  "context": "# OTW Context Pack\n- query: Initialize the first evidence-backed project snapshot.\n- status: missing\n- token_budget: 6000\n- L1 controls: PRODUCT_SPEC.md@4591e8a35f8d, ARCHITECTURE.md@9adb77f61bc6, TASKS.md@c6a129f8f58b\n- project_memory: 20_projects/active/waste-recycling/project.memory.md@ba41988da7f4 [trusted]\n- PRODUCT_SPEC.md: - Project slug: `waste-recycling`\n- ARCHITECTURE.md: - TODO: document project runtime and framework shape.\n- TASKS.md: - 2026-11-26: Initialized project-level AI control files.\n- project_memory excerpt: -\n",
   "budget": {
     "limit": 6000,
-    "used": 162,
+    "used": 135,
     "max_cards": 6
   },
   "excluded": [],
   "dropped": [],
   "degradation": "missing",
-  "generated_at": "2026-12-03T07:19:34.235771+00:00",
-  "content_hash": "e61ae3bbe6d77d39860ac1d4be9ef9c02ea377608ffdd0692402ffeef572f30b"
+  "generated_at": "2026-12-21T07:39:42.803714+00:00",
+  "content_hash": "ffcb2881540ed15dde45c08d91aa9b680893523882654b6036e2f65853c6792d"
 }

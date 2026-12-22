@@ -12,7 +12,7 @@ const LLM = vi.hoisted(() => ({
 }));
 
 const SITE = vi.hoisted(() => ({
-  name: "昨日仓",
+  name: "仓笑",
   hours: "周一至周日 8:30–19:30",
   addr: "青山区 建设一路 128 号",
   phone: "",

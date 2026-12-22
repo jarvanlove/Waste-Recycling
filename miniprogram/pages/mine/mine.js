@@ -6,6 +6,7 @@ const config = require("../../config.js");
 Page({
   data: {
     site: config.SITE, // onShow 经 loadSite 替换为服务端单例（失败保持本地兜底）
+    avatarText: Array.from(config.SITE.name)[0],
     addresses: [],
     records: [],
     loadFailed: false,
@@ -17,7 +18,7 @@ Page({
   },
 
   onShow() {
-    loadSite(getApp().globalData).then((site) => this.setData({ site }));
+    loadSite(getApp().globalData).then((site) => this.setData({ site, avatarText: Array.from(site.name)[0] || "仓" }));
     this.loadAddresses();
     this.loadRecords();
   },

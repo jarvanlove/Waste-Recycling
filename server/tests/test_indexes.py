@@ -40,10 +40,10 @@ def test_no_redundant_single_column_category_index():
         assert [c.name for c in idx.columns] != ["category_id"]
 
 
-def test_migrated_dev_db_has_indexes():
+def test_migrated_db_has_indexes():
     inspector = inspect(engine)
     if "alembic_version" not in inspector.get_table_names():
-        pytest.skip("开发库未应用 Alembic 迁移")
+        pytest.skip("临时测试库未应用 Alembic 迁移")
     for table, name in EXPECTED_INDEXES:
         actual_cols = next(
             (idx["column_names"] for idx in inspector.get_indexes(table) if idx["name"] == name),
@@ -68,7 +68,7 @@ def test_category_direction_desc_plan_uses_index_without_sort(db_connection):
     db_connection.flush()
 
     base = datetime(2026, 12, 1, 9, 0, 0)
-    # 显式主键避免每次跑 pytest 推进共享开发库的 inventory_flows 序列
+    # 显式主键避免测试行消耗 inventory_flows 序列
     for i in range(5000):
         db_connection.add(InventoryFlow(
             id=9_000_000 + i,

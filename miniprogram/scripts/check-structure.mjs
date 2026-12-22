@@ -53,7 +53,7 @@ if (!moversKey || moversKey[1] !== "category_id") fail("movers 列表 wx:key 应
 const loginWxml = readFileSync(join(root, "pages/login/login.wxml"), "utf8");
 if (!appJson.pages.includes("pages/login/login")) fail("app.json 未注册 pages/login/login");
 if (!loginWxml.includes("bindtap=\"onLogin\"")) fail("login.wxml 缺少 bindtap=\"onLogin\" 登录按钮");
-if (!loginWxml.includes("昨日仓")) fail("login.wxml 应展示品牌名「昨日仓」");
+if (!loginWxml.includes("仓笑")) fail("login.wxml 应展示品牌名「仓笑」");
 
 if (failed) process.exit(1);
 console.log("OK: 骨架结构检查通过");

@@ -1,5 +1,148 @@
 # CHANGELOG
 
+## [0.21.0-data-isolation-brand] - 2026-12-21
+
+### 功能
+- **verify 与 pytest 彻底脱离开发库**：新增 `scripts/db/temp_db.py`，统一创建 `waste_recycling_verify_*` / `waste_recycling_pytest_*` 一次性数据库，执行 Alembic head 与种子后运行验收；结束先回收服务/连接，再按库名正则白名单强删，禁止误删开发库
+- `verify-orders.sh` 在所有分段前导出临时 `DATABASE_URL`，动态端口 uvicorn、Alembic、种子、直连 SQL 与 pytest 子进程均只触临时库；站点唯一标记证明 HTTP 命中本轮实例；删除不再需要的 LLM 快照/恢复机制
+- **物理备份后经用户确认清洗开发库**：独立恢复点 `C:\Work\backups\waste-recycling\manual-pre-clean-20261221\waste_recycling_before_test_residue_clean_20261221.dump`；dry-run 清单确认后，订单 293→1、结算 190→0、卖货 122→4、库存流水 207→0、用户 12→1。保留真实微信用户待接单与 4 条非测试卖货记录；脚本绑定固定 ID 清单与完整快照，不再按业务类型/关键词重新扩大删除范围
+- **品牌统一「仓笑」**：后端站点默认值、新库种子与既有库前向迁移、小程序登录/导航/兜底站点与动态头像、管理端标题/侧栏/设置占位及全部相关测试断言同步；管理端侧栏读取站点单例名称并在设置保存后即时同步
+
+### 设计原理
+- 原有 verify 自起 8010 但未覆盖 `DATABASE_URL`，pytest 也硬编码开发库，提交型用例和种子会留下真实行；整体临时库比逐表快照恢复更彻底，也少一类中断恢复失败点
+- `drop_temp_db` 只接受 `^waste_recycling_(verify|pytest)_[a-z0-9_]+$`，并在建库后核对 `current_database()`；业务删除采用默认 dry-run、独立物理备份、用户确认的固定 ID 清单、实例/快照/保留记录硬校验、锁表与单事务外键顺序
+
+### 注意事项
+- 本机无 D 盘，备份/恢复示例统一显式使用 `C:\Work\backups\waste-recycling`；一次性清洗脚本只允许本机 5432 的 `waste/waste_recycling` 且必须匹配本次已审批快照，不适用于其他部署或后续新数据
+- 无业务表结构变更；新增数据迁移 `a1b2c3d4e5f6`，只把已知旧默认站点名升级为「仓笑」，保留自定义名称和其他站点/LLM 配置，downgrade 不反向改名以避免覆盖后来主动设置的品牌
+- 最新验证：pytest 244 passed；vitest 8 文件 79 用例通过；`bash -a` 与普通完整 verify 连续两轮均 `tests=244, full-baseline=matched` 且 `ORDERS SLICE VERIFICATION PASSED`；双 PowerShell 36 组快照/保留故障及四项变异自检与双宿主正常 `-WhatIf` 退出码 0 回归、真实并发、边界负向对照、admin build、真实备份 `round19-final` `pg_restore --list` 均通过，开发库计数不变、临时库零残留。第十九轮 REJECT 修复与逐项裁决已完成（见 `.reviews/0.21.0-round19/lead-judgment.md`），第二十轮复审按用户决定不再追跑（第十九轮修复未经复审确认无 high/medium，风险如实记录）
+
+### 第十五轮审查修复轮（codex ×3 REJECT：12 项去重全部落地）
+- **正式轮换只在全成功后发布**：候选 dump 经 PGDMP 魔数 + 同目录 `pg_restore -f NUL` 全解码（拒绝冻结前已损坏档哈希）后，冻结长度/SHA-256 并移入 `<name>.dump.candidate` 非轮换暂存命名空间；primary、快照/本地进程清理和临时文件清理全过且暂存复核通过后才原子 Move 成正式 `.dump`；强杀/失败运行不污染正式 `Keep` 配额。
+- **保留删除逐档容错与证据防覆盖**：历史旧档逐个 try/catch 删除，单档占用不再跳过新档终检；新档完整时旧档删除异常报 `retention_cleanup_failed` 但保留已验证新档作恢复点；仅新档自身删后复核失败才隔离为带唯一 GUID 且不带 `-Force` 的 `.dump.<guid>.quarantine`（绝不覆盖历史隔离证据）。
+- **临时库删除跨实例防护、token 防泄漏与瞬态重试**：`drop_temp_db` 删除前核验管理连接与目标连接 `pg_control_system()` 实例/数字端点三元组一致且管理端身份不变；`_engine(hide_parameters=True)` 阻止所有权 INSERT 失败异常泄漏 token；非超级用户 `DROP ... FORCE` 遇超级用户后台进程短暂在场（`42501` 等瞬态 SQLSTATE）最多重试 5 次并在同一锁内完整重跑全部身份/所有权核验，非瞬态错误与守卫拒绝绝不重试。
+- **平台白名单收窄与故障证据真实性**：`stop_pid` 白名单收窄为仅 `MINGW*`/`MSYS*`/`CYGWIN*`（`listener_state` 仅实现 Windows 内核监听表证明），`Linux`/`Darwin`/未知输出一律报 `platform_unrecognized` 拒绝；快照故障脚本改用 `run_injected` Popen 超时杀树收全输出、统一身份提取、后端兜底先于文件清理，修正 `rc==0` 假绿改写与中文控制台编码；SHA-256 同长度翻字节 + 变异自检（放行哈希比较后必须 `unexpectedly succeeded`）独立证明摘要检查生效；`.quarantine` 预置诱饵断言哈希不变；并发脚本只杀本轮 Popen 后代、连接参数/`-PgBinDir`/`PGPASSWORD` 与建库一致、`mkdtemp` 移入 `try` 内且前缀执行不增临时目录。
+- **实证**：全量 pytest 244 passed，`bash -a` 与普通 verify 连续两轮 244 pytest `full-baseline=matched`、vitest 8 文件与小程序全检查 PASSED；双 PowerShell 14 场景 × 2 = 28 组故障全过（含新增 `pre-freeze-corrupt` 解码关闭变异红测、强杀暂存、删除占用、超时兜底）及 SHA-256 变异自检 PASS；真实并发、双 PowerShell 超时、admin build 与真实开发库备份 `pg_restore --list` 通过；开发库真实业务计数不变、临时库零残留、原始恢复点哈希不变。逐项裁决见 `.reviews/0.21.0-round15/lead-judgment.md`，第十六轮复审待运行。
+
+### 第十六轮审查修复轮（codex ×3 REJECT：11 项去重全部落地）
+- **正常 `-WhatIf` 预演真绿与可观测完成**：`$dryRun` 跳过发布/轮换但保留清理核验，正常 `-WhatIf` 双宿主 `rc=0` 且在快照/临时文件清理、暂存清理与锁释放全部核验通过后于外层 `finally` 末尾打印「WhatIf 预览完成」（修正早期 `return` 导致尾日志不可达问题，自动化回归抓出并闭环）。
+- **解码-冻结不可变窗口**：`$hashStream` 以 `FileShare.Read` 拒绝写/删共享，贯穿 `pg_restore -f NUL` 前后两次长度与 SHA-256 比对，解码后窗口内任何篡改均拒绝进入轮换；快照服务端 `statement_timeout` 与 `idle_in_transaction_session_timeout` 提升至 1 小时以覆盖 `pg_dump` 900s + `pg_restore` 900s 与哈希余量；未发布 `.candidate` 清理前移到锁释放之前并汇总 `staging_cleanup_failed`。
+- **故障 harness 证据真实性与安全回收**：去掉对已退出 `snapshot_pid` 的盲 `taskkill`，改为 CIM 名称+可执行路径+启动时间核验的单次 psql 回收；`run_injected` 兼容二次超时与 `taskkill` 异常不丢部分输出，仅在实际杀树成功时打 `TEST_TIMEOUT_KILLED=1`；隔离断言改为 `*.quarantine` 前后集合差匹配唯一 GUID 隔离档（诱饵不再满足）；`retention-delete-failure` 按 DESC 锁中间档，精确验证锁前后旧档处理、锁定档完整保留及本轮新增正式档唯一可解码；新增「不隔离直接删坏档」「删除遇错即中止循环」及 `run_injected`/`stop_related_processes` 负向对照测试。
+- **并发归属与端点、提前平台预检**：并发第三次备份改 `Popen` 纳入 `processes` 归属，`stop_related_processes` 要求全部命令行含本临时库名的进程消失（非后代不杀也不 DROP）；`-DbHost/-Port/-Username` 改从临时库实时查询 `inet_server_addr()/inet_server_port()/current_user`；`verify-orders.sh` 在创建临时库前新增 `check_tree_capability` 预检（平台白名单 + `taskkill`/`powershell.exe` 可用性），未通过拒绝建库。
+- **实证**：pytest 244 passed；`bash -a` 与普通 verify 两轮 244 `full-baseline=matched` + vitest 8 文件 + 小程序全检查 PASSED；双 PowerShell 15 场景 × 2 = 30 组故障、三项变异自检、双宿主正常 `-WhatIf` rc=0 回归单次端到端 RC=0；并发/边界/超时/观察端点/JUnit 28 项全过；admin build、真实开发库备份（`round16-final`，`pg_restore --list` 通过）与开发库零污染核对通过。逐项裁决见 `.reviews/0.21.0-round16/lead-judgment.md`，第十七轮复审待运行。
+
+### 第十七轮审查修复轮（codex ×3 REJECT：10 项去重全部落地）
+- **正式档全周期句柄保护与零恢复点防线**：发布后原子 Move 完成即打开 `$finalStream`（`FileShare.Read`）持有至终检，**在删除任何旧档之前**先从该句柄复核长度+SHA-256（不符报 `final_artifact_invalid_before_retention` 且不删旧档），保留循环后再从同一句柄终检，仅新档自身终检失败才先释放句柄再隔离为 `<safeDb前20字符>.dump.<guid>.quarantine`（缩短前缀避免 PS 5.1 `Move-Item` 超 260 字符 MAX_PATH 失败）；新场景 `post-publish-tamper-window` 先 RED（复现 Keep=1 旧档已删+篡改新档被隔离导致正式域 0 恢复点）后 GREEN（外部写入被 OS 句柄锁阻止、rc=0、新档完整保留），独立 `retention-postcheck-quarantine` 覆盖隔离分支并接入隔离变异自检。
+- **psql 精确身份单次回收与故障子进程文件重定向**：`stop_owned_psql` 改为启动时冻结 `CreationDate.ToUniversalTime().Ticks` 精确相等 + 名称/路径核验，CIM 查询 `ErrorActionPreference='Stop'` 不把查询失败误判已退出，模块级集合保证同一 PID 最多回收一次、缺 ticks fail-closed；`run_injected` stdout/stderr 改临时文件重定向并从磁盘读回，杜绝 Windows 管道超时 `TimeoutExpired.output=None` 丢失身份输出绕过后端兜底，仅在确认杀树退出时打 `TEST_TIMEOUT_KILLED=1`（配 AST 单测、2 负向对照与真实 Windows 孙进程集成测试）。
+- **故障断言收紧与预检补全**：`post-decode-tamper-window` 强制写入阻止/成功互斥且非超时，阻止分支必须 rc=0 且唯一正式档哈希等于未篡改值，成功分支必须指定双哈希错误且旧基准完整；`staged-kill-before-publish` 要求 `.Kill()` 前 `TEST_STAGED_BEFORE_KILL` 标记与 `.candidate` 实际存在且 `PGDMP` 有效；`check_tree_capability` 预检补 `ps -W` 与 GNU `timeout --kill-after` 实测及 `ps`/`timeout` 命令存在性检查。
+- **故障测试隔离与资源收尾**：快照故障矩阵自身创建独立 `waste_recycling_verify_*` 临时库（`seed=False`）并从环境移除删库 token/OID，observer 与备份参数全部指向临时库实时数字端点，正常与异常退出均 `drop_temp_db`；每轮注入设独立 `TEMP`/`TMP` 目录并在退出后清理；并发脚本补 `process.kill()` 兜底、根进程 `poll() is None` 未清零前拒绝 DROP，`hold_schema_lock` 在 `finally` 关闭连接、`marker_engine` `finally` dispose。
+- **实证**：pytest 244 passed；`bash -a` 与普通 verify 两轮 `full-baseline=matched` PASSED；双 PowerShell 16 场景 × 2 = 32 组故障 + 三项变异自检 + 双宿主正常 `-WhatIf` rc=0 回归单次端到端 RC=0，故障临时库已删除；并发/边界/超时/JUnit 28 项、admin build、真实备份 `round17-final`（43,315B，`pg_restore --list` 143 行）与开发库零污染/零临时库核对通过。逐项裁决见 `.reviews/0.21.0-round17/lead-judgment.md`，第十八轮复审待运行。
+
+### 第十八轮审查修复轮（codex ×3 REJECT：9 项去重全部落地）
+- **发布首检失败亦隔离坏档**：`Move-Item` 发布后到首次 `File.Open`+句柄长度/SHA-256 复核之间被篡改或不可读时，先释放句柄再用统一非覆盖 helper `Move-BackupToQuarantine`（`<safeDb前20字符>.dump.<guid>.quarantine`）隔离坏档并报 `final_artifact_invalid_before_retention`，坏档不再占用正式轮换 `Keep` 名额、绝不删旧档；新场景 `post-publish-pre-open-corrupt`（Keep=2）双宿主验证坏档 B 被隔离、基准 A 不动，随后正常第三轮 C 保留 `{A, C}`。
+- **句柄绑定终止 psql 与真实 PID 复用防护**：`stop_owned_psql` 改为一次 `Process.GetProcessById` 持有句柄，在同一句柄上核对 `StartTime` Ticks 与 CIM 路径后调 `$proc.Kill()`（不再 `Stop-Process -Id` 二次解析 PID），去重键改 `(pid, ticks)`；实测遭遇原 psql 退出后 PID 立即被 `WeChatAppEx.exe` 复用，句柄 Ticks 检查成功拦截误杀；`tasklist` 断言改为过滤 `IMAGENAME eq psql.exe` 并核 CSV 行，避免把复用 PID 误判为 psql 存活；区分「PID 被无关进程复用（不阻塞 DROP）」与「本人进程杀不掉（记禁删原因）」。
+- **未确认进程树禁 FORCE DROP 与清理时序**：新增 `_drop_forbidden_reasons`，超时杀树未确认或本人 psql 停止未确认即登记，`_drop_fault_db` 遇非空禁删原因直接拒绝 DROP 抛错；`BACKUP_SCENARIO` 校验前移到建库前，建库后立即注册 atexit 再查端点；`_fault_db_dropped` 仅在 `drop_temp_db` 成功后置 True；单场景与全量所有正常路径末尾均显式 `_drop_fault_db()` 验证删库成功后才退出 0。
+- **测试真实性与安全断言收紧**：修复 `observer-endpoint.py` 因 `fault_base_url`/`fault_db_name` 改名未同步而 NameError 的问题并纳入必跑验证；6 个明确取消故障场景白名单外 `script_leftovers` 非空必须在测试兜底前判失败；`post-publish`/`post-decode` 注入只在写动作上捕获 `System.IO.IOException`（读/算异常直接失败）；`post-decode` blocked 分支要求正式档为全新路径、succeeded 分支核旧档 `previous_hash`；并发脚本删除所有权核验前的宽泛 `pg_cancel_backend`，改被动等待后端退出且未清零不 DROP。
+- **进程树预检与实际回收一致**：`check_tree_capability` 与 `stop_pid` 统一 `timeout --kill-after=2s 10s`；预检实测 `ps -W -p "$$"` 并校验表头、单行、首列 PID 与第四列 WINPID，配 `awk` 工具检查；`stop_pid` 先查 `ps` 退出码再按首列精确匹配取 WINPID，配错 PID 行/多行/非零退出反例及不调用 `taskkill` 证明。
+- **实证**：pytest 244 passed，`bash -a` 与普通 verify 两轮 `full-baseline=matched` PASSED；双 PowerShell 17 场景 × 2 = 34 组故障 + 三项变异自检 + 双宿主 `-WhatIf` 回归单次 RC=0 并显式删库；安全/边界单测、observer 端点、并发、JUnit 28 项、admin build 全过；真实备份 `round18-final`（43,315B，`pg_restore --list` 143 行）与开发库零变化/零临时库核对通过。逐项裁决见 `.reviews/0.21.0-round18/lead-judgment.md`，第十九轮复审待运行。
+
+### 第十九轮审查修复轮（codex ×3 REJECT：9 项去重全部落地；第二十轮复审按用户决定不再追跑）
+- **隔离失败持久标记跨轮保护**：首检/终检隔离 Move 被外部 `FileShare.None` 锁阻断时写入 `.quarantine-pending` 标记；后续轮次锁内先重试隔离，仍锁报 `quarantine_pending_still_locked` 拒绝淘汰历史保护旧档配额；删后终检读取异常并入同一隔离分支。新增 `post-publish-quarantine-still-locked`（18 场景 × 2 = 36 组）与第 4 项标记抑制变异自检。
+- **psql 内核句柄与默认禁删**：`stop_owned_psql` 改 `OpenProcess` 显式句柄 + `GetProcessTimes`（与冻结 `StartTime` 同源）+ `QueryFullProcessImageNameW` + `TerminateProcess` + `CloseHandle`；`psql:` 禁删键在调用前写入，仅白名单回执解除，空输出/超时/非零退出均阻 DROP。
+- **全部备份子进程统一 Job 生命周期**：`run_injected` 改 `temp_db` Job Object + 启动闸 + `run:` 默认禁删键（Job 空证明、close、输出读回全成才解除），baseline/跨轮/WhatIf 全部走 `run_backup`；pytest 去掉裸 PID `taskkill` 兜底。
+- **临时库创建实例绑定与临界区后端检查**：`_temp_db_ownership` 新增 `instance_key`（建库连接冻结 `system_identifier|addr|port`）并在 `drop_temp_db` 临界区比对；新增 `_require_no_other_backends` 并在 `backup-concurrency.py` 启用。
+- **测试假绿根除与预检补强**：`pre-freeze-corrupt` 改破坏 `PGDMP` 首字节魔数确保确定性拒绝；`retention-delete-failure` 时间戳替换锚定结尾；基线场景强制 `previous_recovery` 非空断言；`stop_pid` 补 `WINPID` 表头与正整数校验，负向测试改磁盘计数哨兵并附变异反例。实证：244 pytest、两轮 verify、36 组故障+四项变异+双宿主 WhatIf RC=0、vitest 79、真实备份 `round19-final` 全过（`.reviews/0.21.0-round19/lead-judgment.md`）。
+
+### 第一轮审查修复轮（codex ×3：REJECT → 全部安全共识落地）
+- **清洗安全**：修正标准入口路径；从独立备份提取并冻结本次用户确认的逐表 ID，apply 锁表后核对全表总数、目标 ID、保留订单/卖货及站点旧值，任何新增或漂移均拒绝；移除 walkin/关键词动态删除与站点/LLM 全量重置
+- **目标身份**：清洗限制本机 loopback + 5432 + 开发角色/库名并叠加完整快照；pytest 在导入后立即核验实际 engine/current_database；verify 主服务与可选实弹服务改动态端口 + 唯一站点标记
+- **资源与凭据**：临时库仅清理本轮 CREATE 成功的资源，覆盖 `BaseException`；drop 从继承环境读 URL，uvicorn 不再把 URL 放进命令行；create 输出无换行 URL；curl 和进程回收有界，PASSED 仅在成功删库后打印
+- **品牌与重复工作**：独立归档清洗前恢复点；新增前向品牌迁移；侧栏保存事件同步并加测试；删除重复迁移/seed/登录测试，pytest 正常删库后注销 atexit
+- **Lead Judgment**：接受全部实质安全问题；驳回「侧栏固定写死仓笑、删除动态站点状态」建议，因为站点名是正式可编辑字段。Skeptic 所述小程序 `config.js` 未改属于审查排除文件造成的证据缺口，实际品牌与测试均已更新。完整裁决见 `.reviews/0.21.0-round1/lead-judgment.md`
+
+### 第二轮审查修复轮（codex ×3：REJECT → 内容/实例/所有权三层绑定）
+- **清洗内容冻结**：9 张相关表按 ID 排序的 `row_to_json` 全字段 SHA-256 纳入清单；原地修改、保留订单明细变化、新增/删除均拒绝。拒绝全部 URL 查询参数，连接后核对 PostgreSQL `system_identifier`、实际 server addr/port/user/db；独立备份同时校验大小、SHA-256 与 PGDMP 魔数
+- **临时库所有权**：建库写入随机所有权 token，正常删除前重新读取 token 和 OID，verify 使用 readonly 冻结 URL；新增错误 token 拒绝且数据库仍可用回归。建库/迁移/种子/连接均加超时并回收超时子进程
+- **验收不可绕过**：入口 unset `PYTHONOPTIMIZE`，站点标记改显式条件，端口输出无换行；xtrace 全程关闭；进程终止失败不再删库或打印 PASSED；删除固定 pg_isready 第二套连接配置和实弹末尾无消费者的品牌恢复
+- **前端与迁移**：App 初始 GET 加版本闸，旧响应不得覆盖保存事件并新增集成测试；历史迁移恢复旧默认值，由前向迁移独立证明品牌升级；头像按 Unicode 码点取首字；清洗成功日志移到实际提交后
+- **实证**：在备份还原库模拟同 ID 改 memo/amount，摘要拒绝生效；正确快照精准清洗通过。`PYTHONOPTIMIZE=1 bash -x` 整轮验收通过且日志无数据库 URL；带 `connect_timeout` 查询参数的临时库建删通过
+
+### 第三轮审查修复轮（codex ×3：REJECT → 所有权/真实执行/保留对象补证）
+- **创建身份闭环**：CREATE 后立即冻结数据库 OID，库内所有权表同时保存 token/OID；正常与初始化异常清理统一校验创建 OID、实际 OID、库内 OID 和 token，同名建删使用 advisory lock，无法证明身份时保留数据库；所有权行写入前的早期失败也仅在建库异常路径凭创建 OID 清理，正常删除遇所有权表缺失仍拒绝。迁移/种子子进程改临时文件输出 + Windows 进程树回收 + 有界 wait，杜绝后代继承管道造成无界 EOF 等待；uvicorn 显式单 worker
+- **全量验收不可被环境缩减**：入口同时清除 `PYTHONOPTIMIZE` 与 `PYTEST_ADDOPTS`，pytest 通过 JUnit 核对 tests≥220 且 skipped=0；站点标记前核验迁移后原始品牌，身份确认后补 `/health`，实弹段同样固定单 worker 与健康检查
+- **保留对象逐项回读**：清洗清单新增真实用户与真实明细，执行前检查所有保留 ID 与删除集合互斥，提交前逐字段核对真实用户、订单、明细和 4 条卖货；新增保留 ID 冲突单测。每日备份按 `主机_端口` 子目录隔离保留配额，既有根目录归档不移动、不清理
+- **实证**：新增错误 OID、初始化失败安全清理、两种旧默认品牌/自定义品牌迁移回归，总计 226 passed；外部注入 `PYTEST_ADDOPTS=--collect-only PYTHONOPTIMIZE=1 bash -x` 仍实际执行 226 例并 PASSED，日志无连接串；备份还原库中精准清洗与保留行断言通过。第四轮复核结果另记 Lead Judgment
+
+### 第四轮审查修复轮（codex ×3：REJECT → 迁移目标/隐私/真实进程树补证）
+- **迁移目标固定**：公共 `_run` 同时设置 `ALEMBIC_CONFIG=server/alembic.ini` 与命令行 `-c`，品牌迁移测试复用同一临时文件输出、有界 wait 和 Windows 进程树执行器；外部伪造配置不能再带偏迁移目标
+- **清单脱敏与完整保留核验**：删除真实 OpenID、订单号、交易金额和备注原文，只保留内部行 ID 与 `row_to_json` SHA-256；提交前对真实用户、订单、明细和 4 条卖货重新计算全行摘要
+- **所有权豁免收窄**：所有权事务提交后立即永久关闭 `_allow_uninitialized`，新增迁移删除所有权表后的拒删保留现场回归；JUnit 从 `tests>=220` 提升为精确 227 例、skipped=0 且关键安全测试必须出现
+- **服务与备份真实身份**：uvicorn 显式 `UVICORN_RELOAD=0 WEB_CONCURRENCY=1 --workers 1`，Windows 用 `ps -W` 把 MSYS PID 映射为 WINPID 后回收进程树，删库前复查主/实弹 `/health`；备份清除连接目标继承覆盖，以实际 `system_identifier` 建 `pg_<实例ID>` 目录，并给文件名附加原始库名 SHA-256 摘要
+- **实证**：定向安全测试 10 passed；在伪造 `ALEMBIC_CONFIG`、`UVICORN_RELOAD=true`、`WEB_CONCURRENCY=4`、`PYTEST_ADDOPTS=--collect-only`、`PYTHONOPTIMIZE=1` 与 `bash -x` 下同跑完整验收，227 例真实执行、PASSED、日志无连接串，开发库四表 `(1,0,4,0)` 不变且无临时库。首次清理实测发现 Git Bash PID 不能直接传给 `taskkill`，硬门按设计拒绝删库；修正 WINPID 映射后复跑通过。脱敏清单在独立备份还原库精准清洗通过，保留行全摘要、计数与站点字段一致，还原库已删除。hostile `PGHOSTADDR`/`PGSERVICEFILE` 下真实备份成功写入 `pg_7532417587154641800`，PGDMP 校验与环境恢复通过
+
+### 第五轮审查修复轮（codex ×3：REJECT → 删除临界区/快照绑定/端口事实核验）
+- **所有权竞态闭环**：`drop_temp_db` 先持管理库 advisory lock，再对目标 `_temp_db_ownership` 取 `ACCESS EXCLUSIVE` 锁并保持目标连接到 `DROP ... FORCE`，任何非协作写入也无法穿过复核后的窗口；新增“等待锁时删除所有权表”并发回归，原测试的手工强删改为恢复原所有权行后走公共删除入口
+- **备份与导出绑定同一实例**：`psql -X` 禁止启动配置，保持只读 `REPEATABLE READ` 事务并导出 snapshot，`pg_dump --snapshot` 跨实例导入必然失败；身份/snapshot 严格唯一行校验，支持十六进制 snapshot ID。PowerShell 5.1 通过局部 `$WhatIfPreference` 隔离兼容只读会话，外层 WhatIf 仍禁止备份与删除
+- **验收环境边界**：入口清空继承 `LIVE_BASE`；健康探针改直连 HTTP + Windows 监听表，HTTP 500 或无响应监听都判存活，仅无监听允许删库。JUnit 精确 228 例并覆盖全部 8 个临时库安全测试、清洗/品牌关键测试，拒绝重复测试标识；CHANGELOG 残留真实订单号同步删除
+- **实证**：定向安全测试 11 passed；完整污染环境 verify 在额外注入健康外部 `LIVE_BASE` 时仍 228 passed、PASSED，开发库不变且临时库 `[]`。HTTP 500/无监听探针实测通过。伪造 `PSQLRC` + 无效连接环境下，PowerShell 7 与 5.1 均生成快照绑定 PGDMP 备份，5.1 WhatIf/真实执行、环境恢复与零快照会话残留通过；调试发现 snapshot 段为十六进制后已修正并复测
+
+### 第六轮审查修复轮（codex ×3：REJECT → 快照后端/并发保留/失败回执闭环）
+- **快照事务显式回收**：持有者使用唯一 `application_name` 与 15 分钟服务端超时，结束后通过第二连接 `pg_cancel_backend` 取消 `pg_sleep`、执行 ROLLBACK，并轮询 `pg_stat_activity` 确认后端消失；只有本地客户端退出不再算清理成功，核验失败整个备份任务失败
+- **并发保留串行化**：同一备份根+`-DeploymentId`+数据库以 `FileShare.None` 独占锁覆盖快照、导出、发布与保留清理；目录增加部署标识和摘要，避免物理克隆共享 `system_identifier` 时互相淘汰恢复点
+- **验收失败语义收紧**：无监听只认 PowerShell 正常执行后的显式 `CLOSED` 回执和专用码 10，PowerShell/Python 异常均拒绝删库；ConnectionRefused 也复核监听表。两次 `taskkill` 增加 10 秒硬超时，全部本机 curl 使用 `-q --noproxy '*'`；成功删除动态服务日志，失败保留路径
+- **测试证据完整化**：新增完整 230 个 pytest 标识基线，JUnit 比较缺失/意外/重复而非只比数量；品牌迁移固定 `e6f7a8b9c0d1 ↔ a1b2c3d4e5f6` 往返。测试异常清理不再 `TRUNCATE` 未知所有权，新增同 OID 不同 token 拒改拒删、所有权核验后写入阻塞至 FORCE 两项真实并发回归；删除未消费的 `clean_site` 清单块
+- **实证**：定向安全测试 12 passed，完整污染验收在恶意 `.curlrc`、不可达代理、错误迁移配置/测试参数及健康外部 `LIVE_BASE` 下仍 230 passed、完整基线匹配、79 vitest 与小程序全检查通过；替换一个非关键测试的 JUnit 故障注入被缺失/意外集合拒绝。PowerShell 7/5.1 WhatIf 与真实备份均确认快照后端退出；跨版本并发 `Keep=1` 测试在首轮快照后创建标记表，最终唯一归档包含该标记，证明保留较新快照。探针实测无监听=10、静默监听=存活、HTTP 500=存活，PowerShell 失败=未知；开发库 `(1,0,4,0)` 不变，临时库和快照后端均为 0
+
+### 第七轮审查修复轮（codex ×3：REJECT → 冻结实例/有界进程/进程树实证）
+- **送审与并发边界**：完整 pytest 基线以 intent-to-add 纳入审查 diff；备份锁键删除路径哈希，只保留部署+数据库身份，真实路径与 junction 指向同一物理锁文件
+- **备份身份与清理闭环**：首轮快照同时冻结 `system_identifier`、backend PID、数字 server addr/port；导出与控制连接使用冻结端点，取消要求 `$systemIdentifier|t`，消失核验要求 `$systemIdentifier|0`。`pg_dump` 900 秒、控制 psql 20 秒进程级总期限，超时强制回收；服务端取消失败不再跳过本地 psql 回收，server/local 错误分别报告。进程执行器使用 .NET 异步 stdout/stderr 排水，兼容 PowerShell 5.1，启动失败不被清理异常覆盖
+- **验收与临时库进程安全**：HTTP 探针收到任意有效响应头立即判存活，不读取正文；慢正文与断正文故障注入均快速返回。`taskkill` 检查返回码并遍历 Windows 进程表验证后代退出，失败抛 `ProcessTreeCleanupError` 且建库异常路径禁止继续 DROP；修复死根 PID 被误报存活并保留回归
+- **测试门禁去重**：所有权锁测试必须观察到 PostgreSQL `wait_event_type='Lock'` 才放行 FORCE；完整基线之外重复的 13 个关键测试硬编码清单删除，JUnit 以 `Counter` 检查重复。新增两项进程安全测试后重建 232 行完整基线
+- **实证**：PowerShell 7/5.1 WhatIf、真实 PGDMP 备份、进程总超时及启动失败诊断全部通过；注入 `pg_cancel_backend` 失败后两版本本地 psql 均确认退出。真实路径+junction 的跨版本并发 `Keep=1` 最终仅生成本轮唯一归档且包含首轮快照后的标记表。232 passed、79 vitest、小程序全检查通过，恶意环境污染下完整 verify 连续两次 PASSED；开发库 `(1,1,0,4,0,1,0)` 不变，临时库与备份后端均为 0。调试中还发现并修复探针误写为不存在的 `HTTPConnection.getstatus()`，由慢/断正文红测复验
+
+### 第八轮审查修复轮（codex ×3：REJECT → Job 生命周期/严格回执/证据链闭环）
+- **Windows 进程生命周期改由 Job Object 约束**：删除事后 CIM 父子关系遍历与 `taskkill` 授权依据，迁移根进程立即纳入 kill-on-close Job；根进程正常、非零、超时和异常路径统一查询 Job 活动 PID 并回收全部后代，Job 状态无法证明为空时禁止 DROP。真实根→子→孙测试覆盖根退出码 0/2；品牌迁移遇 `ProcessTreeCleanupError` 同样保留数据库，安全测试只使用创建阶段独立冻结的 token/OID
+- **备份等待与错误边界**：外部进程 stdout/stderr 改临时文件 + 共享读取，后代继承输出句柄不再造成无界 EOF；提前打开进程 Handle 兼容 PowerShell 5.1，强杀后布尔等待结果和启动路径诊断均纳入错误。取消 SQL 内绑定 system identifier/PID/application_name，空或错实例回执失败；primary/server/local 错误分开保留并统一报告
+- **探针与 JUnit 硬门**：整个 HTTP 探针增加 8 秒墙钟，慢状态行/响应头滴流返回未知并拒绝 DROP；JUnit 只允许一个 testsuite，直接检查 failures/errors 和 testcase failure/error/skipped 子节点，失败时保留 XML 与服务日志
+- **实证**：双 PowerShell 完成继承输出句柄后代、空/错实例取消、主备份+清理双失败等八组故障注入；无故障 WhatIf、真实 PGDMP 与真实路径+junction `Keep=1` 并发通过。完整基线按最新 JUnit 重建为 234 个唯一标识；234 passed、79 vitest、小程序全检查通过，污染环境 verify 连续两次 PASSED，开发库 `(1,1,0,4,0,1,0)` 不变且临时库/快照后端为 0。逐项裁决见 `.reviews/0.21.0-round8/lead-judgment.md`，第九轮复审待运行
+
+### 第九轮审查修复轮（codex ×3：REJECT → 启动闸/删除边界/证据归属闭环）
+- **Job 绑定前不再执行业务命令**：延迟绑定回归先稳定复现后代逃逸；受信任启动闸在父进程完成 Job 分配前只等待门文件。实测发现 venv `python.exe` 会先二次启动 base Python，导致 `Popen.pid` 与门内 PID 不同，闸改由 `_base_executable` 启动后，延迟绑定及根 0/2 退出的子/孙回收均通过。所有权 INSERT 成功后、事务提交前即永久关闭无令牌清理豁免，提交响应未知也保留数据库；纯进程测试改用无实际授权的占位 URL，修改 token 的异常测试只在单行仍匹配本测试值时恢复原 token
+- **备份输出与恢复点边界**：外部进程诊断按初始文件长度且每路最多读取 1 MiB；持续输出后代和临时文件删除失败均明确报错，不再静默残留。消失核验仅允许原实例 `|1` 等待、`|0` 成功，错实例第一次出现即失败。`Keep=1` 强制保留本轮 `$finalPath`，历史仅保留 `Keep-1`，成功前复核新档 PGDMP；未来时间戳旧档实测不能淘汰新恢复点
+- **验收结构与证据归属**：JUnit 全树只允许一个 testsuite，统计属性必须完整合法，testcase 必须直接属于该套件；嵌套失败套件和缺失属性均拒绝。主/实弹日志改 `mktemp`，同 PID 后续运行不能覆盖失败证据。故障脚本只处理本轮唯一 application_name+服务端 PID，先记录脚本自身残留再显式测试兜底；并发测试必须看到 B 的实际锁冲突后才创建后写标记，异常清理证明相关进程及临时库后端退出后才 DROP
+- **权限边界不伪称消除**：PostgreSQL 不支持按 OID DROP，最终 OID 查询与按名 DROP 之间无法抵御同权限非协作管理员 FORCE 替换；文档明确管理连接/角色由脚本独占、禁止外部并发 DDL，同角色本就能直接删开发库，不伪造额外安全承诺
+- **实证**：定向临时库/品牌测试 17 passed；完整 pytest 236 passed、79 vitest、admin build、小程序全检查及污染环境 verify 连续两次通过。双 PowerShell 输出上限/持续写入/残留报告与 10 组快照故障注入通过；真实路径+junction 锁竞争、后写标记归档和未来时间戳 `Keep=1` 通过；双 WhatIf 与真实开发库 PGDMP 备份通过，开发库七表不变、临时库/备份后端为零，独立清洗前恢复点哈希不变。逐项裁决见 `.reviews/0.21.0-round9/lead-judgment.md`，第十轮复审待运行
+
+### 第十轮审查修复轮（codex ×3：REJECT → 提交/进程安全状态与证据实例闭环）
+- **进程与提交许可独立成状态**：受信任启动闸仅自身使用 base Python `-I -S`，业务命令仍按原环境运行；真实延迟绑定 + `sitecustomize` 抢跑回归证明初始化钩子不能在 Job 分配前执行。`_run()` 移除子进程 `TEMP_DB_*` 删除授权，最终 Job 空证明与 close 成功才允许后续清理，目录异常或 `KeyboardInterrupt` 不能掩盖未证明状态。所有权 INSERT 后若提交结果未知，即使所有权行真实完整也禁止 DROP；新增实际提交成功、仅客户端结果未知且 DROP 零调用回归
+- **快照与 JUnit 全路径一致**：通用执行器和快照身份轮询/诊断共用初始长度 + 1 MiB 有界读取；所有临时文件创建即登记，快照与失败 dump 删除失败汇总路径并使任务失败。JUnit 全树拒绝任意 failure/error/skipped，根 testsuites 汇总如存在必须完整且与唯一套件一致，新增嵌套、孤立和根统计反例
+- **故障证据不再把未知当成功**：并发进程查询要求 CIM 成功回执与计数一致，taskkill/wait 失败阻止 DROP；后端观察连接使用被测备份实际报告的实例标识和数字端点，每次查询先核对 system identifier，兜底取消后继续确认消失。延迟绑定红测的 PID 兜底移入 finally，避免回归失败时遗留逃逸进程
+- **实证**：新增核心红测修复前 6 项按预期失败，修复后临时库/品牌定向 19 passed；完整 pytest 238 passed、79 vitest、admin build、小程序全检查及污染环境 verify 连续两次通过。双 PowerShell 输出/清理故障与 12 组快照场景通过，快照文件占用明确报 `snapshot_temp_file_delete_failed`；真实并发锁竞争、后写标记和未来时间戳 Keep=1 通过；双 PowerShell WhatIf 与真实开发库 PGDMP 备份/恢复列举通过，开发库七表不变、临时库/备份后端为零，独立清洗前恢复点哈希不变。逐项裁决见 `.reviews/0.21.0-round10/lead-judgment.md`，第十一轮复审待运行
+
+### 第十一轮审查修复轮（codex ×3：REJECT → 证据授权/命名空间/端点闭环）
+- **测试清理不再反向授权**：提交未知回归在所有权 INSERT 时独立冻结 token/OID，当前行仅作比较，正常和异常清理都只使用创建身份。verify 入口清除调用方导出属性，删除授权保持 Shell 私有 readonly，不再被 uvicorn/npm/Node/pytest 等后代继承；仅最终 drop 通过 `env` 单进程注入，避免 readonly 临时赋值失败
+- **畸形证据不得假绿**：JUnit 直接拒绝不支持的 XML 命名空间，新增命名空间 failure/error/skipped、suite/testcase 反例；CIM 回执严格校验首行计数、唯一正整数 PID 和 uint32 上限，非法/重复值不再被过滤为空集
+- **观察与取消绑定冻结实例端点**：观察 URL 清除 `hostaddr/host/port/service/dbname` 查询覆盖，观察及兜底取消逐连接核对 system identifier、纯数字地址和端口；真实证据以 `host(inet_server_addr())` 统一 IPv6 `::1` 表示，避免 `::1/128` 误报。Windows `_run()` 只在进入 `Popen()` 前切换进程树未证明状态，启动前文件错误不再误导保留数据库
+- **实证**：新增红测复现命名空间假绿、非法 PID 放行、授权泄漏、端点覆盖和启动前误报，修复后临时库/品牌定向 20 passed；完整 pytest 239 passed、79 vitest、admin build、小程序全检查及完整 verify 连续两次通过。JUnit 26 项故障/证据检查、双 PowerShell 12 组快照故障、输出超时和真实并发均通过；真实开发库 PGDMP 备份/恢复列举通过，开发库七表不变、临时库/备份后端为零，独立恢复点哈希不变。逐项裁决见 `.reviews/0.21.0-round11/lead-judgment.md`，第十二轮复审待运行
+
+### 第十二轮审查修复轮（codex ×3：REJECT → argv/allexport/恢复点与可审证据闭环）
+- **授权不进入无关环境或 argv**：verify 在首个外部程序前 `set +a` 并清除继承授权，回执冻结时显式 `export -n`；最终 drop 在子 Shell 内置 export 后直接 exec Python，不再经外部 `env` 传递密码/token。提交未知测试同时要求真实 COMMIT 确认和 INSERT 冻结身份才允许兜底，进程树故障测试也改为 INSERT 捕获 OID，不再回读授权
+- **服务、JUnit 与备份边界补全**：uvicorn 根 PID 已退出不再假证后代退出；JUnit 拒绝元素及属性命名空间；备份数据库参数仅接受普通库名，取消/消失 SQL 同时核对实际数字地址端口。历史恢复点淘汰移到全部快照/临时文件清理成功之后并继续持锁，任何失败均不删除旧恢复点
+- **故障证据可复审**：JUnit、CIM/凭据、观察端点、备份并发/清理/超时、服务与保留边界共 7 个脚本迁入 `scripts/verify/faults/` 并纳入 diff；修正迁移后的内部路径。新增真实 `Keep=1` 取消失败场景，双 PowerShell 均证明旧恢复点保留
+- **实证**：`bash -a` 与普通完整 verify 连续两轮均为 239 pytest、79 vitest、小程序全检查和 PASSED；JUnit 27 项检查、双 PowerShell 原有 12 组及新增 2 组快照故障、真实并发和超时证据通过。真实开发库 PGDMP 备份/恢复列举通过，开发库七表不变、临时库/备份后端为零。逐项裁决见 `.reviews/0.21.0-round12/lead-judgment.md`，第十三轮复审待运行
+
+### 第十三轮审查修复轮（codex ×3：REJECT → 恢复点/选项注入/进程降级与证据真实性闭环）
+- **恢复点与导出目标**：新归档 PGDMP 复核移到首次历史删除之前，发布后截断时不得先淘汰基准恢复点；数据库名禁止前导连字符，`pg_dump` 改显式 `--dbname=<值>`，连接串和 `-s` 均在入口拒绝
+- **进程与授权边界**：Windows 由 `uname` 判定，缺少 taskkill 或平台未知直接失败，不再退回普通 kill；并发脚本与 pytest conftest 冻结身份后立即移除三项删除授权，新增普通子进程零继承回归。最终 drop 的真实 argv、create 阶段环境与首个外部程序前防护顺序均纳入证据
+- **故障证据自身可信**：observer 使用非空后端并验证正确身份取消一次、错误端点零取消；旧档保留测试改为本轮真实基准 + 同保留域 + SHA-256；双 PowerShell descendant/PID 文件进入 GUID 目录；JUnit retention 使用调用者 sentinel 防误删；六个 Python 故障入口拒绝优化模式，必要同步等待移出 assert
+- **实证**：完整 pytest 240 passed，`bash -a` 与普通 verify 连续两轮均 240 pytest、79 vitest、小程序全检查和 PASSED；双 PowerShell 16 组快照/保留故障、真实并发与超时证据通过。admin build、真实开发库 PGDMP 备份/恢复列举、开发库七表不变、临时库/备份后端为零及独立恢复点哈希均通过。逐项裁决见 `.reviews/0.21.0-round13/lead-judgment.md`，第十四轮复审待运行
+
+### 第十四轮审查修复轮（codex ×3：REJECT → 字节级恢复点复核/隔离命名空间与故障证据边界闭环）
+- **新档完整性与轮换隔离**：发布前冻结候选档完整长度与 SHA-256，`Test-VerifiedDumpArtifact` 在首次历史删除前和删除完成后（持锁返回成功前）双重核对魔数+长度+SHA-256；任何失败或复核未通过的新档改名 `.dump.quarantine` 隔离（保留在盘、不占 `Keep` 配额、不被脚本删除）。部分截断（仅 64 字节 `PGDMP` 头）旧实现误报成功，修复后隔离且 `Keep=2` 第三轮仍同时保留基准 A 与新档 C；删后复核失败报 `final_artifact_invalid_after_retention`（`OPERATIONS.md` 明示不回滚已执行的历史删除）
+- **平台白名单与授权早清**：`stop_pid` 仅允许 `MINGW*/MSYS*/CYGWIN*`（Windows 树）和 `Linux/Darwin`（POSIX），空串/未知输出/`uname` 非零均以 `platform_unrecognized` 拒绝普通 kill；并发故障脚本在首个外部 `mklink` 前清除调用者 `TEMP_DB_*`
+- **故障脚本自包含与证据完整**：六个脚本仓库根统一 `Path(__file__).resolve().parents[3]`（PG bin 可用 `PG_BIN_DIR` 覆盖）；并发/快照注入文件按 PID+UUID 或独占临时目录隔离且只清本轮资源；快照故障先提取身份并建 observer 再断言，`BACKUP_SCENARIO` 白名单校验与 `executed_runs == expected_runs`（20=20）保证零执行不假绿；JUnit sentinel 直接执行入口真实初始化块并附删初始化负向自检
+- **实证**：全量 pytest 240 passed；`bash -a` 与普通 verify 连续两轮 240 pytest、79 vitest、小程序全检查和 PASSED；双 PowerShell 20 组快照/保留故障、带调用者伪造 `TEMP_DB_*` 的真实并发、双 PowerShell 超时/输出截断、admin build、真实开发库备份 `pg_restore --list` 均通过。开发库标签化业务计数不变（订单 1 全属真实 openid 用户，测试用户 0）、临时库/备份后端为零、原始恢复点哈希不变。逐项裁决见 `.reviews/0.21.0-round14/lead-judgment.md`，第十五轮复审待运行
+
 ## [0.20.0-db-indexes] - 2026-12-14
 
 ### 功能

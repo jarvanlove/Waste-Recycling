@@ -1,4 +1,4 @@
-# 昨日仓 · 废品回收站数字化系统
+# 仓笑 · 废品回收站数字化系统
 
 家庭自营废品回收站（上门回收 + 到店交投并行）的全链路数字化系统。
 一部手机管报价和下单，一块屏幕管接单、称重、结算、记账、库存——当天上手，不增加雇人成本。
@@ -61,8 +61,8 @@ flowchart TD
 
 ## 技术栈
 
-- **后端**：Python 3.10+ / FastAPI / SQLAlchemy 2 / Alembic / PostgreSQL 16 / pytest（217 例）
-- **管理端**：Vue 3 `<script setup>` / Vite 5 / Element Plus / vitest（78 例）/ 自研 tokens.css 设计变量（留白信任语言）
+- **后端**：Python 3.10+ / FastAPI / SQLAlchemy 2 / Alembic / PostgreSQL 16 / pytest（244 例）
+- **管理端**：Vue 3 `<script setup>` / Vite 5 / Element Plus / vitest（79 例）/ 自研 tokens.css 设计变量（留白信任语言）
 - **小程序**：微信原生（无框架）/ node 纯函数断言脚本 13 个
 - **设计**：高保真原型单文件（`design-demos/`），方向一「留白信任」盲选定稿，页面实现逐屏对照
 
@@ -100,9 +100,9 @@ cd admin && npm run dev          # http://localhost:5173，/api 代理到 8000
 # 4. 小程序：微信开发者工具导入 miniprogram/（appid: touristappid，已关 urlCheck）
 
 # 5. 测试与验收
-cd server && ./.venv/Scripts/python.exe -m pytest -q    # 212 例
-cd admin && npm test                                    # 78 例
-bash scripts/verify-orders.sh                           # 全链路验收（前置 PG 在线，自起 8010）
+cd server && ./.venv/Scripts/python.exe -m pytest -q    # 244 例，自动建删隔离临时库
+cd admin && npm test                                    # 79 例
+bash scripts/verify-orders.sh                           # 全链路验收（前置 PG 在线，动态空闲端口）
 
 # 数据库迁移（改模型后）
 cd server && ./.venv/Scripts/alembic.exe upgrade head
@@ -128,12 +128,13 @@ cd server && ./.venv/Scripts/alembic.exe upgrade head
 | [DEPLOYMENT.md](DEPLOYMENT.md) | 店里 Windows 单机部署步骤、环境变量、回滚 |
 | [OPERATIONS.md](OPERATIONS.md) | 健康检查、常见事故、备份恢复 |
 | [TESTING.md](TESTING.md) | 全部验证命令与最小验证矩阵 |
-| [CHANGELOG.md](CHANGELOG.md) | 版本级变更记录（0.2.0 → 0.19.0） |
+| [CHANGELOG.md](CHANGELOG.md) | 版本级变更记录（0.2.0 → 0.21.0） |
 
 ## 路线图
 
 - **V1（已交付）**：下单 → 接单 → 称重 → 结算 → 记账 → 库存 全链路闭环；问一问 LLM 接线（0.10.0，规则兜底）
-- **V2 进行中**：库存出库 + 结算幂等键（0.11.0 已交付）；候选——真实微信登录、按 category_id 选品重构
+- **V2（已交付，0.11.0–0.20.0）**：卖货出库与幂等对账、下单选品 id 化、真实微信登录 + LLM 多供应商主备链、HMAC 会话凭证加固、问一问订单查询 Agent、管理端台账/库存筛选导出、工程化审查/验收/备份脚本与热查询复合索引
+- **体验整改（进行中，0.21.0 审查闭环中）**：verify/pytest 一次性临时库隔离、开发库测试残留清洗、品牌统一「仓笑」；后续双端高保真精修与 12 项经营场景按批准计划推进
 - **V3**：库存供应链深化（多门店/派单暂不纳入）
 
 ## 说明

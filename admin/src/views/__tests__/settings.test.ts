@@ -3,7 +3,7 @@ import ElementPlus from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const SITE = vi.hoisted(() => ({
-  name: "昨日仓",
+  name: "仓笑",
   hours: "周一至周日 8:30–19:30",
   addr: "青山区 建设一路 128 号",
   phone: "13000000000",
@@ -71,7 +71,9 @@ describe("SettingsView", () => {
   it("saves site info with trimmed values", async () => {
     const wrapper = mountView();
     await flushPromises();
-    await wrapper.find("input[placeholder='昨日仓']").setValue(" 验收站 ");
+    const onSiteNameChanged = vi.fn();
+    window.addEventListener("site-name-changed", onSiteNameChanged);
+    await wrapper.find("input[placeholder='仓笑']").setValue(" 验收站 ");
     await wrapper.find("button.btn-save").trigger("click");
     await flushPromises();
     expect(saveSite).toHaveBeenCalledWith({
@@ -81,12 +83,14 @@ describe("SettingsView", () => {
       phone: "13000000000",
     });
     expect(wrapper.text()).toContain("已保存");
+    expect((onSiteNameChanged.mock.calls[0][0] as CustomEvent<string>).detail).toBe("验收站");
+    window.removeEventListener("site-name-changed", onSiteNameChanged);
   });
 
   it("rejects empty site name without calling the API", async () => {
     const wrapper = mountView();
     await flushPromises();
-    await wrapper.find("input[placeholder='昨日仓']").setValue("   ");
+    await wrapper.find("input[placeholder='仓笑']").setValue("   ");
     await wrapper.find("button.btn-save").trigger("click");
     await flushPromises();
     expect(saveSite).not.toHaveBeenCalled();

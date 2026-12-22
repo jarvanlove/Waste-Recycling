@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "query": "0.21.0 数据止血与品牌统一仓笑",
+  "task_id": "20261221T154020-0-21-0-9eedae69",
+  "contract": {
+    "task_id": "20261221T154020-0-21-0-9eedae69",
+    "required_kinds": [
+      "current_control",
+      "active_decision",
+      "open_risk"
+    ],
+    "max_age_days": {
+      "active_decision": 180,
+      "open_risk": 30
+    },
+    "max_cards": 6,
+    "token_budget": 6000,
+    "missing_policy": "block_for_p1_p0"
+  },
+  "l0": {
+    "git_head": "aecca5f33b8725ce23e6a17a6bb694bfbdcd3c6a"
+  },
+  "l1_files": [
+    {
+      "path": "PRODUCT_SPEC.md",
+      "hash": "4591e8a35f8d427214a0b9a4d409cb8482562648dfb6978566048f416d74ff32",
+      "authority": "L1"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "hash": "9adb77f61bc608bee2419966dc879c9fc03d14cc754ff162d2d571e294b66acb",
+      "authority": "L1"
+    },
+    {
+      "path": "TASKS.md",
+      "hash": "c6a129f8f58b4ab4b9f459944a3e5c6243f937273e5a869bd61f7dc06d380cae",
+      "authority": "L1"
+    }
+  ],
+  "project_memory": {
+    "path": "20_projects/active/waste-recycling/project.memory.md",
+    "hash": "ba41988da7f4f6f34902a1fe0fec2a1589d5644fd46404f8915692f86ef4c96f",
+    "trust_state": "trusted"
+  },
+  "cards": [],
+  "missing": [
+    "active_decision",
+    "open_risk"
+  ],
+  "conflicts": [],
+  "status": "missing",
+  "context": "# OTW Context Pack\n- query: 0.21.0 数据止血与品牌统一仓笑\n- status: missing\n- token_budget: 6000\n- L1 controls: PRODUCT_SPEC.md@4591e8a35f8d, ARCHITECTURE.md@9adb77f61bc6, TASKS.md@c6a129f8f58b\n- project_memory: 20_projects/active/waste-recycling/project.memory.md@ba41988da7f4 [trusted]\n- PRODUCT_SPEC.md: Must have（V1，已全部落地，2026-12-08）：\n- ARCHITECTURE.md: - TODO: document project runtime and framework shape.\n- TASKS.md: - None（0.20.0 已交付，下一刀从 Next 立项）\n- project_memory excerpt: -\n",
+  "budget": {
+    "limit": 6000,
+    "used": 137,
+    "max_cards": 6
+  },
+  "excluded": [],
+  "dropped": [],
+  "degradation": "missing",
+  "generated_at": "2026-12-21T07:40:20.651046+00:00",
+  "content_hash": "bd95cf67e914989bf153f22919ecba9374e268cfdee460c94eb63f8ec4ecdfcb"
+}

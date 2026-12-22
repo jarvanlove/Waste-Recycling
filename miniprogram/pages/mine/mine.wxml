@@ -1,7 +1,7 @@
 <view class="page">
   <!-- 用户行（V1 mock 身份：无手机号授权，不显示尾号行） -->
   <view class="user-row">
-    <view class="avatar">青</view>
+    <view class="avatar">{{avatarText}}</view>
     <view>
       <view class="user-name">微信用户</view>
     </view>

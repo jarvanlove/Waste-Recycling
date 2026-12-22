@@ -55,6 +55,7 @@ async function onSaveSite() {
       phone: site.value.phone.trim(),
     });
     siteLoaded.value = true;
+    window.dispatchEvent(new CustomEvent("site-name-changed", { detail: site.value.name }));
     const d = new Date();
     const pad = (n: number) => String(n).padStart(2, "0");
     siteSavedAt.value = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -415,7 +416,7 @@ onMounted(() => {
     <div class="site-form">
       <label class="site-row">
         <span class="site-label">站点名称</span>
-        <input v-model="site.name" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="昨日仓" />
+        <input v-model="site.name" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="仓笑" />
       </label>
       <label class="site-row">
         <span class="site-label">营业时间</span>

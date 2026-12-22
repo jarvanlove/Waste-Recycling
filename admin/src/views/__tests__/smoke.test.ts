@@ -3,7 +3,7 @@ import ElementPlus from "element-plus";
 import { describe, expect, it, vi } from "vitest";
 
 const SITE = vi.hoisted(() => ({
-  name: "昨日仓",
+  name: "仓笑",
   hours: "周一至周日 8:30–19:30",
   addr: "青山区 建设一路 128 号",
   phone: "13000000000",
@@ -21,6 +21,8 @@ vi.mock("../../api/categories", () => ({
   deleteCategory: vi.fn(),
 }));
 
+import { fetchSite } from "../../api/settings";
+import App from "../../App.vue";
 import SettingsView from "../SettingsView.vue";
 
 describe("SettingsView 冒烟", () => {
@@ -34,6 +36,27 @@ describe("SettingsView 冒烟", () => {
     expect(text).toContain("添加品类");
     // 站点名渲染在输入框 value 中
     const nameInput = wrapper.find("input.site-input").element as HTMLInputElement;
-    expect(nameInput.value).toBe("昨日仓");
+    expect(nameInput.value).toBe("仓笑");
+  });
+
+  it("keeps a saved site name when the App's initial stale GET resolves late", async () => {
+    let resolveSite!: (value: typeof SITE) => void;
+    const pending = new Promise<typeof SITE>((resolve) => { resolveSite = resolve; });
+    vi.mocked(fetchSite).mockReturnValueOnce(pending);
+    const wrapper = mount(App, {
+      global: {
+        mocks: { $route: { path: "/settings" } },
+        stubs: { "router-link": { template: "<a><slot /></a>" }, "router-view": true },
+      },
+    });
+
+    window.dispatchEvent(new CustomEvent("site-name-changed", { detail: "新仓笑" }));
+    await flushPromises();
+    expect(wrapper.find(".brand-name").text()).toBe("新仓笑");
+
+    resolveSite({ ...SITE, name: "旧站名" });
+    await flushPromises();
+    expect(wrapper.find(".brand-name").text()).toBe("新仓笑");
+    wrapper.unmount();
   });
 });

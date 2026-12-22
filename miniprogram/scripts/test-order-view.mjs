@@ -24,8 +24,8 @@ const order = {
 assert.equal(summaryLine(order), "纸板 12.5kg、旧空调 ×1");
 
 // methodLine
-assert.equal(methodLine(order, "昨日仓"), "上门收 · 今天下午 14:00–17:00");
-assert.equal(methodLine({ type: "dropoff" }, "昨日仓"), "送到站 · 昨日仓");
+assert.equal(methodLine(order, "仓笑"), "上门收 · 今天下午 14:00–17:00");
+assert.equal(methodLine({ type: "dropoff" }, "仓笑"), "送到站 · 仓笑");
 
 // timeText：ISO → "12-02 16:30"
 assert.equal(timeText("2026-12-02T16:30:00"), "12-02 16:30");

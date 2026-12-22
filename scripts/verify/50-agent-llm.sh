@@ -1,17 +1,5 @@
-# 0.13.0/0.17.0 问答段：rule 前置、多品类/按件卡片、登录 503、查单/越权/域外、四字段快照还原
-# 0.13.0：问答段前置引擎为 rule（确定性、零外网），结束后按全字段快照还原。
-# 修复轮 F4：必须快照全部四字段——只存 provider 会把用户已配模型/自动刷新清空；
-# 且中断（断言失败退出）会把 rule 留在库里，故恢复逻辑挂进 EXIT trap。
-LLM_SNAPSHOT=$(mktemp)
-curl -sf -H "$AH" "$BASE/api/admin/llm/settings" > "$LLM_SNAPSHOT"
-# 首次改写前校验快照四字段齐全，避免把错误页快照留作恢复源
-"$PY" -c "
-import sys, json
-body = json.loads(open(sys.argv[1], encoding='utf-8').read())
-for k in ('llm_provider', 'llm_primary_model', 'llm_backup_model', 'llm_auto_refresh'):
-    assert k in body, f'LLM 快照缺少 {k}'
-assert isinstance(body['llm_auto_refresh'], bool)
-" "$LLM_SNAPSHOT"
+# 问答段：rule 前置、多品类/按件卡片、登录 503、查单/越权/域外
+# 临时库整库销毁，不再需要 LLM 配置快照/恢复；rule 引擎保证本段确定性、零外网
 curl -s -X PUT -H "$AH" -H 'Content-Type: application/json' "$BASE/api/admin/llm/settings" \
   -d '{"llm_provider":"rule","llm_primary_model":"","llm_backup_model":"","llm_auto_refresh":false}' | grep -q '"llm_provider":"rule"'
 
@@ -112,18 +100,5 @@ assert '只熟悉本站的回收价' in body['reply'] and '上门收' in body['r
 assert body['card'] is None
 "
 rm -f "$ASK_JSON"
-node "$ROOT/miniprogram/scripts/test-login-page.mjs" | grep -q "OK login"
-# 还原问答段前置前的引擎配置：全字段必须与快照一致（F4，含中断路径的 trap 兜底）
-restore_llm
-curl -s -H "$AH" "$BASE/api/admin/llm/settings" | "$PY" -c "
-import sys, json
-body = json.loads(sys.stdin.buffer.read().decode('utf-8'))  # Windows stdin 默认 GBK，须显式 UTF-8
-snap = json.loads(open(sys.argv[1], encoding='utf-8').read())
-for k in ('llm_provider', 'llm_primary_model', 'llm_backup_model', 'llm_auto_refresh'):
-    assert body[k] == snap[k], f'恢复后 {k} 必须等于快照原值'
-" "$LLM_SNAPSHOT"
-# 恢复责任已履行并核对一致：清理快照并解除 EXIT trap 的二次恢复，避免覆盖后续测试期间管理员的新保存
-rm -f "$LLM_SNAPSHOT" "$LLM_SNAPSHOT.restore"
-LLM_SNAPSHOT=""
 node "$ROOT/miniprogram/scripts/test-login-page.mjs" | grep -q "OK login"
 

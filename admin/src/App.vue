@@ -1,4 +1,29 @@
 <script setup lang="ts">
+import { onMounted, onUnmounted, ref } from "vue";
+import { fetchSite } from "./api/settings";
+
+const siteName = ref("仓笑");
+let siteNameVersion = 0;
+function onSiteNameChanged(event: Event) {
+  const name = (event as CustomEvent<string>).detail;
+  if (name) {
+    siteNameVersion += 1;
+    siteName.value = name;
+  }
+}
+onMounted(async () => {
+  window.addEventListener("site-name-changed", onSiteNameChanged);
+  const requestVersion = siteNameVersion;
+  try {
+    const name = (await fetchSite()).name || "仓笑";
+    // 设置页可能先保存成功；迟到的初始 GET 不得覆盖事件带来的新名称。
+    if (requestVersion === siteNameVersion) siteName.value = name;
+  } catch {
+    // 站点接口暂不可用时保持品牌兜底，不影响主作业页面
+  }
+});
+onUnmounted(() => window.removeEventListener("site-name-changed", onSiteNameChanged));
+
 const menus = [
   { path: "/orders", label: "订单看板" },
   { path: "/desk", label: "称重结算台" },
@@ -17,7 +42,7 @@ const today = `${now.getMonth() + 1}月${now.getDate()}日`;
   <div class="shell">
     <aside class="side">
       <div class="brand">
-        <div class="brand-name">昨日仓</div>
+        <div class="brand-name">{{ siteName }}</div>
         <div class="brand-sub">站长端</div>
       </div>
       <nav class="nav">
