@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "status": "pending",
+  "status": "resolved",
   "created_at": "2026-12-22T17:06:07+08:00",
   "task_id": "20261221T154020-0-21-0-9eedae69",
   "task": "0.21.0 数据止血与品牌统一仓笑",
@@ -162,91 +162,100 @@
       "category": "control_file",
       "target": "TASKS.md",
       "recommendation": "TASKS.md: update task status, blockers, verification, and follow-up.",
-      "status": "pending"
+      "status": "applied"
     },
     {
       "id": "control:PRODUCT_SPEC.md",
       "category": "control_file",
       "target": "PRODUCT_SPEC.md",
       "recommendation": "PRODUCT_SPEC.md: check whether user-facing scope or acceptance changed.",
-      "status": "pending"
+      "status": "applied"
     },
     {
       "id": "control:session_assessment",
       "category": "control_file",
       "target": "ARCHITECTURE.md or docs/adr/",
       "recommendation": "ARCHITECTURE.md or docs/adr/: check whether boundaries, contracts, or data flow changed.",
-      "status": "pending"
+      "status": "applied"
     },
     {
       "id": "control:TESTING.md",
       "category": "control_file",
       "target": "TESTING.md",
       "recommendation": "TESTING.md: check whether verification commands or required checks changed.",
-      "status": "pending"
+      "status": "applied"
     },
     {
       "id": "control:SECURITY.md",
       "category": "control_file",
       "target": "SECURITY.md",
       "recommendation": "SECURITY.md: check whether trust boundaries or sensitive rules changed.",
-      "status": "pending"
+      "status": "not_applicable"
     },
     {
       "id": "control:DEPLOYMENT.md",
       "category": "control_file",
       "target": "DEPLOYMENT.md",
       "recommendation": "DEPLOYMENT.md: check whether deploy steps, env vars, or rollback changed.",
-      "status": "pending"
+      "status": "applied"
     },
     {
       "id": "control:OPERATIONS.md",
       "category": "control_file",
       "target": "OPERATIONS.md",
       "recommendation": "OPERATIONS.md: check whether diagnostics or incident handling changed.",
-      "status": "pending"
+      "status": "applied"
     },
     {
       "id": "control:CHANGELOG.md",
       "category": "control_file",
       "target": "CHANGELOG.md",
       "recommendation": "CHANGELOG.md: check whether the diff is user-visible or release-level.",
-      "status": "pending"
+      "status": "applied"
     },
     {
       "id": "wiki:project_decisions",
       "category": "wiki_file_back",
       "target": "Project decisions",
       "recommendation": "Project decisions: durable requirement, architecture, or tradeoff decisions.",
-      "status": "pending"
+      "status": "applied"
     },
     {
       "id": "wiki:project_risks",
       "category": "wiki_file_back",
       "target": "Project risks",
       "recommendation": "Project risks: security, deployment, data, cost, or operational risks.",
-      "status": "pending"
+      "status": "applied"
     },
     {
       "id": "wiki:project_timeline",
       "category": "wiki_file_back",
       "target": "Project timeline",
       "recommendation": "Project timeline: releases, milestones, incidents.",
-      "status": "pending"
+      "status": "applied"
     },
     {
       "id": "wiki:shared",
       "category": "wiki_file_back",
       "target": "30_shared",
       "recommendation": "30_shared: cross-project workflow or reusable implementation pattern.",
-      "status": "pending"
+      "status": "not_applicable"
     },
     {
       "id": "wiki:personal",
       "category": "wiki_file_back",
       "target": "10_personal",
       "recommendation": "10_personal: personal preference, habit, or recurring working method.",
-      "status": "pending"
+      "status": "not_applicable"
     }
-  ]
+  ],
+  "resolved_at": "2026-12-22T17:07:29+08:00",
+  "pending_candidates": [],
+  "receipt_path": "C:\\Work\\note\\CursorWorkSpace\\Waste-Recycling\\.obsidiantowiki\\session-receipt.json",
+  "memory_status": "pending_memory_repair",
+  "memory_maintenance": {
+    "status": "blocked",
+    "reason": "unmanaged_core_pages_require_migration"
+  },
+  "governance_status": "closed"
 }
