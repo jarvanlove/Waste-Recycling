@@ -64,7 +64,8 @@ def _accepted_order(client, db: Session, category_id, weight="10") -> dict:
     resp = client.post("/api/orders", headers=USER, json={
         "type": "pickup",
         "address": "翠湖苑 3 栋 502",
-        "time_slot": "今天下午 14:00–17:00",
+        "time_slot": "明天上午 9:00–12:00",
+        "contact_phone": "13800009999",
         "items": [{"category_id": category_id, "weight": weight}],
     })
     assert resp.status_code == 200, resp.text

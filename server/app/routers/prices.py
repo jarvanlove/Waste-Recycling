@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import require_admin
+from app.constants import MIXED_STAGING_NAME
 from app.models.entities import Category, PriceChangeLog, PriceItem, PriceList
 from app.schemas import (
     CategoriesOut,
@@ -92,7 +93,7 @@ def _category_rows(db: Session) -> list[CategoryPriceRow]:
     rows = db.execute(
         select(Category, parent.c.name)
         .outerjoin(parent, Category.parent_id == parent.c.id)
-        .where(Category.parent_id.is_not(None))
+        .where(Category.parent_id.is_not(None), Category.name != MIXED_STAGING_NAME)
         .order_by(parent.c.sort, Category.sort)
     ).all()
     return [
@@ -103,7 +104,7 @@ def _category_rows(db: Session) -> list[CategoryPriceRow]:
             pricing_type=category.pricing_type,
             unit_price=prices[category.id].unit_price if category.id in prices else None,
             prev_price=prev.get(category.id),
-            unit=prices[category.id].unit if category.id in prices else None,
+            unit=(prices[category.id].unit or category.unit) if category.id in prices else category.unit,
         )
         for category, parent_name in rows
     ]
@@ -114,10 +115,12 @@ def _today_list(db: Session) -> PriceList | None:
 
 
 def _categories_out(db: Session) -> CategoriesOut:
+    pl = _latest_price_list(db, date.today())
     return CategoriesOut(
         date=date.today().isoformat(),
         published=_today_list(db) is not None,
         items=_category_rows(db),
+        effective_date=pl.effective_date if pl is not None else None,
     )
 
 
@@ -174,20 +177,23 @@ def update_today_prices(payload: PriceUpdateIn, db: Session = Depends(get_db), _
                 PriceItem.category_id == update.category_id,
             )
         )
+        target_unit = category.unit or ("台" if category.pricing_type == "unit" else "kg")
         if item is None:
             db.add(PriceItem(
                 price_list_id=price_list.id,
                 category_id=update.category_id,
                 unit_price=update.unit_price,
-                unit="台" if category.pricing_type == "unit" else "kg",
+                unit=target_unit,
             ))
-        elif item.unit_price != update.unit_price:
-            db.add(PriceChangeLog(
-                price_item_id=item.id,
-                old_price=item.unit_price,
-                new_price=update.unit_price,
-            ))
-            item.unit_price = update.unit_price
+        else:
+            if item.unit_price != update.unit_price:
+                db.add(PriceChangeLog(
+                    price_item_id=item.id,
+                    old_price=item.unit_price,
+                    new_price=update.unit_price,
+                ))
+                item.unit_price = update.unit_price
+            item.unit = target_unit
     db.commit()
     return _categories_out(db)
 

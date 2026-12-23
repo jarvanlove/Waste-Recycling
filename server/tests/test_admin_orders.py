@@ -20,6 +20,14 @@ ADMIN = {"X-Admin-Token": "test-admin-token"}
 USER = {"Authorization": "Bearer mock-test-openid-board"}
 
 
+def _future_slot_kwargs() -> dict:
+    now = datetime.now()
+    for label, hour in (("09:00–12:00", 9), ("14:00–17:00", 14), ("18:00–20:00", 18)):
+        if now.hour < hour:
+            return {"slot_date": date.today().isoformat(), "time_slot": label}
+    return {"slot_date": (date.today() + timedelta(days=1)).isoformat(), "time_slot": "09:00–12:00"}
+
+
 def _clear(db: Session) -> None:
     db.execute(delete(InventoryFlow))
     db.execute(delete(Settlement))
@@ -91,7 +99,8 @@ def test_board_groups_and_excludes_cancelled(client, db_connection):
     resp = client.post("/api/orders", headers=USER, json={
         "type": "pickup",
         "address": "翠湖苑 3 栋 502",
-        "time_slot": "今天下午 14:00–17:00",
+        "contact_phone": "13800009999",
+        **_future_slot_kwargs(),
         "items": [{"category_id": ac.id, "quantity": 1}],
     })
     assert resp.status_code == 200, resp.text
@@ -121,7 +130,7 @@ def test_board_groups_and_excludes_cancelled(client, db_connection):
     a = body["accepted"][0]
     assert a["summary"] == "看板空调 ×1"
     assert a["address"] == "翠湖苑 3 栋 502"
-    assert a["time_slot"] == "今天下午 14:00–17:00"
+    assert a["time_slot"] in ("09:00–12:00", "14:00–17:00", "18:00–20:00")
     assert a["items"][0]["category_name"] == "看板空调", "卡片带明细供结算台预载"
 
     assert body["today_settled_count"] == 1

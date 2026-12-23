@@ -74,13 +74,15 @@ cd ..\admin; npm run build                                   # 令牌未变则�
 | 变量 | 必填 | 默认 | 说明 |
 |---|---|---|---|
 | `DATABASE_URL` | 是 | 无（缺失即报错） | `postgresql+psycopg://waste:waste@localhost:5432/waste_recycling` |
-| `ADMIN_TOKEN` | 是 | 空（→ 管理接口 503） | 管理端写接口令牌，**生产必须强随机**；`dev-admin-token` 仅限本机 |
+| `ADMIN_TOKEN` | 是 | 空（→ 管理接口 503） | 管理端静态兼容令牌（`X-Admin-Token` 头），**生产必须强随机**；`dev-admin-token` 仅限本机；0.22.0 起密码未单设时也作密码回退 |
+| `ADMIN_PASSWORD` | 建议单设 | 空（回退 `ADMIN_TOKEN`） | 0.22.0 管理端密码登录 `POST /api/admin/auth/login` 校验口令；生产应单设为强口令，不与静态 `ADMIN_TOKEN` 混用 |
+| `ADMIN_SESSION_TTL_SECONDS` | 否 | `43200`（12h） | 管理端密码登录签发的会话 token 有效期 |
 | `CORS_ORIGINS` | 生产是 | `http://localhost:5173` | 逗号分隔；生产至少含管理端来源（如 `http://192.168.1.10`） |
 | `WECHAT_APPID` / `WECHAT_SECRET` | 否（真登录必填） | 空 | 小程序真实登录 code2session 凭据；不配则 `POST /api/auth/login` 返回 503（0.13.0） |
 | `MINIMAX_API_KEY` / `MINIMAX_BASE_URL` | 否 | 空 | 问一问主用供应商（token 套餐）；与 DeepSeek 任一配置即接入 LLM，两家全空走规则引擎兜底（0.13.0） |
 | `DEEPSEEK_API_KEY` / `DEEPSEEK_BASE_URL` | 否 | 空 / 空（建议 `https://api.deepseek.com/v1`） | 备用容灾供应商（纯 API 按量）；主用故障自动降级（0.13.0） |
 | `MOCK_LOGIN_ENABLED` | 否 | **`false`**（0.14.0 修复轮起） | `mock-` 前缀免验签直通关；**仅开发 .env 显式置 `true`**（DevTools/预览托架），生产必须 `false` 或删除——默认关闭防漏配开旁路 |
-| `SESSION_SECRET` | 生产是 | 空（登录/Bearer 端点 503） | 会话凭证 HMAC 签名密钥（0.14.0，V2 加固）；**轮换 = 改值 + 重启 uvicorn，全量会话立即作废**（泄露应急吊销手段）；生产用 `python -c "import secrets;print(secrets.token_hex(32))"` 生成 |
+| `SESSION_SECRET` | 生产是 | 空（登录/Bearer 端点 503） | 会话凭证 HMAC 签名密钥（0.14.0，V2 加固）；**轮换 = 改值 + 重启 uvicorn，全量用户与管理端会话立即作废**（泄露应急吊销手段）；0.22.0 起管理端密码登录同样强制要求它非空，否则 503；生产用 `python -c "import secrets;print(secrets.token_hex(32))"` 生成 |
 | `SESSION_TTL_SECONDS` | 否 | `604800`（7 天） | 会话凭证有效期；过期 401，客户端自动重登 |
 
 > **0.13.0 升级迁移**：`OPENAI_*` 旧变量已移除。原按部署文档只配 `OPENAI_*` 的站点，升级后问答会静默退回规则引擎——迁移：原 DeepSeek 单家配置改填 `DEEPSEEK_API_KEY`/`DEEPSEEK_BASE_URL`；模型名不再写死在配置，站长在管理端「设置 → 问一问引擎」从官方接口选（留空 = 各家默认最新）。
@@ -92,6 +94,8 @@ cd ..\admin; npm run build                                   # 令牌未变则�
 > - **回滚必须两端一起回退到 0.13 包**：只回服务端时，新客户端只发 `Authorization` 而 V1 服务端只认 `X-Openid`（401）；只回客户端时，V1 客户端重登拿到的 `{openid}` 回执会被新客户端判为「缺 token」拒绝。**仅切 `MOCK_LOGIN_ENABLED=true` 无法救任一向**（新客户端不发 X-Openid 头）。
 
 管理端构建期变量：`VITE_ADMIN_TOKEN`（必须与 `ADMIN_TOKEN` 一致，构建时注入 `admin/src/api/http.ts`）。
+
+> **0.22.0 过渡说明**：后端已上线 `POST /api/admin/auth/login`（密码 → 12h 会话 token，支持 `X-Admin-Token` 或 `Authorization: Bearer`）与双通道 `require_admin`。刀 4 将把管理端前端改为密码登录页 + `sessionStorage` 会话并移除构建期 `VITE_ADMIN_TOKEN`；在刀 4 发布前，管理端前端仍按 `VITE_ADMIN_TOKEN` 构建使用。回滚 0.22.0 数据库迁移前先停 uvicorn 并执行 `alembic downgrade a1b2c3d4e5f6`（会删除 0.22.0 新增列与新表，赊账/核销/时段数据一并清除，务必先备份）。
 
 ## Rollback
 

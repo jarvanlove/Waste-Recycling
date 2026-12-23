@@ -4,6 +4,19 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_serializer, field_validator, model_validator
 
+from app.constants import PHONE_RE
+
+
+def _check_phone_or_none(value: str | None) -> str | None:
+    if value is None:
+        return None
+    v = value.strip().replace(" ", "")
+    if not v:
+        return ""
+    if not PHONE_RE.fullmatch(v):
+        raise ValueError("手机号格式不正确，请填写 11 位手机号")
+    return v
+
 
 class PriceItemOut(BaseModel):
     category_id: int
@@ -43,6 +56,7 @@ class CategoriesOut(BaseModel):
     date: str
     published: bool
     items: list[CategoryPriceRow]
+    effective_date: str | None = None  # 当前实际生效价目的日期（今日改过=今天，未改=沿用最近价目日期）
 
 
 class PriceUpdateItem(BaseModel):
@@ -87,8 +101,42 @@ class OrderItemIn(BaseModel):
 class OrderCreateIn(BaseModel):
     type: Literal["pickup", "dropoff"]
     time_slot: str | None = None
+    slot_date: str | None = None  # YYYY-MM-DD；给出时按真实日期+固定时段档校验且必须未过
     address: str | None = None
+    contact_name: str | None = Field(default=None, max_length=32)
+    contact_phone: str | None = Field(default=None, max_length=20)
+    remark: str = Field(default="", max_length=200)
     items: list[OrderItemIn]
+
+    @field_validator("contact_phone")
+    @classmethod
+    def _phone(cls, v: str | None) -> str | None:
+        return _check_phone_or_none(v)
+
+    @field_validator("contact_name", "remark")
+    @classmethod
+    def _strip_text(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        v = v.strip()
+        if "\x00" in v:
+            raise ValueError("含非法字符")
+        return v
+
+    @field_validator("slot_date")
+    @classmethod
+    def _slot_date_fmt(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        from datetime import date as _date
+        v = v.strip()
+        try:
+            d = _date.fromisoformat(v)
+        except ValueError:
+            raise ValueError("预约日期格式应为 YYYY-MM-DD")
+        if d.isoformat() != v:
+            raise ValueError("预约日期格式应为 YYYY-MM-DD")
+        return v
 
     @model_validator(mode="after")
     def _check(self) -> "OrderCreateIn":
@@ -97,6 +145,8 @@ class OrderCreateIn(BaseModel):
         ids = [item.category_id for item in self.items]
         if len(ids) != len(set(ids)):
             raise ValueError("同一品类不允许重复")
+        if self.contact_phone == "":
+            self.contact_phone = None
         if self.type == "pickup":
             addr = (self.address or "").strip()
             slot = (self.time_slot or "").strip()
@@ -121,7 +171,27 @@ class OrderItemOut(BaseModel):
         return str(value) if value is not None else None
 
 
-class OrderOut(BaseModel):
+class _OrderExtraOut(BaseModel):
+    slot_date: str | None = None
+    verify_code: str | None = None
+    contact_name: str = ""
+    contact_phone: str = ""
+    remark: str = ""
+    accepted_at: datetime | None = None
+    done_at: datetime | None = None
+    cancelled_at: datetime | None = None
+    discount_amount: Decimal | None = None
+
+    @field_serializer("accepted_at", "done_at", "cancelled_at")
+    def _serialize_ts(self, value: datetime | None) -> str | None:
+        return value.isoformat() if value is not None else None
+
+    @field_serializer("discount_amount")
+    def _serialize_disc(self, value: Decimal | None) -> str | None:
+        return str(value) if value is not None else None
+
+
+class OrderOut(_OrderExtraOut):
     id: int
     order_no: str
     type: str
@@ -133,7 +203,8 @@ class OrderOut(BaseModel):
     total_estimated: Decimal
     settled_amount: Decimal | None = None  # 有结算记录时为实付
     settle_method: str | None = None
-    settled_at: datetime | None = None  # 最新结算时间（结算记录列表用）
+    settled_at: datetime | None = None
+    gross_amount: Decimal | None = None
 
     @field_serializer("created_at")
     def _serialize_created_at(self, value: datetime) -> str:
@@ -143,16 +214,19 @@ class OrderOut(BaseModel):
     def _serialize_settled_at(self, value: datetime | None) -> str | None:
         return value.isoformat() if value is not None else None
 
-    @field_serializer("total_estimated", "settled_amount")
+    @field_serializer("total_estimated", "settled_amount", "gross_amount")
     def _serialize_total(self, value: Decimal | None) -> str | None:
         return str(value) if value is not None else None
 
 
 class OrdersOut(BaseModel):
     items: list[OrderOut]
+    total: int | None = None
+    page: int | None = None
+    page_size: int | None = None
 
 
-class BoardOrderOut(BaseModel):
+class BoardOrderOut(_OrderExtraOut):
     id: int
     order_no: str
     type: str
@@ -170,8 +244,39 @@ class BoardOrderOut(BaseModel):
         return value.isoformat()
 
     @field_serializer("total_estimated", "settled_amount")
-    def _serialize_total(self, value: Decimal | None) -> str | None:
-        return str(value) if value is not None else None
+    def _serialize_total(self, value: Decimal) -> str:
+        return str(value)
+
+
+class AdminOrdersOut(BaseModel):
+    items: list[BoardOrderOut]
+    total: int
+    page: int
+    page_size: int
+
+
+class SlotUpdateIn(BaseModel):
+    time_slot: str | None = None
+    slot_date: str | None = None
+
+    @model_validator(mode="after")
+    def _at_least_slot(self) -> "SlotUpdateIn":
+        if self.time_slot is not None:
+            self.time_slot = self.time_slot.strip()
+            if not self.time_slot:
+                raise ValueError("时段不能为空")
+        if self.slot_date is not None:
+            self.slot_date = self.slot_date.strip()
+            from datetime import date as _date
+            try:
+                d = _date.fromisoformat(self.slot_date)
+                if d.isoformat() != self.slot_date:
+                    raise ValueError("预约日期格式应为 YYYY-MM-DD")
+            except ValueError:
+                raise ValueError("预约日期格式应为 YYYY-MM-DD")
+        if self.time_slot is None and self.slot_date is None:
+            raise ValueError("至少提供时段或预约日期")
+        return self
 
 
 class BoardOut(BaseModel):
@@ -186,18 +291,6 @@ class BoardOut(BaseModel):
         return str(value)
 
 
-class SlotUpdateIn(BaseModel):
-    time_slot: str
-
-    @field_validator("time_slot")
-    @classmethod
-    def _strip_nonempty(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise ValueError("时段不能为空")
-        return value
-
-
 class SettleItemIn(BaseModel):
     category_id: int
     weight: Decimal | None = Field(default=None, gt=0, max_digits=10, decimal_places=2)
@@ -209,8 +302,26 @@ class SettleItemIn(BaseModel):
 class SettlementCreateIn(BaseModel):
     order_id: int | None = None  # None=到店散客开单；给出=上门单称重完成
     items: list[SettleItemIn]
-    method: Literal["wechat_transfer", "cash"]
+    method: Literal["wechat_transfer", "cash", "credit"]
+    discount_amount: Decimal = Field(default=Decimal("0"), ge=0, max_digits=10, decimal_places=2)
+    remark: str | None = Field(default=None, max_length=200)
+    contact_name: str | None = Field(default=None, max_length=32)
+    contact_phone: str | None = Field(default=None, max_length=20)
     idempotency_key: str | None = Field(default=None, max_length=64)
+
+    @field_validator("contact_phone")
+    @classmethod
+    def _phone(cls, v: str | None) -> str | None:
+        return _check_phone_or_none(v)
+
+    @field_validator("remark", "contact_name", mode="before")
+    @classmethod
+    def _clean_opt_text(cls, value):
+        if isinstance(value, str):
+            if "\x00" in value:
+                raise ValueError("含非法字符")
+            return value.strip() or None
+        return value
 
     @field_validator("idempotency_key", mode="before")
     @classmethod
@@ -229,6 +340,8 @@ class SettlementCreateIn(BaseModel):
         ids = [item.category_id for item in self.items]
         if len(ids) != len(set(ids)):
             raise ValueError("同一品类不允许重复")
+        if self.contact_phone == "":
+            self.contact_phone = None
         return self
 
 
@@ -237,10 +350,12 @@ class SettlementOut(BaseModel):
     order_no: str
     amount: Decimal
     method: str
+    gross_amount: Decimal | None = None
+    discount_amount: Decimal | None = None
 
-    @field_serializer("amount")
-    def _serialize_amount(self, value: Decimal) -> str:
-        return str(value)
+    @field_serializer("amount", "gross_amount", "discount_amount")
+    def _serialize_amount(self, value: Decimal | None) -> str | None:
+        return str(value) if value is not None else None
 
 
 class LedgerRow(BaseModel):
@@ -287,17 +402,41 @@ class LedgerOut(BaseModel):
 class AddressIn(BaseModel):
     tag: str = Field(max_length=8)
     text: str = Field(max_length=120)
-    contact: str = Field(max_length=40)
+    contact: str = Field(default="", max_length=40)
+    contact_name: str | None = Field(default=None, max_length=32)
+    phone: str | None = Field(default=None, max_length=20)
 
-    @field_validator("tag", "text", "contact")
+    @field_validator("tag", "text")
     @classmethod
     def _strip_nonempty(cls, value: str) -> str:
         value = value.strip()
         if not value:
             raise ValueError("地址信息不能为空")
         if "\x00" in value:
-            raise ValueError("地址信息含非法字符")  # NUL 会让 psycopg 写库抛 DataError → 500
+            raise ValueError("地址信息含非法字符")
         return value
+
+    @field_validator("contact", "contact_name", mode="before")
+    @classmethod
+    def _strip_opt_contact(cls, value):
+        if value is None:
+            return None if isinstance(value, type(None)) else value
+        if not isinstance(value, str):
+            return value
+        if "\x00" in value:
+            raise ValueError("地址信息含非法字符")
+        return value.strip()
+
+    @field_validator("phone")
+    @classmethod
+    def _phone(cls, v: str | None) -> str | None:
+        return _check_phone_or_none(v)
+
+    @model_validator(mode="after")
+    def _contact_or_parts(self) -> "AddressIn":
+        if not (self.contact or self.contact_name or self.phone):
+            raise ValueError("联系人或手机号至少填一项")
+        return self
 
 
 class AddressOut(BaseModel):
@@ -305,10 +444,39 @@ class AddressOut(BaseModel):
     tag: str
     text: str
     contact: str
+    contact_name: str = ""
+    phone: str = ""
 
 
 class AddressesOut(BaseModel):
     items: list[AddressOut]
+
+
+class ProfileIn(BaseModel):
+    nickname: str | None = Field(default=None, max_length=32)
+    phone: str | None = Field(default=None, max_length=20)
+
+    @field_validator("phone")
+    @classmethod
+    def _phone(cls, v: str | None) -> str | None:
+        v = _check_phone_or_none(v)
+        return v or None
+
+    @field_validator("nickname", mode="before")
+    @classmethod
+    def _nick(cls, v):
+        if isinstance(v, str):
+            v = v.strip()
+            if "\x00" in v:
+                raise ValueError("昵称含非法字符")
+            return v or None
+        return v
+
+
+class ProfileOut(BaseModel):
+    id: int
+    nickname: str | None
+    phone: str | None
 
 
 class SiteOut(BaseModel):
@@ -372,6 +540,7 @@ class CategoryOut(BaseModel):
     sort: int
     has_refs: bool
     child_count: int
+    unit: str = "kg"
 
 
 class CategoriesTreeOut(BaseModel):
@@ -382,6 +551,7 @@ class CategoryIn(BaseModel):
     name: str = Field(min_length=1, max_length=20)
     parent_id: int | None = None
     pricing_type: Literal["weight", "unit"] = "weight"
+    unit: str | None = Field(default=None, max_length=4)
 
     @field_validator("name", mode="before")
     @classmethod
@@ -393,10 +563,23 @@ class CategoryIn(BaseModel):
             raise ValueError("品类名含非法字符")
         return value
 
+    @field_validator("unit", mode="before")
+    @classmethod
+    def _unit_clean(cls, value):
+        if value is None:
+            return None
+        if isinstance(value, str):
+            value = value.strip()
+            if "\x00" in value or not value:
+                return None if not value else None
+            return value
+        return value
+
 
 class CategoryUpdateIn(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=20)
     pricing_type: Literal["weight", "unit"] | None = None
+    unit: str | None = Field(default=None, max_length=4)
 
     @field_validator("name", mode="before")
     @classmethod
@@ -408,9 +591,21 @@ class CategoryUpdateIn(BaseModel):
             raise ValueError("品类名含非法字符")
         return value
 
+    @field_validator("unit", mode="before")
+    @classmethod
+    def _unit_clean(cls, value):
+        if value is None:
+            return None
+        if isinstance(value, str):
+            value = value.strip()
+            if "\x00" in value or not value:
+                raise ValueError("计价单位需为 1–4 个字符")
+            return value
+        return value
+
     @model_validator(mode="after")
     def _at_least_one_field(self):
-        if self.name is None and self.pricing_type is None:
+        if self.name is None and self.pricing_type is None and self.unit is None:
             raise ValueError("至少提供一项修改")
         return self
 

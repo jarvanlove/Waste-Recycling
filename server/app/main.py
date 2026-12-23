@@ -12,7 +12,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 
 from app.config import get_settings
 from app.deps import require_admin
-from app.routers import addresses, admin_orders, agent, auth, categories, inventory, ledger, llm, orders, prices, sales, settlements, site
+from app.routers import addresses, admin_auth, admin_orders, agent, auth, categories, inventory, ledger, llm, orders, prices, sales, settlements, site, user_profile
 
 app = FastAPI(title="waste-recycling")
 
@@ -66,6 +66,8 @@ app.include_router(
 )
 app.include_router(agent.router, prefix="/api/agent", tags=["agent"])
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
+app.include_router(admin_auth.router, prefix="/api/admin/auth", tags=["admin-auth"])
+app.include_router(user_profile.router, prefix="/api/user", tags=["user"])
 app.include_router(
     llm.router,
     prefix="/api/admin/llm",

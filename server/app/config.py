@@ -9,7 +9,9 @@ ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 class Settings(BaseSettings):
     database_url: str  # 无默认值：缺失即明确报错，不静默连错库
-    admin_token: str = ""  # 管理端写接口令牌；未配置时管理接口返回 503
+    admin_token: str = ""  # 管理端静态令牌（保留给 verify 脚本与平滑过渡）；未配置时管理接口返回 503
+    admin_password: str = ""  # 管理端密码登录口令（0.22.0）；留空则回退校验 admin_token 原值
+    admin_session_ttl_seconds: int = 43200  # 密码登录会话 12 小时
     cors_origins: str = "http://localhost:5173"
     # 微信小程序（code2session，0.13.0）：空 = 未配置，/api/auth/login 返回 503
     wechat_appid: str = ""

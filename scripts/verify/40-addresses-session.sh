@@ -48,3 +48,10 @@ curl -s -X POST -H "Authorization: Bearer $BEARER_TOKEN" "$BASE/api/orders/$BOID
 # settled_at 随结算出现在订单详情（我的页结算记录依赖）
 curl -s -H "Authorization: Bearer mock-verify-smoke-user" "$BASE/api/orders/$OID2" | grep -q '"settled_at":"20'
 
+# 0.22.0 管理端密码登录双通道：密码换会话 token → 可访问管理端接口；伪造 token / 错密码拒绝
+ATOK=$(curl -s -X POST -H 'Content-Type: application/json' "$BASE/api/admin/auth/login" \
+  -d "{\"password\":\"$ADMIN_TOKEN\"}" | "$PY" -c "import sys,json;print(json.load(sys.stdin)['token'])")
+test "$(curl -s -o /dev/null -w '%{http_code}' -H "X-Admin-Token: $ATOK" "$BASE/api/admin/orders/board")" = "200"
+test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $ATOK" "$BASE/api/admin/orders/board")" = "200"
+test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' "$BASE/api/admin/auth/login" -d '{"password":"wrong-password-9x"}')" = "401"
+test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-Admin-Token: forged-admin-session' "$BASE/api/admin/orders/board")" = "401"

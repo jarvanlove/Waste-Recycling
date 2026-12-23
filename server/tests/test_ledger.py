@@ -95,7 +95,7 @@ def test_ledger_pickup_memo_uses_address_head(client, db_connection):
     resp = client.post("/api/orders", headers=USER, json={
         "type": "pickup",
         "address": "青山区 建设一路 128 号 3 栋 502 · 陈女士 13800003721",
-        "time_slot": "今天下午 14:00–17:00",
+        "time_slot": "明天上午 9:00–12:00", "contact_phone": "13800003721",
         "items": [{"category_id": paper.id, "weight": "5"}],
     })
     order = resp.json()
@@ -121,7 +121,7 @@ def test_ledger_memo_without_separator_hides_contact(client, db_connection):
     resp = client.post("/api/orders", headers=USER, json={
         "type": "pickup",
         "address": "建设一路128号3栋502 陈女士 13800003721",
-        "time_slot": "今天下午 14:00–17:00",
+        "time_slot": "明天上午 9:00–12:00", "contact_phone": "13800003721",
         "items": [{"category_id": paper.id, "weight": "5"}],
     })
     order = resp.json()
@@ -217,7 +217,7 @@ def test_ledger_memo_head_with_phone_run_falls_back(client, db_connection):
     resp = client.post("/api/orders", headers=USER, json={
         "type": "pickup",
         "address": "建设一路128号3栋502 陈女士 13800003721 · 陈女士 · 13800003721",
-        "time_slot": "今天下午 14:00–17:00",
+        "time_slot": "明天上午 9:00–12:00", "contact_phone": "13800003721",
         "items": [{"category_id": paper.id, "weight": "5"}],
     })
     order = resp.json()
@@ -355,7 +355,7 @@ def test_ledger_tie_breaker_max_date_and_future_summary_exclusion(client, db_con
     # 地址头夹带空格/连字符分隔手机号同样回退脱敏
     paper = _make_priced_category(db_connection, "脱敏纸板", "0.80")
     resp = client.post("/api/orders", headers=USER, json={
-        "type": "pickup", "time_slot": "今天下午 14:00–17:00",
+        "type": "pickup", "time_slot": "明天上午 9:00–12:00", "contact_phone": "13800003721",
         "address": "梧桐里 12 号 138-0000-0000 张先生 · 三单元",
         "items": [{"category_id": paper.id, "weight": "1"}],
     })

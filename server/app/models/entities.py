@@ -9,6 +9,7 @@ from app.database import Base
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (Index("ix_users_phone", "phone"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     openid: Mapped[str] = mapped_column(unique=True)
@@ -18,7 +19,7 @@ class User(Base):
 
 
 class Address(Base):
-    """用户地址簿条目（tag 如 家/公司；contact 为联系人+电话一行）。"""
+    """用户地址簿条目（tag 如 家/公司；contact 保留兼容旧端，拆分为 contact_name/phone）。"""
 
     __tablename__ = "addresses"
 
@@ -27,6 +28,8 @@ class Address(Base):
     tag: Mapped[str]
     text: Mapped[str]
     contact: Mapped[str]
+    contact_name: Mapped[str] = mapped_column(default="")
+    phone: Mapped[str] = mapped_column(default="")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -37,6 +40,7 @@ class Category(Base):
     name: Mapped[str]
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id"))
     pricing_type: Mapped[str]  # "weight" | "unit"
+    unit: Mapped[str] = mapped_column(default="")  # 计价单位快照来源：weight 固定 kg，unit 如 台/个/件/只/捆
     sort: Mapped[int] = mapped_column(default=0)
 
     parent: Mapped["Category | None"] = relationship(remote_side=[id])
@@ -65,15 +69,25 @@ class Order(Base):
     __table_args__ = (
         Index("ix_orders_status_created_at_id", "status", "created_at", "id"),
         Index("ix_orders_user_id_created_at_id", "user_id", "created_at", "id"),
+        Index("ix_orders_verify_code", "verify_code"),
+        Index("ix_orders_slot_date", "slot_date"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    order_no: Mapped[str | None] = mapped_column(unique=True)  # 骨架阶段可空，业务任务补生成规则
-    type: Mapped[str]  # "pickup" | "dropoff"
+    order_no: Mapped[str | None] = mapped_column(unique=True)
+    type: Mapped[str]  # "pickup" | "dropoff" | "walkin"
     status: Mapped[str]
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     address: Mapped[str | None]
     time_slot: Mapped[str | None]
+    slot_date: Mapped[str | None] = mapped_column(default=None)  # YYYY-MM-DD
+    verify_code: Mapped[str | None] = mapped_column(default=None)  # 6 位数字核销码
+    contact_name: Mapped[str] = mapped_column(default="")
+    contact_phone: Mapped[str] = mapped_column(default="")
+    remark: Mapped[str] = mapped_column(default="")
+    accepted_at: Mapped[datetime | None] = mapped_column(default=None)
+    done_at: Mapped[datetime | None] = mapped_column(default=None)
+    cancelled_at: Mapped[datetime | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -100,8 +114,11 @@ class Settlement(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id"))
-    method: Mapped[str]  # "wechat_transfer" | "cash"
-    amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    method: Mapped[str]  # "wechat_transfer" | "cash" | "credit"
+    amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))  # 实际应付/已付 = gross_amount - discount_amount
+    gross_amount: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), default=None)  # 明细原价合计
+    discount_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=Decimal("0"))  # 抹零/议价优惠
+    remark: Mapped[str | None] = mapped_column(default=None)  # 议价/抹零留痕说明
     idempotency_key: Mapped[str | None] = mapped_column(unique=True)  # 客户端幂等键：重放返回原结算
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
@@ -138,6 +155,7 @@ class InventoryFlow(Base):
     quantity: Mapped[int | None]
     settlement_id: Mapped[int | None] = mapped_column(ForeignKey("settlements.id"))
     sale_id: Mapped[int | None] = mapped_column(ForeignKey("sales.id"))  # 卖货出库对账外键（0.15.0）
+    mixed_batch_id: Mapped[int | None] = mapped_column(ForeignKey("mixed_batches.id"))
     note: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
@@ -186,3 +204,85 @@ class PriceChangeLog(Base):
     old_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     new_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     changed_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class CreditRecord(Base):
+    """赊账欠款流水：debit=挂账发生，credit=还款冲销；余额由流水 SUM 聚合。"""
+
+    __tablename__ = "credit_records"
+    __table_args__ = (Index("ix_credit_records_key_id", "customer_key", "id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    customer_key: Mapped[str]  # 有 user_id 用 "u:<id>"，散客手机号用 "p:<phone>"
+    customer_name: Mapped[str] = mapped_column(default="")
+    phone: Mapped[str] = mapped_column(default="")
+    kind: Mapped[str]  # "debit" | "credit"
+    amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    settlement_id: Mapped[int | None] = mapped_column(ForeignKey("settlements.id"))
+    memo: Mapped[str | None]
+    idempotency_key: Mapped[str | None] = mapped_column(unique=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class MixedBatch(Base):
+    """混装统货一口价收购批次（明细挂「混装暂存」系统品类，拆包时按批次转入真实品类）。"""
+
+    __tablename__ = "mixed_batches"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    batch_no: Mapped[str] = mapped_column(unique=True)
+    gross_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    discount_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=Decimal("0"))
+    amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    method: Mapped[str]  # cash | wechat_transfer | credit
+    total_weight: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    remaining_weight: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    status: Mapped[str]  # open | closed
+    settlement_id: Mapped[int | None] = mapped_column(ForeignKey("settlements.id"))
+    memo: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class MixedBatchItem(Base):
+    """混装批次拆包分拣入库记录。"""
+
+    __tablename__ = "mixed_batch_items"
+    __table_args__ = (Index("ix_mixed_batch_items_batch_id", "batch_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    batch_id: Mapped[int] = mapped_column(ForeignKey("mixed_batches.id"))
+    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"))
+    weight: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class PushSubscription(Base):
+    """微信订阅消息可用额度：用户每次 tap 授权累加 1，发送成功扣减 1。"""
+
+    __tablename__ = "push_subscriptions"
+    __table_args__ = (UniqueConstraint("user_id", "template_id", name="uq_push_sub_user_tpl"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    template_id: Mapped[str]
+    quota: Mapped[int] = mapped_column(default=0)
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
+class NotificationLog(Base):
+    """服务通知发送日志与幂等防重（order_id + template_type + dedup_key 唯一）。"""
+
+    __tablename__ = "notification_logs"
+    __table_args__ = (
+        UniqueConstraint("order_id", "template_type", "dedup_key", name="uq_notification_logs_dedup"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id"))
+    template_type: Mapped[str]
+    dedup_key: Mapped[str] = mapped_column(default="")
+    status: Mapped[str]  # sent | failed | skipped
+    detail: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())

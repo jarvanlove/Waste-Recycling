@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.entities import (
     Category,
+    CreditRecord,
     InventoryFlow,
     Order,
     OrderItem,
@@ -30,6 +31,7 @@ def _replay_by_key(db: Session, key: str) -> SettlementOut | None:
     return SettlementOut(
         order_id=existing_order.id, order_no=existing_order.order_no,
         amount=existing.amount, method=existing.method,
+        gross_amount=existing.gross_amount, discount_amount=existing.discount_amount,
     )
 
 
@@ -99,21 +101,40 @@ def create_settlement(payload: SettlementCreateIn, db: Session = Depends(get_db)
             raise HTTPException(status_code=409, detail="只有已接单的订单才能称重结算")
 
     prepared = _prepare_items(db, payload.items, prices)
-    total = sum((amount for *_, amount in prepared), Decimal("0")).quantize(Decimal("0.01"))
-    if total > Decimal("99999999.99"):
+    gross = sum((amount for *_, amount in prepared), Decimal("0")).quantize(Decimal("0.01"))
+    if gross > Decimal("99999999.99"):
         raise HTTPException(status_code=422, detail="合计金额超出可受理范围，请核对明细")
+    discount = (payload.discount_amount or Decimal("0")).quantize(Decimal("0.01"))
+    if discount > gross:
+        raise HTTPException(status_code=422, detail="抹零/优惠金额不能超过明细合计")
+    total = (gross - discount).quantize(Decimal("0.01"))
 
+    contact_phone = payload.contact_phone or (order.contact_phone if order else "") or ""
+    contact_name = payload.contact_name or (order.contact_name if order else "") or ""
+    if payload.method == "credit" and not contact_phone:
+        raise HTTPException(status_code=422, detail="赊账挂账需要填写客户手机号以便归集欠款")
+
+    now = datetime.now()
     if order is None:
-        # 到店散客：一单到底，无状态流转（spec）
-        order = Order(type="walkin", status="done", user_id=None)
+        # 到店散客：一单到底，无状态流转（spec）；记录联系人与完成时间便于赊账归集
+        order = Order(
+            type="walkin", status="done", user_id=None,
+            contact_name=contact_name, contact_phone=contact_phone,
+            done_at=now, remark=payload.remark or "",
+        )
         db.add(order)
         db.flush()
         order.order_no = f"R{today:%Y%m%d}-{order.id:04d}"
     else:
-        # 上门单完成：实际称重明细整体替换预估明细
+        # 上门单完成：实际称重明细整体替换预估明细，并写完成时间戳
         db.execute(delete(OrderItem).where(OrderItem.order_id == order.id))
+        values = {"status": "done", "done_at": now}
+        if contact_phone and not order.contact_phone:
+            values["contact_phone"] = contact_phone
+        if contact_name and not order.contact_name:
+            values["contact_name"] = contact_name
         result = db.execute(
-            update(Order).where(Order.id == order.id, Order.status == "accepted").values(status="done")
+            update(Order).where(Order.id == order.id, Order.status == "accepted").values(**values)
         )
         if result.rowcount == 0:
             db.rollback()
@@ -123,9 +144,12 @@ def create_settlement(payload: SettlementCreateIn, db: Session = Depends(get_db)
                 if replay is not None:
                     return replay
             raise HTTPException(status_code=409, detail="只有已接单的订单才能称重结算")
+        order.contact_phone = contact_phone
+        order.contact_name = contact_name
 
     settlement = Settlement(
         order_id=order.id, method=payload.method, amount=total,
+        gross_amount=gross, discount_amount=discount, remark=payload.remark,
         idempotency_key=payload.idempotency_key,
     )
     db.add(settlement)
@@ -149,6 +173,15 @@ def create_settlement(payload: SettlementCreateIn, db: Session = Depends(get_db)
                 settlement_id=settlement.id,
                 note=f"{order.order_no} 结算入库",
             ))
+        if payload.method == "credit":
+            # 与结算同事务写入挂账流水：结算幂等键唯一性天然保证挂账不重复（幂等键冲突整事务回滚）
+            customer_key = f"u:{order.user_id}" if order.user_id else f"p:{contact_phone}"
+            db.add(CreditRecord(
+                user_id=order.user_id, customer_key=customer_key,
+                customer_name=contact_name, phone=contact_phone,
+                kind="debit", amount=total, settlement_id=settlement.id,
+                memo=payload.remark or f"{order.order_no} 赊账挂账",
+            ))
         db.commit()
     except IntegrityError as exc:
         # 并发插入竞争兜底：另一请求已用同 key 落库，重放其结果；其余完整性错误继续上抛 500
@@ -159,7 +192,10 @@ def create_settlement(payload: SettlementCreateIn, db: Session = Depends(get_db)
         if winner_replay is None:
             raise
         return winner_replay
-    return SettlementOut(order_id=order.id, order_no=order.order_no, amount=total, method=payload.method)
+    return SettlementOut(
+        order_id=order.id, order_no=order.order_no, amount=total, method=payload.method,
+        gross_amount=gross, discount_amount=discount,
+    )
 
 
 @router.get("/today")

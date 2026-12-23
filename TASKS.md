@@ -2,13 +2,18 @@
 
 ## Now
 
+- 刀 2（0.22.0）后端地基已完成并本地提交待收：见下方 Done。当前主线等待用户对 `design-demos/polish-v1/` 高保真稿拍板，获批后进入刀 3/刀 4 UI 实现。
+
+## 0.21.0 收口记录
+
 - 0.21.0 数据止血与品牌统一：verify/pytest 一次性临时库隔离；物理备份后经 dry-run 用户确认清洗开发库（订单 293→1、结算 190→0、卖货 122→4、流水 207→0、用户 12→1）；品牌统一「仓笑」。第十八轮三镜 REJECT 的 9 项去重问题全部修复：发布后首次打开/复核失败立即经统一 `Move-BackupToQuarantine` 隔离坏档不占 `Keep` 配额且不删旧档（新场景 `post-publish-pre-open-corrupt` Keep=2 跨轮验证 A+C）；`stop_owned_psql` 用 `GetProcessById` 持有句柄核 `StartTime` Ticks 后 `$proc.Kill()`（实战拦截 PID 20752 被 WeChatAppEx 复用误杀），`tasklist` 核 `psql.exe` 映像名；未确认进程树/本人 psql 未杀净登记 `_drop_forbidden_reasons` 拒绝 FORCE DROP；建库后立即注册 atexit、正常结束（含单场景）显式验证删库成功后才退出 0；修复 `observer-endpoint.py` NameError 并实跑通过；非取消白名单场景 `script_leftovers` 非空在测试兜底前直接判失败；篡改注入只捕 `WriteAllBytes` 的 `IOException` 并核旧档 `previous_hash` 与新增路径归属；预检与 `stop_pid` 统一 `timeout --kill-after=2s 10s` 并严核 `ps -W -p` 行；并发脚本删除宽泛 `pg_cancel_backend` 改被动等待后端退出。全量 pytest 244 passed，`bash -a` 与普通完整 verify 两轮 `full-baseline=matched` PASSED，双 PowerShell 17 场景 × 2 = 34 组故障 + 三项变异自检 + 双宿主 `-WhatIf` 单次 RC=0，安全/边界单测、observer 端点、并发、JUnit 28 项、admin build、真实备份 `round18-final`（43,315B，`pg_restore --list` 143 行）全过，开发库业务数据不变、`temp_dbs=0`；第十九轮三镜 REJECT 的 9 项去重问题亦已全部修复（`.quarantine-pending` 持久标记跨轮防挤旧档、psql `OpenProcess` 内核句柄 + `GetProcessTimes` 同源 Ticks + `psql:` 默认禁删白名单回执、`run_injected` Job Object + 启动闸 + `run:` 默认禁删统一全部备份子进程、pytest 去裸 PID taskkill、`instance_key` 创建实例冻结绑定与临界区 `_require_no_other_backends`、`stop_pid` `WINPID` 表头校验与计数哨兵变异对照、第 18 场景跨轮真实独占锁与第 4 项变异；并根除 `pre-freeze-corrupt` 中点假绿、`re.sub` 未锚定、基线缺失假绿三处测试缺陷），实测 pytest 244 passed、两轮 verify `full-baseline=matched`、36 组故障+四项变异+双宿主 WhatIf RC=0、vitest 79、admin build、`round19-final` 备份全过、临时库零残留；第二十轮复审按用户决定不再追跑（第十九轮修复尚未经 Codex 复审确认无 high/medium，剩余风险已记录于 `.reviews/0.21.0-round19/lead-judgment.md`）。
 
 ## Next
 
-- 设计线：0.21.0 闭环后按已选 dir-1 纸感方向制作双端高保真精修稿，覆盖 12 项经营场景并交用户确认。
-- 0.22.0：后端数据模型与核心接口地基、管理端密码登录 API。
-- 0.23.0–0.25.0：小程序 UI、管理端 UI、赊账/混装/小票/订阅消息闭环（严格按批准计划）。
+- 设计线：`design-demos/polish-v1/` 25 屏高保真稿（候选 Golden）与改前/改后对比页已出并交用户审阅（本地预览 `http://127.0.0.1:8790/`），等用户拍板或提修改意见。
+- 0.23.0（刀 3）：小程序按批准 Golden 落地视觉、真实时段/手机号/核销码/地址拆分/单位展示。
+- 0.24.0（刀 4）：管理端密码登录页与退出守卫、移除 `VITE_ADMIN_TOKEN`、订单看板改期弹窗/历史查询、称重台抹零、价目改即存与手机适配。
+- 0.25.0（刀 5）：赊账还款与台账口径、混装一口价收购与拆包、80mm 小票与电子结算单图片、微信订阅消息发送。
 
 ## Blocked
 
@@ -16,6 +21,7 @@
 
 ## Done
 
+- 2026-12-23: 0.22.0 后端数据模型与核心接口地基 + 管理端密码登录 API（迁移 `b7c2d8e4f901`、双通道 `require_admin`、上门强制手机号与真实时段、6 位核销码、状态时间戳、历史查询分页、抹零与赊账 debit 挂账、品类单位、地址拆分与用户资料；pytest 258 passed、连续两轮隔离 verify PASSED）
 - 2026-11-26: Initialized project-level AI control files.
 - 2026-12-02 → 2026-12-08: V1 实现冲刺——价目 0.2.0 / 订单 0.3.0 / 看板结算 0.4.0 / 流水 0.5.0 / 我的地址 0.6.0 / 问一问 0.7.0 / 库存 0.8.0 / 设置 0.9.0（每切片含对抗审查修复轮）
 - 2026-12-08: V1 收尾 0.9.1-ops——DEPLOYMENT/OPERATIONS/TESTING 写实、PRODUCT_SPEC 填实、wiki file-back

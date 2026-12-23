@@ -35,7 +35,8 @@ def test_login_422_on_retryable_errcode(client, db_connection, monkeypatch):
         )
         resp = client.post("/api/auth/login", json={"code": "bad"})
         assert resp.status_code == 422, resp.text
-        assert "invalid code" in resp.json()["detail"]
+        assert "invalid code" not in resp.json()["detail"]  # 0.22.0 不透传上游 errmsg
+        assert "重试" in resp.json()["detail"]
     finally:
         app.dependency_overrides.pop(get_settings, None)
 

@@ -495,11 +495,17 @@ def test_rule_mode_order_queries(client, db_connection):
 
 
 def _seed_today_extra_pending(client, db: Session, weight: str = "1.00", time_slot: str | None = None) -> str:
-    payload = {"type": "pickup" if time_slot else "dropoff", "items": [{"category_id": _iron_id(db), "weight": weight}]}
+    # 含自由文本时段的历史单直接落库，验证 Agent 对旧数据 time_slot 的脱敏过滤
+    payload = {"type": "dropoff", "items": [{"category_id": _iron_id(db), "weight": weight}]}
     if time_slot:
-        payload["time_slot"] = time_slot
         payload["address"] = "幸福路1号"
-    return client.post("/api/orders", headers=USER, json=payload).json()["order_no"]
+    body = client.post("/api/orders", headers=USER, json=payload).json()
+    if time_slot:
+        from app.models.entities import Order
+        row = db.query(Order).filter_by(order_no=body["order_no"]).one()
+        row.time_slot = time_slot
+        db.flush()
+    return body["order_no"]
 
 
 def test_order_query_scoped_to_user(client, db_connection):

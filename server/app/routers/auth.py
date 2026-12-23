@@ -69,8 +69,9 @@ def login(payload: LoginIn, settings: Settings = Depends(get_settings)) -> Login
     if errcode:
         logging.warning("wechat code2session errcode=%s", errcode)  # 只记 errcode，不记 code/密钥
         if errcode in _RETRYABLE_ERRCODES:
-            raise HTTPException(422, f"登录凭证无效或已过期（{data.get('errmsg', 'wechat error')}），请重试")
-        raise HTTPException(502, f"微信登录失败（errcode={errcode}）")
+            # 上游 errmsg（含 rid 等技术细节）只留在服务端日志，不透传给居民端弹窗
+            raise HTTPException(422, "登录凭证无效或已过期，请重试")
+        raise HTTPException(502, "微信登录暂时失败，请稍后重试")
     openid = data.get("openid")
     if not isinstance(openid, str) or not openid:
         raise HTTPException(502, "微信登录响应缺少 openid")

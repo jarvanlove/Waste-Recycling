@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
 from app.database import get_db
+from app.constants import MIXED_STAGING_NAME
 from app.models.entities import (
     Category,
     InventoryFlow,
@@ -87,6 +88,7 @@ def list_categories(db: Session = Depends(get_db)) -> CategoriesTreeOut:
             sort=cat.sort,
             has_refs=any(counts.get(cat.id, {}).values()),
             child_count=counts.get(cat.id, {}).get("child", 0),
+            unit=cat.unit or ("台" if cat.pricing_type == "unit" else "kg"),
         )
         for cat, _ in rows
     ]
@@ -98,7 +100,7 @@ def create_category(payload: CategoryIn, db: Session = Depends(get_db)) -> Categ
     if payload.parent_id is None:
         _check_name_taken(db, payload.name, None)
         sort = (db.scalar(select(func.max(Category.sort)).where(Category.parent_id.is_(None))) or 0) + 1
-        category = Category(name=payload.name, parent_id=None, pricing_type="weight", sort=sort)
+        category = Category(name=payload.name, parent_id=None, pricing_type="weight", sort=sort, unit="kg")
     else:
         parent = db.get(Category, payload.parent_id)
         if parent is None:
@@ -109,13 +111,14 @@ def create_category(payload: CategoryIn, db: Session = Depends(get_db)) -> Categ
         sort = (db.scalar(
             select(func.max(Category.sort)).where(Category.parent_id == parent.id)
         ) or 0) + 1
-        category = Category(name=payload.name, parent_id=parent.id, pricing_type=payload.pricing_type, sort=sort)
+        unit_val = "kg" if payload.pricing_type == "weight" else (payload.unit or "台")
+        category = Category(name=payload.name, parent_id=parent.id, pricing_type=payload.pricing_type, sort=sort, unit=unit_val)
     db.add(category)
     db.commit()
     return CategoryOut(
         id=category.id, name=category.name, parent_id=category.parent_id,
         pricing_type=category.pricing_type, sort=category.sort,
-        has_refs=False, child_count=0,
+        has_refs=False, child_count=0, unit=category.unit or ("kg" if category.pricing_type == "weight" else "台"),
     )
 
 
@@ -124,6 +127,9 @@ def update_category(cid: int, payload: CategoryUpdateIn, db: Session = Depends(g
     category = db.get(Category, cid)
     if category is None:
         raise HTTPException(404, detail=f"品类不存在: {cid}")
+    if category.name == MIXED_STAGING_NAME:
+        raise HTTPException(422, detail=f"系统内置品类「{MIXED_STAGING_NAME}」不可改名、改型或调整单位")
+    unit_changed = False
     if payload.name is not None and payload.name != category.name:
         _check_name_taken(db, payload.name, category.parent_id, exclude_id=cid)
         category.name = payload.name
@@ -154,6 +160,24 @@ def update_category(cid: int, payload: CategoryUpdateIn, db: Session = Depends(g
                 .where(PriceItem.price_list_id == price_list.id, PriceItem.category_id == cid)
                 .values(unit="台" if payload.pricing_type == "unit" else "kg")
             )
+        category.unit = "台" if payload.pricing_type == "unit" else "kg"
+        unit_changed = True
+    if payload.unit is not None:
+        target_pt = payload.pricing_type or category.pricing_type
+        if target_pt == "weight" and payload.unit != "kg":
+            raise HTTPException(422, detail="按重计价的品类计价单位固定为 kg")
+        if category.unit != payload.unit:
+            category.unit = payload.unit
+            unit_changed = True
+    if unit_changed:
+        today = date.today()
+        price_list = _latest_price_list(db, today)
+        if price_list is not None and price_list.effective_date == today.isoformat():
+            db.execute(
+                update(PriceItem)
+                .where(PriceItem.price_list_id == price_list.id, PriceItem.category_id == cid)
+                .values(unit=category.unit or ("kg" if category.pricing_type == "weight" else "台"))
+            )
     db.commit()
     counts = _ref_counts(db)
     return CategoryOut(
@@ -161,6 +185,7 @@ def update_category(cid: int, payload: CategoryUpdateIn, db: Session = Depends(g
         pricing_type=category.pricing_type, sort=category.sort,
         has_refs=any(counts.get(cid, {}).values()),
         child_count=counts.get(cid, {}).get("child", 0),
+        unit=category.unit or ("kg" if category.pricing_type == "weight" else "台"),
     )
 
 
@@ -169,6 +194,8 @@ def delete_category(cid: int, db: Session = Depends(get_db)) -> dict:
     category = db.get(Category, cid)
     if category is None:
         raise HTTPException(404, detail=f"品类不存在: {cid}")
+    if category.name == MIXED_STAGING_NAME:
+        raise HTTPException(422, detail=f"系统内置品类「{MIXED_STAGING_NAME}」用于混装暂存记账，不可删除")
     refs = _ref_counts(db).get(cid, {})
     parts = []
     if refs.get("price"):

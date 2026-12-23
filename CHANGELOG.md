@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## [0.22.0-backend-foundation] - 2026-12-23
+
+### 功能
+- **手写 Alembic 迁移 `b7c2d8e4f901`（完整可逆 downgrade）**：`addresses` 加 `contact_name`/`phone`（存量 `contact` 正则拆手机号回填）；`categories` 加 `unit`（weight→`kg`、unit→`台`）；`orders` 加 `slot_date`、`verify_code`（6 位核销码）、`contact_name`、`contact_phone`、`remark`、`accepted_at`/`done_at`/`cancelled_at` 及 `verify_code`/`slot_date` 索引；`settlements` 加 `gross_amount`（回填 `=amount`）/`discount_amount`/`remark`；`users.phone` 普通索引；新增 `credit_records`、`mixed_batches`、`mixed_batch_items`、`push_subscriptions`、`notification_logs` 五张表与 `inventory_flows.mixed_batch_id`；种子新增「其他 → 混装暂存」系统内置叶子品类
+- **管理端真密码登录 API 与双通道门禁**：新增 `POST /api/admin/auth/login`（`ADMIN_PASSWORD` 未设则回退 `ADMIN_TOKEN`，校验 `SESSION_SECRET` 非空，签发 `sub="admin"` 会话 token，默认 12h TTL，同 IP 60 秒失败 10 次返 429）与 `POST /api/admin/auth/logout`；`require_admin` 同时接受原 `X-Admin-Token` 静态令牌（verify/旧客户端兼容）与密码登录会话 token（`X-Admin-Token` 或 `Authorization: Bearer`）；用户接口拒绝 `sub="admin"` 的 token
+- **下单手机号与真实预约时段**：上门单强制 11 位手机号（`contact_phone` → 用户资料 `phone` → 地址串正则兜底，仍无则 422；首次填写自动回写 `users.phone`）；`slot_date` + 三档时段白名单（`09:00–12:00`/`14:00–17:00`/`18:00–20:00`），开始时间已过返 422「该时段已过」；兼容旧客户端白名单内 legacy 时段文案；所有新单生成 6 位 `verify_code`
+- **订单查询与状态留痕**：`accept` 写 `accepted_at`、结算完成写 `done_at`、用户/站长取消写 `cancelled_at`；新增 `GET /api/admin/orders` 历史查询（状态、单号/电话/地址关键字、起止日期、分页下推 SQL）；`PUT /api/admin/orders/{id}/slot` 支持 `slot_date`+`time_slot` 改期并拒绝过去时段；`/api/orders/mine` 支持 `status`（含 `ongoing`）与分页并返回 `total`
+- **抹零与赊账挂账地基**：结算支持 `discount_amount`（`0 <= discount <= gross`，实付 `amount = gross - discount`，台账 `amount` 实付语义不变）与 `remark`；`method="credit"` 赊账要求可定位手机号（散客自动建 `walkin` 订单存 `contact_name`/`contact_phone`），同事务写 `credit_records(kind="debit")` 欠款流水，依托结算幂等键同事务回滚防重；还款接口与界面留刀 5
+- **价目与品类单位**：品类支持 `unit`（按重锁 `kg`，按件默认 `台` 可改）并同步今日 `PriceItem.unit`；品类/下单/价目输出不再写死「台」；`/api/prices/categories` 返回 `effective_date`（当前生效价目日期）并排除「混装暂存」；「混装暂存」受保护不可改删、不可普通下单
+- **地址簿与用户资料**：地址支持 `contact_name`/`phone` 分字段并兼容旧 `contact` 自动拆分；新增 `GET/PUT /api/user/profile` 读取/修改本人昵称与手机号；微信登录 422/502 错误文案不再外泄上游 `errmsg` 原文
+
+### 设计原理
+- `settlements.amount` 保持实付语义，`gross_amount`/`discount_amount` 仅作议价抹零留痕，避免台账三账同源与既有查询口径漂移
+- 管理端鉴权双通道而非一刀切替换：静态令牌保留给隔离验收脚本，密码会话供刀 4 真登录页使用；`sub="admin"` 与用户 `openid` 命名空间在 `get_current_user` 显式隔离
+- 赊账欠款走纯流水 `credit_records`（`customer_key` 为 `u:<uid>` 或 `p:<phone>`），后续还款/查询以 SUM 聚合实时算余额，不与 `Settlement.amount` 重复记现金账
+
+### 注意事项
+- 本刀只动后端与迁移，未改 `admin/src` 或 `miniprogram/`：管理端密码登录页/退出守卫在刀 4 落地，当前管理端前端仍用构建期 `VITE_ADMIN_TOKEN`；赊账还款查询、混装收购拆包接口、80mm 小票/结算单图片与微信订阅消息发送在刀 5 落地（本刀已建齐表结构）
+- 启用密码会话登录必须在 `.env` 配置 `SESSION_SECRET` 与强口令 `ADMIN_PASSWORD`；轮换 `SESSION_SECRET` 会同时使管理端与用户端全部 HMAC 会话立即失效
+- 「混装暂存」为系统内置虚拟品类（不回填价目列表、不可改删），库存混装拆分出/入库守恒逻辑在刀 5 实现
+- 验证证据（未运行任何 Codex/review.sh 复审）：全量 pytest **258 passed / 0 skipped**（`pytest-test-baseline.txt` 已更新为 258 项）；`bash scripts/verify-orders.sh` 连续 2 次 `ORDERS SLICE VERIFICATION PASSED`（含新增的密码登录换 token 调 `/board` 与 401 拒绝断言），运行前后开发库 `orders=1 / settlements=0 / sales=4 / inventory_flows=0` 0 变化、临时库零残留；`admin` `npm test` 与 `npm run build` 通过
+
 ## [0.21.0-data-isolation-brand] - 2026-12-21
 
 ### 功能

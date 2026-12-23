@@ -12,10 +12,10 @@
 
 ## Data / Contract Boundaries
 
-- Data model: TODO
-- API contract: TODO
-- Auth/permission model: TODO
-- External integrations: TODO
+- Data model: PostgreSQL 16 + SQLAlchemy 2 + 手写 Alembic 迁移（禁用 autogenerate 直出）。0.22.0（迁移 `b7c2d8e4f901`）在订单/地址/品类/结算上扩展：`addresses.contact_name/phone`（旧 `contact` 保留兼容）、`categories.unit`（`PriceItem.unit` 为当日快照）、`orders.slot_date/verify_code/contact_name/contact_phone/remark/accepted_at/done_at/cancelled_at`、`settlements.gross_amount/discount_amount/remark`（`amount` 恒等于实付 `gross-discount`）；新表 `credit_records`（赊账 debit/credit 纯流水，`customer_key` 为 `u:<uid>` 或 `p:<phone>`）、`mixed_batches`/`mixed_batch_items` 与 `inventory_flows.mixed_batch_id`（混装批次与拆包）、`push_subscriptions`/`notification_logs`（订阅消息额度与幂等发送日志）。
+- API contract: 下单上门单强制手机号 + 未来时段白名单（`app/slots.py` 统一供下单与改期使用）；`GET /api/admin/orders` 为分页历史查询，`/api/admin/orders/board` 仍服务实时看板；`/api/prices/categories` 排除系统内置「混装暂存」（`constants.MIXED_STAGING_NAME`，不可改删、不进价目表，用于刀 5 混装一口价虚拟库存归属）。
+- Auth/permission model: 小程序用户为 `Authorization: Bearer` HMAC 会话（`sub=openid`，`sub="admin"` 被拒）或开发期 `mock-` 直通（`MOCK_LOGIN_ENABLED` 开启才有效）；管理端 `require_admin` 为双通道——`ADMIN_TOKEN` 静态头（`X-Admin-Token` 常量时间比较，供 verify 脚本）或 `POST /api/admin/auth/login` 签发的 `sub="admin"` 会话 token（可放 `X-Admin-Token` 或 `Bearer`，默认 TTL 43200s，密码为 `ADMIN_PASSWORD or ADMIN_TOKEN`）。
+- External integrations: 微信 `code2session`（错误 detail 不回传上游 `errmsg`）；问一问 LLM 多供应商主备 + 规则兜底；微信订阅消息模板 ID 将只放 `.env`（刀 5 接入，未配置时跳过外呼）。
 
 ## Test Data Isolation
 

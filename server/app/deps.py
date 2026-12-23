@@ -1,3 +1,5 @@
+import hmac
+
 from fastapi import Depends, Header, HTTPException
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -8,15 +10,35 @@ from app.database import get_db
 from app.models.entities import User
 from app.session_token import verify_token
 
+ADMIN_SUBJECT = "admin"
+
+
+def _verify_admin_credential(token: str, settings: Settings) -> bool:
+    if not token:
+        return False
+    if settings.admin_token and hmac.compare_digest(token.encode("utf-8"), settings.admin_token.encode("utf-8")):
+        return True
+    if not settings.session_secret:
+        return False
+    subject = verify_token(token, settings.session_secret)
+    return subject == ADMIN_SUBJECT
+
 
 def require_admin(
     x_admin_token: str = Header(default=""),
+    authorization: str = Header(default=""),
     settings: Settings = Depends(get_settings),
 ) -> None:
-    """管理端接口的最低门禁：X-Admin-Token 必须匹配服务端配置。"""
-    if not settings.admin_token:
-        raise HTTPException(status_code=503, detail="服务端未配置 ADMIN_TOKEN")
-    if x_admin_token != settings.admin_token:
+    """管理端双通道门禁：X-Admin-Token 静态令牌（verify 兼容）或密码登录签发的会话 token。
+
+    会话 token 同时支持放在 X-Admin-Token 头（管理端前端沿用）或 Authorization: Bearer。
+    """
+    if not settings.admin_token and not settings.session_secret:
+        raise HTTPException(status_code=503, detail="服务端未配置管理端准入（ADMIN_TOKEN / SESSION_SECRET）")
+    token = x_admin_token
+    if not token and authorization.lower().startswith("bearer "):
+        token = authorization[7:].strip()
+    if not _verify_admin_credential(token, settings):
         raise HTTPException(status_code=401, detail="未授权的管理端请求")
 
 
@@ -48,7 +70,8 @@ def get_current_user(
         if not settings.session_secret:
             raise HTTPException(status_code=503, detail="服务端未配置会话密钥（SESSION_SECRET）")
         openid = verify_token(token, settings.session_secret)
-        if openid is None:
+        if openid is None or openid == ADMIN_SUBJECT:
+            # admin 会话主体不能当用户身份使用
             raise HTTPException(status_code=401, detail="会话凭证无效或已过期，请重新登录")
     user = db.scalar(select(User).where(User.openid == openid))
     if user is None:

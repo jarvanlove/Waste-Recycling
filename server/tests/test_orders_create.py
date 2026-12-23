@@ -21,6 +21,15 @@ OPENID = "test-openid-alice"
 H = {"Authorization": "Bearer mock-" + OPENID}
 
 
+def _future_slot_kwargs() -> dict:
+    from datetime import datetime
+    now = datetime.now()
+    for label, hour in (("09:00–12:00", 9), ("14:00–17:00", 14), ("18:00–20:00", 18)):
+        if now.hour < hour:
+            return {"slot_date": date.today().isoformat(), "time_slot": label}
+    return {"slot_date": (date.today() + timedelta(days=1)).isoformat(), "time_slot": "09:00–12:00"}
+
+
 def _clear(db: Session) -> None:
     db.execute(delete(InventoryFlow))
     db.execute(delete(Settlement))
@@ -79,8 +88,9 @@ def test_create_pickup_order_snapshots_today_price(client, db_connection):
 
     resp = client.post("/api/orders", headers=H, json={
         "type": "pickup",
-        "time_slot": "今天下午 14:00–17:00",
-        "address": "青山区 建设一路 128 号 3 栋 502 · 陈女士 13800003721",
+        **_future_slot_kwargs(),
+        "contact_phone": "13800003721",
+        "address": "青山区 建设一路 128 号 3 栋 502 · 陈女士",
         "items": [
             {"category_id": paper.id, "weight": "12.5"},
             {"category_id": ac.id, "quantity": 1},
@@ -91,7 +101,7 @@ def test_create_pickup_order_snapshots_today_price(client, db_connection):
     assert re.match(r"^R\d{8}-\d{4,}$", body["order_no"])  # :04d 是最小宽度，id≥10000 时为 5 位
     assert body["type"] == "pickup"
     assert body["status"] == "pending"
-    assert body["time_slot"] == "今天下午 14:00–17:00"
+    assert body["time_slot"] in ("09:00–12:00", "14:00–17:00", "18:00–20:00")
     assert body["address"].startswith("青山区")
 
     items = {i["category_id"]: i for i in body["items"]}

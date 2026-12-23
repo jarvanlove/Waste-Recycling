@@ -63,6 +63,9 @@ def _upsert_category(db: Session, name: str, parent_id: int | None, pricing_type
                 return category
         category.sort = sort
         category.pricing_type = pricing_type
+    target_unit = "台" if category.pricing_type == "unit" else "kg"
+    if category.unit != target_unit:
+        category.unit = target_unit
     return category
 
 

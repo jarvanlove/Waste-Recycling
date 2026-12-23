@@ -1,14 +1,15 @@
 from datetime import date, datetime, time
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select, update
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.entities import Order, Settlement
 from app.routers.orders import _order_out
-from app.schemas import BoardOrderOut, BoardOut, OrderOut, SlotUpdateIn
+from app.schemas import AdminOrdersOut, BoardOrderOut, BoardOut, OrderOut, SlotUpdateIn
+from app.slots import canonical_slot, resolve_slot
 
 router = APIRouter()
 
@@ -18,7 +19,8 @@ def _summary(items) -> str:
     parts = []
     for it in items:
         if it.pricing_type == "unit":
-            parts.append(f"{it.category_name} ×{it.quantity}")
+            unit = it.unit or "台"
+            parts.append(f"{it.category_name} ×{it.quantity}{unit if unit != '台' else ''}")
         else:
             weight = f"{it.weight:f}".rstrip("0").rstrip(".")
             parts.append(f"{it.category_name} {weight}kg")
@@ -39,6 +41,15 @@ def _board_order(db: Session, order: Order) -> BoardOrderOut:
         total_estimated=out.total_estimated,
         settled_amount=out.settled_amount,
         items=out.items,
+        slot_date=out.slot_date,
+        verify_code=out.verify_code,
+        contact_name=out.contact_name,
+        contact_phone=out.contact_phone,
+        remark=out.remark,
+        accepted_at=out.accepted_at,
+        done_at=out.done_at,
+        cancelled_at=out.cancelled_at,
+        discount_amount=out.discount_amount,
     )
 
 
@@ -58,7 +69,6 @@ def board(db: Session = Depends(get_db)) -> BoardOut:
             continue
         seen.add(order.id)
         done_today.append(_board_order(db, order))
-    # live 列排除今日已结算单：两次查询之间结算提交的竞态下同一单不得两列同现
     live = db.scalars(
         select(Order)
         .where(Order.status.in_(["pending", "accepted"]))
@@ -73,6 +83,45 @@ def board(db: Session = Depends(get_db)) -> BoardOut:
     )
 
 
+@router.get("")
+def list_history_orders(
+    status: str | None = None,
+    q: str | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+) -> AdminOrdersOut:
+    """历史订单全量查询：状态/关键字（电话、单号、地址）/起止日期筛选 + SQL 分页下推。"""
+    if date_from is not None and date_to is not None and date_from > date_to:
+        raise HTTPException(status_code=422, detail="开始日期不能晚于结束日期")
+    conds = []
+    if status and status != "all":
+        if status not in ("pending", "accepted", "done", "cancelled"):
+            raise HTTPException(status_code=422, detail="不支持的状态筛选")
+        conds.append(Order.status == status)
+    if q and q.strip():
+        conds.append(or_(
+            Order.order_no.contains(q.strip(), autoescape=True),
+            Order.contact_phone.contains(q.strip(), autoescape=True),
+            Order.address.contains(q.strip(), autoescape=True),
+        ))
+    if date_from is not None:
+        conds.append(Order.created_at >= datetime.combine(date_from, time.min))
+    if date_to is not None and date_to != date.max:
+        from datetime import timedelta
+        conds.append(Order.created_at < datetime.combine(date_to + timedelta(days=1), time.min))
+
+    total = db.scalar(select(func.count(Order.id)).where(*conds)) or 0
+    rows = db.scalars(
+        select(Order).where(*conds)
+        .order_by(Order.created_at.desc(), Order.id.desc())
+        .offset((page - 1) * page_size).limit(page_size)
+    ).all()
+    return AdminOrdersOut(items=[_board_order(db, o) for o in rows], total=total, page=page, page_size=page_size)
+
+
 @router.get("/{order_id}")
 def get_order(order_id: int, db: Session = Depends(get_db)) -> BoardOrderOut:
     """结算台预载用单查（不限状态）。"""
@@ -82,15 +131,19 @@ def get_order(order_id: int, db: Session = Depends(get_db)) -> BoardOrderOut:
     return _board_order(db, order)
 
 
-def _transition(db: Session, order_id: int, from_status: str, to_status: str, conflict_msg: str) -> OrderOut:
+def _transition(
+    db: Session, order_id: int, from_status: str, to_status: str, conflict_msg: str,
+    extra_values: dict | None = None,
+) -> OrderOut:
     """条件更新防并发：只有仍是期望前态才迁移，否则 409（与小程序取消对称）。"""
     order = db.get(Order, order_id)
     if order is None:
         raise HTTPException(status_code=404, detail="订单不存在")
     if order.status != from_status:
         raise HTTPException(status_code=409, detail=conflict_msg)
+    values = {"status": to_status, **(extra_values or {})}
     result = db.execute(
-        update(Order).where(Order.id == order_id, Order.status == from_status).values(status=to_status)
+        update(Order).where(Order.id == order_id, Order.status == from_status).values(**values)
     )
     if result.rowcount == 0:
         db.rollback()
@@ -101,7 +154,10 @@ def _transition(db: Session, order_id: int, from_status: str, to_status: str, co
 
 @router.post("/{order_id}/accept")
 def accept_order(order_id: int, db: Session = Depends(get_db)) -> OrderOut:
-    return _transition(db, order_id, "pending", "accepted", "订单已取消或已完结，无法接单")
+    return _transition(
+        db, order_id, "pending", "accepted", "订单已取消或已完结，无法接单",
+        extra_values={"accepted_at": datetime.now()},
+    )
 
 
 @router.post("/{order_id}/cancel")
@@ -115,7 +171,7 @@ def cancel_order(order_id: int, db: Session = Depends(get_db)) -> OrderOut:
     result = db.execute(
         update(Order)
         .where(Order.id == order_id, Order.status.in_(["pending", "accepted"]))
-        .values(status="cancelled")
+        .values(status="cancelled", cancelled_at=datetime.now())
     )
     if result.rowcount == 0:
         db.rollback()
@@ -131,10 +187,14 @@ def update_slot(order_id: int, payload: SlotUpdateIn, db: Session = Depends(get_
         raise HTTPException(status_code=404, detail="订单不存在")
     if order.status not in ("pending", "accepted"):
         raise HTTPException(status_code=409, detail="订单已完结，无法改时间")
+    time_input = payload.time_slot
+    if time_input is None and payload.slot_date is not None:
+        time_input = canonical_slot(order.time_slot) or order.time_slot
+    stored_slot, stored_date = resolve_slot(time_input, payload.slot_date)
     result = db.execute(
         update(Order)
         .where(Order.id == order_id, Order.status.in_(["pending", "accepted"]))
-        .values(time_slot=payload.time_slot)
+        .values(time_slot=stored_slot, slot_date=stored_date)
     )
     if result.rowcount == 0:
         db.rollback()
