@@ -81,7 +81,7 @@
         <view class="st-title"><image class="ic-sm" src="{{icons.pin}}" mode="aspectFit" /> 送到站　{{site.name}}</view>
         <text class="badge badge-p">营业中</text>
       </view>
-      <view class="st-addr">{{site.addr}}{{hoursShort ? '（' + hoursShort + '）' : ''}}</view>
+      <view wx:if="{{site.addr || hoursShort}}" class="st-addr">{{site.addr}}<text wx:if="{{site.addr && hoursShort}}">（{{hoursShort}}）</text><text wx:elif="{{!site.addr && hoursShort}}">{{hoursShort}}</text></view>
       <view class="st-btns">
         <view class="btn btn-s st-btn" bindtap="onCallSite">
           <image class="ic-sm" src="{{icons.phone}}" mode="aspectFit" /> 拨打站长电话

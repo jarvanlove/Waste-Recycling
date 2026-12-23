@@ -7,7 +7,7 @@
         class="seg-item {{activeTab === item.key ? 'seg-on' : ''}}"
         data-tab="{{item.key}}"
         bindtap="onTab"
-      >{{item.key === 'ongoing' && ongoingCount > 0 ? item.label + ' ' + ongoingCount : item.label}}</view>
+      >{{item.label}}</view>
     </view>
   </view>
 

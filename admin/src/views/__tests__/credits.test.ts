@@ -38,6 +38,11 @@ vi.mock("../../api/credits", () => ({
   exportCreditsCsv: vi.fn().mockResolvedValue(new Blob(["csv"])),
 }));
 
+const pushSpy = vi.hoisted(() => vi.fn());
+vi.mock("vue-router", () => ({
+  useRouter: () => ({ push: pushSpy }),
+}));
+
 import { repayCredit } from "../../api/credits";
 import CreditsView from "../CreditsView.vue";
 
@@ -85,5 +90,29 @@ describe("CreditsView 欠款管理", () => {
     expect(emitted.length).toBe(1);
     expect(wrapper.find('[role="status"]').text()).toContain("还款已记入账本");
     expect(wrapper.text()).toContain("-¥8.50");
+  });
+
+  it("0 客户时右栏显示引导卡（去称重结算台）并禁用导出", async () => {
+    const { fetchCredits } = await import("../../api/credits");
+    (fetchCredits as ReturnType<typeof vi.fn>).mockResolvedValue({
+      items: [], total_balance: "0.00", customer_count: 0, month_repaid: "0.00",
+    });
+    const wrapper = mount(CreditsView);
+    await flushPromises();
+
+    // 引导卡：说明欠款来源 + 主按钮跳转称重结算台
+    expect(wrapper.text()).toContain("欠款来自称重结算台选择「赊账」结算后自动挂账");
+    const guideBtn = wrapper.findAll("button").find((b) => b.text() === "去称重结算台")!;
+    expect(guideBtn.exists()).toBe(true);
+    await guideBtn.trigger("click");
+    expect(pushSpy).toHaveBeenCalledWith("/desk");
+
+    // 导出按钮禁用且禁用态样式类存在
+    const exportBtn = wrapper.find("button.cr-export");
+    expect((exportBtn.element as HTMLButtonElement).disabled).toBe(true);
+    expect(exportBtn.classes()).toContain("cr-export-disabled");
+    await exportBtn.trigger("click");
+    const { exportCreditsCsv } = await import("../../api/credits");
+    expect(exportCreditsCsv).not.toHaveBeenCalled();
   });
 });

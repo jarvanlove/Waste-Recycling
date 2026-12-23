@@ -14,6 +14,7 @@ const LIST = vi.hoisted(() => ({
     { id: 2, name: "纸板", parent_id: 1, pricing_type: "weight", sort: 1, has_refs: true, child_count: 0, unit: "kg" },
     { id: 3, name: "旧电视", parent_id: 1, pricing_type: "unit", sort: 2, has_refs: false, child_count: 0, unit: "台" },
     { id: 4, name: "金属", parent_id: null, pricing_type: "weight", sort: 2, has_refs: false, child_count: 0 },
+    { id: 5, name: "混装暂存", parent_id: 4, pricing_type: "weight", sort: 1, has_refs: false, child_count: 0, unit: "kg", is_system: true },
   ],
 }));
 
@@ -190,7 +191,7 @@ describe("SettingsView", () => {
     await wrapper.findAll(".modal-box button").find((b) => b.text() === "保存")!.trigger("click");
     await flushPromises();
     expect(updateCategory).toHaveBeenCalledWith(3, { unit: "个" });
-    expect(wrapper.find(".u-banner-ok[role='status']").text()).toContain("品类已更新");
+    expect(wrapper.find(".settings-notice.is-success").text()).toContain("品类已更新");
   });
 
   it("shows inline error banner (no toast), simplified LLM placeholder and phone dial hint", async () => {
@@ -199,8 +200,44 @@ describe("SettingsView", () => {
     await wrapper.find("input[placeholder='仓笑']").setValue("   ");
     await wrapper.find("button.btn-save").trigger("click");
     await flushPromises();
-    expect(wrapper.find(".u-banner-err[role='alert']").text()).toContain("站点名称不能为空");
+    expect(wrapper.find(".settings-notice.is-warn").text()).toContain("站点名称不能为空");
     expect(wrapper.findAll('input[placeholder="默认（自动选择）"]').length).toBe(2);
     expect(wrapper.text()).toContain("填后小程序端可一键拨打");
+  });
+
+  it("系统内置品类「混装暂存」只展示不开放编辑/删除", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const sysRow = wrapper.findAll(".tr").find((r) => r.text().includes("混装暂存"))!;
+    expect(sysRow.find(".sys-tag").exists()).toBe(true);
+    expect(sysRow.find(".sys-tag").text()).toContain("系统内置");
+    expect(sysRow.findAll("button").length).toBe(0);
+  });
+
+  it("站点信息区块在品类管理上方且提供分区锚点跳转", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    // 三个分区卡片按 站点信息 -> 品类管理 -> 引擎配置 顺序渲染
+    const sectionIds = wrapper.findAll("section.settings-card").map((s) => s.attributes("id"));
+    expect(sectionIds).toEqual(["sec-site", "sec-cat", "sec-llm"]);
+    expect(wrapper.find("[data-test='anchor-site']").exists()).toBe(true);
+    expect(wrapper.find("[data-test='anchor-cat']").exists()).toBe(true);
+    expect(wrapper.find("[data-test='anchor-llm']").exists()).toBe(true);
+    expect(wrapper.find("#sec-site.settings-card").exists()).toBe(true);
+    expect(wrapper.find("#sec-cat.settings-card").exists()).toBe(true);
+    expect(wrapper.find("#sec-llm.settings-card").exists()).toBe(true);
+    // 点击锚点不抛错（jsdom 无 scrollIntoView，走可选链保护）
+    await wrapper.find("[data-test='anchor-llm']").trigger("click");
+  });
+
+  it("页面内状态条可手动关闭", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find("input[placeholder='仓笑']").setValue("   ");
+    await wrapper.find("button.btn-save").trigger("click");
+    await flushPromises();
+    expect(wrapper.find("[data-test='settings-notice']").exists()).toBe(true);
+    await wrapper.find(".notice-close").trigger("click");
+    expect(wrapper.find("[data-test='settings-notice']").exists()).toBe(false);
   });
 });

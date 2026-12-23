@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import {
   fetchCategories,
   fetchChanges,
@@ -69,7 +69,12 @@ function formatMd(iso: string | null | undefined): string {
   return Number.isNaN(d.getTime()) ? iso : `${d.getMonth() + 1}月${d.getDate()}日`;
 }
 
-const effectiveBadge = computed(() => `当前执行 ${formatMd(effectiveDate.value || priceDate.value)} 价目`);
+const effectiveBadge = computed(() => {
+  const d = formatMd(effectiveDate.value || priceDate.value);
+  const updatedToday =
+    !!priceDate.value && !!effectiveDate.value && priceDate.value === effectiveDate.value;
+  return updatedToday ? `今日价已更新 ${d} · 改价即生效` : `今日沿用 ${d} 价目 · 改价即生效`;
+});
 
 function fmt2(v: string | null | undefined): string {
   if (v === null || v === undefined || v === "") return "—";
@@ -93,6 +98,42 @@ function fmtRecordTime(iso: string): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+/* ---------- 调价记录：前端筛选（方向/品类名关键字）+ 分页 ---------- */
+const recordFilter = ref<"all" | "up" | "down">("all");
+const recordKeyword = ref("");
+const recordPage = ref(1);
+const RECORD_PAGE_SIZE = 10;
+
+const filteredRecords = computed(() => {
+  const kw = recordKeyword.value.trim();
+  return records.value.filter((r) => {
+    if (recordFilter.value === "up" && !(Number(r.new_price) > Number(r.old_price))) return false;
+    if (recordFilter.value === "down" && !(Number(r.new_price) < Number(r.old_price))) return false;
+    if (kw && !r.category_name.includes(kw)) return false;
+    return true;
+  });
+});
+
+const recordPageCount = computed(() => Math.max(1, Math.ceil(filteredRecords.value.length / RECORD_PAGE_SIZE)));
+
+const pagedRecords = computed(() => {
+  const start = (recordPage.value - 1) * RECORD_PAGE_SIZE;
+  return filteredRecords.value.slice(start, start + RECORD_PAGE_SIZE);
+});
+
+const recordCountText = computed(
+  () => `共 ${filteredRecords.value.length} 条 · 当前显示 ${pagedRecords.value.length} 条`,
+);
+
+function setRecordFilter(f: "all" | "up" | "down") {
+  recordFilter.value = f;
+  recordPage.value = 1;
+}
+
+watch(recordKeyword, () => {
+  recordPage.value = 1;
+});
 
 function applyBody(body: CategoriesResponse) {
   rows.value = body.items;
@@ -218,7 +259,7 @@ onMounted(() => {
             <button type="button" class="u-chip" :class="{ on: activeGroup === '全部' }" @click="activeGroup = '全部'">全部</button>
             <button v-for="g in allGroupNames" :key="g" type="button" class="u-chip" :class="{ on: activeGroup === g }" @click="activeGroup = g">{{ g }}</button>
           </div>
-          <div class="pt-tip">提示：白色框可直接改价，<span class="pt-tip-pine">绿底行</span>为本次待保存修改</div>
+          <div class="pt-tip">提示：白色框可直接改价，<span class="pt-tip-pine">浅绿底行</span>为已修改未保存</div>
         </div>
         <table class="tbl">
           <thead>
@@ -236,7 +277,7 @@ onMounted(() => {
             <tr v-for="row in groups.flatMap(g => g.items)" :key="row.category_id" :class="{ 'row-mod': normPriceText(draftOf(row)) !== baseDraft(row) }">
               <td class="td-name">{{ row.name }}</td>
               <td class="td-muted">{{ row.parent_name || "其他" }}</td>
-              <td><span class="unit-pill">{{ row.unit || (row.pricing_type === "unit" ? "台" : "kg") }}</span><span class="unit-mode">{{ row.pricing_type === "unit" ? "按件" : "称重" }}</span></td>
+              <td class="td-unit">{{ row.pricing_type === "unit" ? `元/${row.unit || "台"}` : "元/kg" }}</td>
               <td class="td-price">
                 <div class="inline-price-box">
                   <span class="yen">¥</span>
@@ -292,13 +333,10 @@ onMounted(() => {
         </template>
       </div>
 
-      <!-- 底部吸底批量保存条 -->
-      <div v-if="rows.length > 0" class="save-bar">
+      <!-- 底部吸底批量保存条：仅在有未保存修改时出现，避免遮挡首屏末行 -->
+      <div v-if="changedRows.length > 0" class="save-bar" data-test="save-bar">
         <div class="save-bar-info">
-          <template v-if="changedRows.length > 0">
-            已修改 <b>{{ changedRows.length }}</b> 项：{{ changedRows.slice(0, 4).map(r => r.name).join("、") }}<template v-if="changedRows.length > 4"> 等</template>
-          </template>
-          <template v-else>共 {{ rows.length }} 个品类 · 改价未保存前不会对外生效</template>
+          已修改 <b>{{ changedRows.length }}</b> 项：{{ changedRows.slice(0, 4).map(r => r.name).join("、") }}<template v-if="changedRows.length > 4"> 等</template>
         </div>
         <div class="save-bar-btns">
           <button type="button" class="d-btn d-btn-o discard-btn" :disabled="saving || changedRows.length === 0" @click="discardChanges">放弃修改</button>
@@ -309,12 +347,37 @@ onMounted(() => {
       </div>
 
       <div class="record-card d-card">
-        <div class="record-head">调价记录</div>
-        <div v-if="records.length === 0" class="record-empty">暂无调价记录</div>
-        <div v-for="(r, i) in records" :key="i" class="record-row">
+        <div class="record-head">
+          <span>调价记录</span>
+          <span class="record-count" data-test="record-count">{{ recordCountText }}</span>
+        </div>
+        <div class="record-filters">
+          <div class="group-chips record-chips" role="group" aria-label="调价方向筛选">
+            <button type="button" class="u-chip" :class="{ on: recordFilter === 'all' }" @click="setRecordFilter('all')">全部</button>
+            <button type="button" class="u-chip" :class="{ on: recordFilter === 'up' }" @click="setRecordFilter('up')">涨价</button>
+            <button type="button" class="u-chip" :class="{ on: recordFilter === 'down' }" @click="setRecordFilter('down')">降价</button>
+          </div>
+          <div class="u-input record-kw">
+            <input
+              v-model="recordKeyword"
+              type="text"
+              placeholder="按品类名筛选"
+              aria-label="按品类名筛选调价记录"
+            />
+          </div>
+        </div>
+        <div v-if="pagedRecords.length === 0" class="record-empty" data-test="record-empty">
+          {{ records.length === 0 ? "暂无调价记录" : "没有符合条件的调价记录" }}
+        </div>
+        <div v-for="(r, i) in pagedRecords" :key="i" class="record-row">
           <span class="record-time">{{ fmtRecordTime(r.changed_at) }}</span>
           <span class="record-cat">{{ r.category_name }}</span>
           <span class="record-change">¥{{ fmt2(r.old_price) }} → ¥{{ fmt2(r.new_price) }}</span>
+        </div>
+        <div v-if="recordPageCount > 1" class="record-pager">
+          <button type="button" class="d-btn d-btn-o pager-btn" :disabled="recordPage <= 1" @click="recordPage--">上一页</button>
+          <span class="pager-info" data-test="record-page-info">第 {{ recordPage }} / {{ recordPageCount }} 页</span>
+          <button type="button" class="d-btn d-btn-o pager-btn" :disabled="recordPage >= recordPageCount" @click="recordPage++">下一页</button>
         </div>
       </div>
     </div>
@@ -326,7 +389,7 @@ onMounted(() => {
 .prices-top-ops { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .effective-badge { padding: 7px 12px; font-size: 13px; }
 .prev-btn { min-height: 38px; height: 38px; }
-.prices-body { padding: 18px 24px 28px; }
+.prices-body { padding: 18px 24px 110px; }
 .prices-banner { margin-bottom: 14px; }
 
 .group-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -338,8 +401,7 @@ onMounted(() => {
 .pt-toolbar .group-chips { margin-bottom: 0; }
 .pt-tip { font-size: 12px; color: var(--ink-3); }
 .pt-tip-pine { color: var(--pine); font-weight: 600; }
-.unit-pill { display: inline-block; background: var(--surface-soft); border-radius: 6px; padding: 2px 8px; font-size: 12px; color: var(--ink-2); margin-right: 6px; }
-.unit-mode { font-size: 12px; color: var(--ink-3); }
+.td-unit { color: var(--ink-2); font-size: 13px; white-space: nowrap; }
 .mod-status { color: var(--pine); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .unchanged-status { color: var(--ink-3); font-size: 12px; }
 .tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -348,7 +410,9 @@ onMounted(() => {
 .group-tr td { background: var(--surface-soft); font-size: 12px; font-weight: 600; color: var(--ink-3); padding: 7px 16px; }
 .tbl td { padding: 10px 16px; border-bottom: 1px solid var(--line-soft); }
 .tbl tr:last-child td { border-bottom: none; }
-tr.row-mod td { background: var(--pine-tint); }
+/* 已修改行：柔和浅绿底 + 左侧 3px 松绿竖条，与页面提示「浅绿底行」一致 */
+tr.row-mod td { background: #e6f0e8; }
+tr.row-mod td:first-child { box-shadow: inset 3px 0 0 var(--pine); }
 .td-name { font-weight: 600; }
 .td-muted { color: var(--ink-3); font-size: 13px; white-space: nowrap; }
 .td-prev { color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -377,7 +441,15 @@ tr.row-mod .inline-price-box { border-color: var(--pine); box-shadow: 0 0 0 2px 
 .save-bar-btns { display: flex; gap: 10px; flex-wrap: wrap; }
 
 .record-card { margin-top: 22px; padding: 16px 18px; }
-.record-head { font-size: 15px; font-weight: 700; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.record-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; font-weight: 700; padding-bottom: 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.record-count { font-size: 12px; font-weight: 500; color: var(--ink-3); }
+.record-filters { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0 4px; flex-wrap: wrap; }
+.record-chips { margin-bottom: 0; }
+.record-kw { width: 220px; max-width: 100%; }
+.record-pager { display: flex; align-items: center; justify-content: center; gap: 14px; padding-top: 14px; }
+.pager-btn { min-height: 38px; height: 38px; padding: 0 16px; }
+.pager-btn:disabled { opacity: 0.55; }
+.pager-info { font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .record-empty { padding: 12px 0; font-size: 13px; color: var(--ink-3); }
 .record-row { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); font-size: 14px; flex-wrap: wrap; }
 .record-row:last-child { border-bottom: none; }
@@ -388,7 +460,7 @@ tr.row-mod .inline-price-box { border-color: var(--pine); box-shadow: 0 0 0 2px 
 .price-cards { display: flex; flex-direction: column; gap: 10px; }
 .cat-group-title { font-size: 12px; font-weight: 700; color: var(--ink-3); margin-top: 4px; }
 .price-card { padding: 12px 14px; }
-.price-card.row-mod { background: var(--pine-tint); border-color: rgba(47, 93, 58, 0.3); }
+.price-card.row-mod { background: #e6f0e8; border-color: rgba(47, 93, 58, 0.3); }
 .pc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .pc-box { width: 100%; box-sizing: border-box; }
 .pc-box .price-inline-input { flex: 1; }

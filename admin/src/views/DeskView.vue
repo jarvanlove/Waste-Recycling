@@ -152,8 +152,6 @@ const filteredGroups = computed(() => {
     .filter((g) => g.items.length > 0);
 });
 
-const quickChips = computed(() => priceItems.value.slice(0, 6));
-
 const unitPrice = computed(() => {
   if (!selected.value) return 0;
   const edited = parseFloat(priceEdit.value);
@@ -169,6 +167,47 @@ const lineAmount = computed(() =>
 const amounts = computed(() => computeBillAmounts(bill.value, discountText.value));
 const mixedAmounts = computed(() => computeMixedAmounts(mixedGross.value, mixedDiscount.value, mixedWeight.value));
 const mixedHasInput = computed(() => Number(mixedWeight.value) > 0 && mixedAmounts.value.valid);
+
+const topSub = computed(() =>
+  mode.value === "mixed"
+    ? "整包估重谈一口价，入账后可在「库存 → 混装批次」拆包分拣"
+    : `今日价 · ${dateNote}，结算按称重当日价目，称重后点「确认付款」付款给居民`,
+);
+
+const REMARK_REASONS = ["凑整抹零", "杂质偏多", "老主顾价"];
+
+// 金额输入即时过滤：只留数字与一个小数点，小数位最多两位（粘贴 37.019999999999996 → 37.01）
+function moneyInput(e: Event, set: (v: string) => void) {
+  const el = e.target as HTMLInputElement;
+  const cleaned = el.value.replace(/[^\d.]/g, "");
+  const dot = cleaned.indexOf(".");
+  const next = dot === -1
+    ? cleaned
+    : cleaned.slice(0, dot + 1) + cleaned.slice(dot + 1).replace(/\./g, "").slice(0, 2);
+  if (el.value !== next) el.value = next;
+  set(next);
+}
+
+// 失焦格式化：合法数值补齐两位小数，空串保持空串
+function moneyBlur(e: Event, set: (v: string) => void) {
+  const el = e.target as HTMLInputElement;
+  const v = el.value.trim();
+  if (v === "") {
+    set("");
+    return;
+  }
+  if (/^\d+(\.\d{1,2})?$/.test(v)) set(Number(v).toFixed(2));
+}
+
+function toggleRemarkChip(rc: string) {
+  if (editLocked.value) return;
+  msg.value = "";
+  if (remarkText.value.includes(rc)) {
+    remarkText.value = remarkText.value.replace(rc, "").replace(/\s{2,}/g, " ").trim();
+  } else {
+    remarkText.value = remarkText.value ? `${remarkText.value} ${rc}` : rc;
+  }
+}
 
 function nowText(): string {
   const d = new Date();
@@ -599,15 +638,12 @@ const fmtPrice = (v: string | number) => {
       <div class="d-topbar desk-topbar">
         <div>
           <div class="d-title">称重结算台</div>
-          <div class="d-sub">今日价 · {{ dateNote }}，结算按称重当日价目，称重后点「确认付款」付款给居民</div>
+          <div class="d-sub">{{ topSub }}</div>
         </div>
         <div class="topbar-right">
           <div class="mode-seg" role="group" aria-label="称重模式">
             <button type="button" class="mode-btn" :class="{ on: mode === 'category' }" :aria-pressed="mode === 'category'" :disabled="editLocked" @click="switchMode('category')">按品类称重</button>
             <button type="button" class="mode-btn" :class="{ on: mode === 'mixed' }" :aria-pressed="mode === 'mixed'" :disabled="editLocked" @click="switchMode('mixed')">混装一口价</button>
-          </div>
-          <div class="desk-summary-chip">
-            今日已付 <strong>{{ summary?.count ?? 0 }}</strong> 单 · <strong>¥{{ fmt(summary?.total ?? "0") }}</strong>
           </div>
         </div>
       </div>
@@ -782,25 +818,44 @@ const fmtPrice = (v: string | number) => {
               </div>
 
               <div class="disc-box">
-                <div class="field-label">抹零 / 优惠</div>
+                <div class="field-label">抹零金额</div>
                 <div class="disc-chips">
                   <button type="button" class="d-chip u-chip" :disabled="editLocked || bill.length === 0" @click="setDiscountChip('integer')">抹到整元</button>
-                  <button type="button" class="d-chip u-chip" :disabled="editLocked || bill.length === 0" @click="setDiscountChip('0.5')">抹零 ¥0.5</button>
-                  <button type="button" class="d-chip u-chip" :disabled="editLocked || bill.length === 0" @click="setDiscountChip('1')">抹零 ¥1</button>
+                  <button type="button" class="d-chip u-chip" :disabled="editLocked || bill.length === 0" @click="setDiscountChip('0.5')">减 ¥0.5</button>
+                  <button type="button" class="d-chip u-chip" :disabled="editLocked || bill.length === 0" @click="setDiscountChip('1')">减 ¥1</button>
                 </div>
                 <div class="disc-input-row">
                   <span>优惠 ¥</span>
-                  <input v-model="discountText" class="discount-input u-plain-input" type="text" inputmode="decimal" placeholder="0.00" aria-label="抹零优惠金额" :disabled="editLocked" />
+                  <input
+                    :value="discountText"
+                    class="discount-input u-plain-input"
+                    type="text"
+                    inputmode="decimal"
+                    placeholder="0.00"
+                    aria-label="抹零优惠金额"
+                    :disabled="editLocked"
+                    @input="moneyInput($event, (v) => (discountText = v))"
+                    @blur="moneyBlur($event, (v) => (discountText = v))"
+                  />
                 </div>
+                <div class="field-label">议价说明（只记备注不改金额）</div>
                 <div class="remark-chips">
-                  <button v-for="rc in ['凑整抹零', '杂质偏多', '老主顾价']" :key="rc" type="button" class="u-chip remark-chip" :disabled="editLocked || bill.length === 0" @click="remarkText = rc">{{ rc }}</button>
+                  <button
+                    v-for="rc in REMARK_REASONS"
+                    :key="rc"
+                    type="button"
+                    class="u-chip remark-chip"
+                    :class="{ 'chip-on': remarkText.includes(rc) }"
+                    :disabled="editLocked || bill.length === 0"
+                    @click="toggleRemarkChip(rc)"
+                  >{{ rc }}</button>
                 </div>
                 <input v-model="remarkText" class="remark-input u-plain-input" type="text" maxlength="200" placeholder="议价说明（选填，随结算单记录）" aria-label="议价说明" :disabled="editLocked" />
               </div>
 
               <div class="total-break">
                 <div class="tb-row"><span>原价合计</span><span>¥ {{ total }}</span></div>
-                <div class="tb-row disc"><span>抹零优惠</span><span>-¥{{ amounts.discountText }}</span></div>
+                <div v-if="Number(discountText || 0) > 0" class="tb-row disc"><span>抹零优惠</span><span>-¥{{ amounts.discountText }}</span></div>
               </div>
               <div class="total-row">
                 <span class="total-label">实付</span>
@@ -866,11 +921,16 @@ const fmtPrice = (v: string | number) => {
               </div>
             </div>
           </div>
-          <div class="ref-price-bar">
-            系统参考均价（仅展示，不反算乘法）：¥{{ mixedAmounts.grossText }} ÷ {{ mixedWeight || '0' }} kg ≈ <strong>¥{{ mixedAmounts.refPriceText }}/kg</strong>
+          <div class="ref-price-bar" v-if="mixedHasInput">
+            系统参考均价（仅展示，不反算乘法）：¥{{ mixedAmounts.grossText }} ÷ {{ mixedWeight }} kg ≈ <strong>¥{{ mixedAmounts.refPriceText }}/kg</strong>
           </div>
-          <div class="mixed-steps-hint">
-            <div><b>1</b> 估算总重 → <b>2</b> 谈定总价并抹零 → <b>3</b> 付款入账后去「库存」拆包</div>
+          <div class="mixed-guide-card">
+            <div class="mixed-guide-steps">
+              <span><b>①</b> 称整包总重</span>
+              <span><b>②</b> 谈定一口价</span>
+              <span><b>③</b> 确认付款入账</span>
+            </div>
+            <div class="mixed-guide-note">入账后请到「库存 → 混装批次」按实际品类拆包分拣，库存总重保持不变</div>
           </div>
           <div v-if="msg" class="desk-msg u-banner-err" role="alert">{{ msg }}</div>
         </div>
@@ -912,20 +972,31 @@ const fmtPrice = (v: string | number) => {
               </div>
             </div>
             <template v-else>
-              <div class="mix-bill-preview">
+              <div v-if="!mixedHasInput" class="mix-bill-hint">输入总重与一口价后自动计算明细与参考均价</div>
+              <div v-else class="mix-bill-preview">
                 <div class="bill-row"><span>混装统货（待分拣）</span><span class="bill-amt">¥{{ mixedAmounts.grossText }}</span></div>
-                <div class="d-sub">总重 {{ mixedWeight || "0" }} kg · 参考均价约 ¥{{ mixedAmounts.refPriceText }}/kg</div>
+                <div class="d-sub">总重 {{ mixedWeight }} kg · 参考均价约 ¥{{ mixedAmounts.refPriceText }}/kg</div>
               </div>
               <div class="disc-box">
-                <div class="field-label">抹零 / 优惠</div>
+                <div class="field-label">抹零金额</div>
                 <div class="disc-chips">
                   <button type="button" class="u-chip" :disabled="editLocked" @click="setMixedDiscount('integer')">抹到整元</button>
-                  <button type="button" class="u-chip" :disabled="editLocked" @click="setMixedDiscount('0.5')">抹零 ¥0.5</button>
-                  <button type="button" class="u-chip" :disabled="editLocked" @click="setMixedDiscount('1')">抹零 ¥1</button>
+                  <button type="button" class="u-chip" :disabled="editLocked" @click="setMixedDiscount('0.5')">减 ¥0.5</button>
+                  <button type="button" class="u-chip" :disabled="editLocked" @click="setMixedDiscount('1')">减 ¥1</button>
                 </div>
                 <div class="disc-input-row">
                   <span>优惠 ¥</span>
-                  <input v-model="mixedDiscount" class="discount-input u-plain-input" type="text" inputmode="decimal" placeholder="0.00" aria-label="混装抹零优惠" :disabled="editLocked" />
+                  <input
+                    :value="mixedDiscount"
+                    class="discount-input u-plain-input"
+                    type="text"
+                    inputmode="decimal"
+                    placeholder="0.00"
+                    aria-label="混装抹零优惠"
+                    :disabled="editLocked"
+                    @input="moneyInput($event, (v) => (mixedDiscount = v))"
+                    @blur="moneyBlur($event, (v) => (mixedDiscount = v))"
+                  />
                 </div>
               </div>
               <div class="walkin-inputs mixed-cust-inputs">
@@ -947,6 +1018,11 @@ const fmtPrice = (v: string | number) => {
               </button>
               <div v-if="msg" class="desk-msg u-banner-err" role="alert">{{ msg }}</div>
             </template>
+
+            <div class="summary">
+              <span>今日摘要：已付 <span class="summary-num">{{ summary?.count ?? 0 }}</span> 单</span>
+              <span>已付 <span class="summary-num">¥ {{ fmt(summary?.total ?? "0") }}</span></span>
+            </div>
           </div>
         </div>
       </div>
@@ -976,7 +1052,7 @@ const fmtPrice = (v: string | number) => {
         </div>
         <div class="mob-cat-scroll">
           <button
-            v-for="it in (catQuery.trim() ? filteredGroups.flatMap(g => g.items) : quickChips.filter(c => activeGroup === '全部' || c.parent_name === activeGroup))"
+            v-for="it in filteredGroups.flatMap(g => g.items)"
             :key="it.category_id"
             type="button"
             class="u-chip mob-cat-chip"
@@ -984,20 +1060,7 @@ const fmtPrice = (v: string | number) => {
             :disabled="editLocked"
             @click="pick(it)"
           >
-            {{ it.category_name }} ¥{{ fmtPrice(it.unit_price) }}
-          </button>
-        </div>
-        <div class="mob-all-cats">
-          <button
-            v-for="it in filteredGroups.flatMap(g => g.items).slice(0, 12)"
-            :key="it.category_id"
-            type="button"
-            class="mob-cat-mini"
-            :class="{ on: selected?.category_id === it.category_id }"
-            :disabled="editLocked"
-            @click="pick(it)"
-          >
-            {{ it.category_name }}
+            {{ it.category_name }} ¥{{ fmt(it.unit_price) }}
           </button>
         </div>
         <div v-if="filteredGroups.length === 0" class="cat-empty">无匹配品类</div>
@@ -1045,6 +1108,14 @@ const fmtPrice = (v: string | number) => {
 
       <div v-else class="mixed-mob d-card">
         <div class="col-head">混装统货 · 一口价</div>
+        <div class="mixed-guide-card">
+          <div class="mixed-guide-steps">
+            <span><b>①</b> 称整包总重</span>
+            <span><b>②</b> 谈定一口价</span>
+            <span><b>③</b> 确认付款入账</span>
+          </div>
+          <div class="mixed-guide-note">入账后请到「库存 → 混装批次」按实际品类拆包分拣，库存总重保持不变</div>
+        </div>
         <div class="field-label">混装总重量（kg）</div>
         <input v-model="mixedWeight" class="mixed-big-input" type="text" inputmode="decimal" placeholder="0.00" aria-label="混装总重量" :disabled="editLocked" />
         <div class="step-row">
@@ -1053,8 +1124,19 @@ const fmtPrice = (v: string | number) => {
         </div>
         <div class="field-label">谈定一口价（元）</div>
         <input v-model="mixedGross" class="mixed-big-input" type="text" inputmode="decimal" placeholder="0.00" aria-label="混装一口价金额" :disabled="editLocked" />
-        <div class="ref-price-bar">参考均价（仅展示）≈ ¥{{ mixedAmounts.refPriceText }}/kg</div>
-        <div class="disc-input-row"><span>优惠 ¥</span><input v-model="mixedDiscount" class="discount-input u-plain-input" type="text" inputmode="decimal" placeholder="0.00" aria-label="混装抹零优惠" :disabled="editLocked" /></div>
+        <div v-if="!mixedHasInput" class="mix-bill-hint">输入总重与一口价后自动计算明细与参考均价</div>
+        <div v-else class="ref-price-bar">参考均价（仅展示）≈ ¥{{ mixedAmounts.refPriceText }}/kg</div>
+        <div class="disc-input-row"><span>优惠 ¥</span><input
+          :value="mixedDiscount"
+          class="discount-input u-plain-input"
+          type="text"
+          inputmode="decimal"
+          placeholder="0.00"
+          aria-label="混装抹零优惠"
+          :disabled="editLocked"
+          @input="moneyInput($event, (v) => (mixedDiscount = v))"
+          @blur="moneyBlur($event, (v) => (mixedDiscount = v))"
+        /></div>
         <div class="walkin-inputs mixed-cust-inputs">
           <input v-model="walkinName" class="walkin-name u-plain-input" type="text" placeholder="客户称呼（选填）" aria-label="混装客户称呼" :disabled="editLocked" />
           <input v-model="walkinPhone" class="walkin-phone u-plain-input" type="text" inputmode="numeric" placeholder="手机号（赊账必填）" aria-label="混装客户手机号" :disabled="editLocked" />
@@ -1107,12 +1189,33 @@ const fmtPrice = (v: string | number) => {
         <div class="disc-box">
           <div class="disc-chips">
             <button type="button" class="d-chip u-chip" :disabled="editLocked || bill.length === 0" @click="setDiscountChip('integer')">抹到整元</button>
-            <button type="button" class="d-chip u-chip" :disabled="editLocked || bill.length === 0" @click="setDiscountChip('0.5')">抹零 ¥0.5</button>
-            <button type="button" class="d-chip u-chip" :disabled="editLocked || bill.length === 0" @click="setDiscountChip('1')">抹零 ¥1</button>
+            <button type="button" class="d-chip u-chip" :disabled="editLocked || bill.length === 0" @click="setDiscountChip('0.5')">减 ¥0.5</button>
+            <button type="button" class="d-chip u-chip" :disabled="editLocked || bill.length === 0" @click="setDiscountChip('1')">减 ¥1</button>
           </div>
           <div class="disc-input-row">
             <span>优惠 ¥</span>
-            <input v-model="discountText" class="discount-input u-plain-input" type="text" inputmode="decimal" placeholder="0.00" aria-label="抹零优惠金额" :disabled="editLocked" />
+            <input
+              :value="discountText"
+              class="discount-input u-plain-input"
+              type="text"
+              inputmode="decimal"
+              placeholder="0.00"
+              aria-label="抹零优惠金额"
+              :disabled="editLocked"
+              @input="moneyInput($event, (v) => (discountText = v))"
+              @blur="moneyBlur($event, (v) => (discountText = v))"
+            />
+          </div>
+          <div class="remark-chips">
+            <button
+              v-for="rc in REMARK_REASONS"
+              :key="rc"
+              type="button"
+              class="u-chip remark-chip"
+              :class="{ 'chip-on': remarkText.includes(rc) }"
+              :disabled="editLocked || bill.length === 0"
+              @click="toggleRemarkChip(rc)"
+            >{{ rc }}</button>
           </div>
           <input v-model="remarkText" class="remark-input u-plain-input" type="text" maxlength="200" placeholder="议价说明（选填）" aria-label="议价说明" :disabled="editLocked" />
         </div>
@@ -1122,11 +1225,16 @@ const fmtPrice = (v: string | number) => {
           <button type="button" class="radio-item" :disabled="editLocked" @click="!editLocked && (payMethod = 'cash')"><span class="rdot" :class="{ on: payMethod === 'cash' }"></span>现金</button>
           <button type="button" class="radio-item" :disabled="editLocked" @click="!editLocked && (payMethod = 'credit')"><span class="rdot" :class="{ on: payMethod === 'credit' }"></span>赊账挂账</button>
         </div>
+        <div v-if="Number(amounts.discountText) > 0" class="d-sub">原价 ¥{{ amounts.grossText }}，抹零优惠 -¥{{ amounts.discountText }}</div>
+      </div>
+
+      <div v-if="mode === 'category' && !completingOrder && !paid" class="mob-cust-edit d-card">
+        <div class="col-head-sm">客户信息（赊账必填手机号）</div>
         <div class="walkin-inputs mob-walkin-inputs">
           <input v-model="walkinName" class="walkin-name u-plain-input" type="text" placeholder="客户称呼（选填）" aria-label="散客称呼" :disabled="editLocked" />
           <input v-model="walkinPhone" class="walkin-phone u-plain-input" type="text" inputmode="numeric" placeholder="手机号（赊账必填）" aria-label="散客手机号" :disabled="editLocked" />
         </div>
-        <div v-if="Number(amounts.discountText) > 0" class="d-sub">原价 ¥{{ amounts.grossText }}，抹零优惠 -¥{{ amounts.discountText }}</div>
+        <div v-if="payMethod === 'credit'" class="credit-phone-hint" role="status">赊账需填写客户手机号</div>
       </div>
 
       <div class="mob-pay-bar">
@@ -1139,7 +1247,7 @@ const fmtPrice = (v: string | number) => {
           {{ paying ? "入账中…" : (payMethod === 'credit' ? '确认挂账' : '确认付款') }}
         </button>
         <button v-else type="button" class="d-btn d-btn-p mob-pay-btn" :disabled="paying || !mixedHasInput" @click="confirmMixed">
-          {{ paying ? "入账中…" : (payMethod === 'credit' ? '确认挂账' : '确认入账') }}
+          {{ paying ? "入账中…" : (payMethod === 'credit' ? '确认挂账' : '确认付款') }}
         </button>
       </div>
       <div class="mob-spacer"></div>
@@ -1169,7 +1277,6 @@ const fmtPrice = (v: string | number) => {
 .desk-root { background: var(--board); min-height: calc(100vh - 1px); }
 .desk-page { padding-bottom: 28px; }
 .desk-topbar { margin-bottom: 20px; }
-.desk-summary-chip { font-size: 13px; color: var(--ink-2); background: var(--surface); padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); }
 
 .cols {
   display: grid;
@@ -1276,6 +1383,7 @@ const fmtPrice = (v: string | number) => {
 .remark-input { margin-top: 8px; }
 .remark-chips { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .remark-chip { min-height: 28px; height: 28px; font-size: 12px; }
+.chip-on { background: #e6f0e8 !important; border-color: var(--pine) !important; color: var(--pine) !important; font-weight: 600; }
 
 .total-break { margin-top: 12px; font-size: 13px; color: var(--ink-2); }
 .tb-row { display: flex; justify-content: space-between; padding: 2px 0; }
@@ -1313,11 +1421,12 @@ const fmtPrice = (v: string | number) => {
 .mob-search { width: 100%; box-sizing: border-box; }
 .mob-group-chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 6px; }
 .mob-group-chips .u-chip { flex-shrink: 0; height: 32px; font-size: 12px; }
-.mob-cat-scroll { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px; }
-.mob-cat-chip { flex-shrink: 0; }
-.mob-all-cats { display: flex; flex-wrap: wrap; gap: 6px; border-top: 1px dashed var(--line-soft); padding-top: 8px; }
-.mob-cat-mini { border: 1px solid var(--line); background: var(--surface-soft); color: var(--ink-2); border-radius: 8px; font-size: 12px; min-height: 32px; padding: 0 10px; cursor: pointer; }
-.mob-cat-mini.on { border-color: var(--pine); color: var(--pine); background: var(--pine-tint); font-weight: 600; }
+.mob-cat-scroll {
+  display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px;
+  mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+}
+.mob-cat-chip { flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .mob-weigh { padding: 14px; margin-bottom: 10px; }
 .mob-weigh .amount { font-size: 44px; }
 .mob-line-amt { margin-left: auto; font-size: 15px; font-weight: 700; color: var(--pine); }
@@ -1358,8 +1467,17 @@ const fmtPrice = (v: string | number) => {
 .mixed-big-input { width: 100%; box-sizing: border-box; font-size: 36px; font-weight: 700; font-family: var(--serif); border: 1px solid var(--hairline); border-radius: var(--r-sm); padding: 12px 14px; background: #fff; color: var(--ink); font-variant-numeric: tabular-nums; min-height: 64px; }
 .mixed-big-input:focus { outline: none; border-color: var(--pine); box-shadow: 0 0 0 3px rgba(47, 93, 58, 0.12); }
 .ref-price-bar { margin-top: 16px; background: var(--pine-tint); color: var(--pine-deep); border-radius: var(--r-sm); padding: 11px 14px; font-size: 13px; }
-.mixed-steps-hint { margin-top: 12px; font-size: 13px; color: var(--ink-2); }
-.mixed-steps-hint b { display: inline-flex; width: 20px; height: 20px; border-radius: 50%; background: var(--pine); color: #fff; align-items: center; justify-content: center; font-size: 12px; margin: 0 3px; }
+.mixed-guide-card {
+  margin-top: 14px; background: var(--surface-soft); border: 1px solid var(--line-soft);
+  border-radius: var(--r-md); padding: 14px 16px;
+}
+.mixed-guide-steps { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.mixed-guide-steps b { color: var(--pine); margin-right: 4px; }
+.mixed-guide-note { margin-top: 8px; font-size: 13px; color: var(--ink-2); line-height: 1.6; }
+.mix-bill-hint { padding: 14px 0; font-size: 13px; color: var(--ink-3); }
+.mob-cust-edit { padding: 12px 14px; margin-bottom: 10px; }
+.mob-cust-edit .col-head-sm { display: block; margin-bottom: 8px; }
+.credit-phone-hint { margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--danger); }
 .mix-bill-preview { padding: 10px 0 12px; border-bottom: 1px solid var(--hairline-soft); }
 .mix-bill-preview .bill-row { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; }
 .mixed-cust-inputs { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }

@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "query": "全量修复管理端与小程序端 UX/排版/视觉/交互清单问题并清理开发库测试残留数据（0.26.0）",
+  "task_id": "20261223T172344-ux-0-26-0-87d902ef",
+  "contract": {
+    "task_id": "20261223T172344-ux-0-26-0-87d902ef",
+    "required_kinds": [
+      "current_control",
+      "active_decision",
+      "open_risk"
+    ],
+    "max_age_days": {
+      "active_decision": 180,
+      "open_risk": 30
+    },
+    "max_cards": 6,
+    "token_budget": 6000,
+    "missing_policy": "block_for_p1_p0"
+  },
+  "l0": {
+    "git_head": "4ed6abbc4fd0aa6e4f938ee432c957c411a573df"
+  },
+  "l1_files": [
+    {
+      "path": "PRODUCT_SPEC.md",
+      "hash": "fb6223461a538cf29daf645fe8d839699495708c8d666d301d505fddfe9af2d2",
+      "authority": "L1"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "hash": "f84d182770dda0be9ce16cf9fa60eba946bc5b1bdf0a0232d48c26aee175c140",
+      "authority": "L1"
+    },
+    {
+      "path": "TASKS.md",
+      "hash": "980972af8d22f57b434e3d1b81b5f09184fbaca29579e05fd4ea9420ca35dc1d",
+      "authority": "L1"
+    }
+  ],
+  "project_memory": {
+    "path": "20_projects/active/waste-recycling/project.memory.md",
+    "hash": "12287ff811080ec1939f87fe9461734e968c26d42fc0e6176974e73f68af25c5",
+    "trust_state": "trusted"
+  },
+  "cards": [],
+  "missing": [
+    "active_decision",
+    "open_risk"
+  ],
+  "conflicts": [],
+  "status": "missing",
+  "context": "# OTW Context Pack\n- query: 全量修复管理端与小程序端 UX/排版/视觉/交互清单问题并清理开发库测试残留数据（0.26.0）\n- status: missing\n- token_budget: 6000\n- L1 controls: PRODUCT_SPEC.md@fb6223461a53, ARCHITECTURE.md@f84d182770dd, TASKS.md@980972af8d22\n- project_memory: 20_projects/active/waste-recycling/project.memory.md@12287ff81108 [trusted]\n- PRODUCT_SPEC.md: Must have（V1，已全部落地，2026-12-08）：\n- ARCHITECTURE.md: - TODO: document project runtime and framework shape.\n- TASKS.md: - 刀 5（0.25.0）赊账欠款、混装一口价收购与拆包、80mm 小票打印与微信订阅通知闭环已完成并提交前收口（见下方 Done）。下一步：微信开发者工具原生编译冒烟与用户实机验收（见 Next）。\n- project_memory excerpt: - 2026-12-23：刀 1–刀 5（0.21.0–0.25.0）全部完成。刀 5 落地赊账欠款、混装一口价拆包、80mm 小票与订阅通知（pytest 271 / vitest 111 / 18 mjs / 隔离 verify 全过，6 个 U1 closed）。验收只看测试+构建+真实截图（严禁任何 review 动作）。\n",
+  "budget": {
+    "limit": 6000,
+    "used": 299,
+    "max_cards": 6
+  },
+  "excluded": [],
+  "dropped": [],
+  "degradation": "missing",
+  "generated_at": "2026-12-23T09:23:53.793541+00:00",
+  "content_hash": "d5cd6891b33d46aba8120267628208dd8ea97fcd21b0dc534de6140c66cd942a"
+}

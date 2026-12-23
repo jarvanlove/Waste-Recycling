@@ -39,8 +39,8 @@
           <view class="credit-tip">{{credit.hasDebt ? "有未结欠款，请与站长线下结清" : "暂无未结欠款"}}</view>
         </view>
         <view class="credit-r">
-          <view class="serif credit-amt {{credit.hasDebt ? 'credit-owe' : 'credit-zero'}}">{{credit.balanceText}}</view>
-          <view class="credit-toggle">{{creditOpen ? "收起明细" : "往来明细"}}</view>
+          <text wx:if="{{credit.hasDebt}}" class="serif credit-amt credit-owe">{{credit.balanceText}}</text>
+          <text class="credit-toggle">{{creditOpen ? "收起明细" : "往来明细"}} ›</text>
         </view>
       </view>
       <view wx:if="{{creditOpen}}" class="credit-detail">
@@ -63,7 +63,7 @@
         <text class="st-title">联系{{site.name}}站点</text>
         <text class="st-hours">{{hoursShort}}</text>
       </view>
-      <view class="st-addr">{{site.addr}}</view>
+      <view wx:if="{{site.addr}}" class="st-addr">{{site.addr}}</view>
       <view class="st-phone" wx:if="{{site.phone}}" user-select="true">{{site.phone}}</view>
       <view class="st-btns">
         <view class="btn btn-s st-btn" bindtap="onCallSite">

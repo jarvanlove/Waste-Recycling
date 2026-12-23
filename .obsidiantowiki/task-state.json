@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "task_id": "20261223T150944-0-25-0-a72deee6",
-  "task": "0.25.0 赊账欠款/混装拆包/小票打印/订阅通知闭环",
+  "task_id": "20261223T172344-ux-0-26-0-87d902ef",
+  "task": "全量修复管理端与小程序端 UX/排版/视觉/交互清单问题并清理开发库测试残留数据（0.26.0）",
   "intent": "code_change",
   "status": "investigating",
   "risk": {
@@ -11,16 +11,18 @@
   },
   "baseline": {
     "is_git_repository": true,
-    "branch": "feat/0.24.0-admin-ui",
-    "head": "07577eac8d6c7518636667b02f74b48b67e040fa",
+    "branch": "feat/0.25.0-business-loop",
+    "head": "4ed6abbc4fd0aa6e4f938ee432c957c411a573df",
     "tracked_modified": [
-      ".obsidiantowiki/task-state.json"
+      "admin/src/views/SettingsView.vue",
+      "miniprogram/config.js"
     ],
     "untracked": [],
     "path_hashes": {
-      ".obsidiantowiki/task-state.json": "e784816b944ad4a8a5ad41555852cfc63c2b77f25b402ecfb440544aef36bc51"
+      "admin/src/views/SettingsView.vue": "497b01e1f434260065d9b1a6c04bb02f9c4f5c67aea7d93b8910a81282769c08",
+      "miniprogram/config.js": "c3e8380e5d3aef49aac39a7a13c6df6efc6b53955e1e8a643d8255599e73efbc"
     },
-    "captured_at": "2026-12-23T15:09:44+08:00"
+    "captured_at": "2026-12-23T17:23:44+08:00"
   },
   "acceptance": [],
   "scope": {
@@ -42,7 +44,7 @@
       "stable_key": "initial-project-snapshot",
       "summary": "Initial project snapshot: 8 governed control files are present.",
       "evidence_refs": [
-        "git:07577eac8d6c7518636667b02f74b48b67e040fa",
+        "git:4ed6abbc4fd0aa6e4f938ee432c957c411a573df",
         "control:PRODUCT_SPEC.md",
         "control:ARCHITECTURE.md",
         "control:TASKS.md",
@@ -56,17 +58,17 @@
     }
   ],
   "timestamps": {
-    "created_at": "2026-12-23T15:09:44+08:00",
-    "updated_at": "2026-12-23T15:09:44+08:00",
-    "status_changed_at": "2026-12-23T15:09:44+08:00"
+    "created_at": "2026-12-23T17:23:44+08:00",
+    "updated_at": "2026-12-23T17:23:53+08:00",
+    "status_changed_at": "2026-12-23T17:23:44+08:00"
   },
   "history": [
     {
       "from": "detected",
       "to": "investigating",
       "reason": "task detected",
-      "at": "2026-12-23T15:09:44+08:00"
+      "at": "2026-12-23T17:23:44+08:00"
     }
   ],
-  "context_receipt": "C:\\Work\\note\\CursorWorkSpace\\Waste-Recycling\\.obsidiantowiki\\context-receipts\\20261223T150944-0-25-0-a72deee6.json"
+  "context_receipt": "C:\\Work\\note\\CursorWorkSpace\\Waste-Recycling\\.obsidiantowiki\\context-receipts\\20261223T172344-ux-0-26-0-87d902ef.json"
 }

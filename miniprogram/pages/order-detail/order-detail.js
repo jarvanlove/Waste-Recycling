@@ -116,6 +116,10 @@ Page({
       });
   },
 
+  goSellAgain() {
+    wx.navigateTo({ url: "/pages/sell/sell" });
+  },
+
   onCallSite() {
     callSitePhone(this.data.site && this.data.site.phone);
   },

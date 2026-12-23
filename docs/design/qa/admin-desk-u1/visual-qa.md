@@ -1,37 +1,23 @@
-# Visual QA Report: admin-desk-u1（0.25.0 增量：赊账挂账、混装一口价与 80mm 小票）
+# Visual QA Report: admin-desk-u1
 
 ## Verdict
 - Release: **Pass**
-- 保留刀 4 已验收的品类称重与手机称重主骨架（`a5-desk.png`、`a5b-desk-paid.png`），本刀新增「赊账挂账」支付方式、「按品类称重 / 混装一口价」模式开关、混装一口价录入与入账、80mm 小票预览与 `@media print` 打印版式。
-- 环境同刀 5 隔离托架（1440×900 与 390×844），0 pageerror。
+- 对照方向：Approved Golden `design-demos/polish-v1/admin.html`（`dir-1-liubai-trust` baseline 不变）
 
-## Golden 对照
-| 对照 Golden | 0.25.0 实现要点 | 结论 |
-|---|---|---|
-| Golden a5（称重台） | 顶栏右侧浅底胶囊模式分段开关（白色激活块），「赊账挂账」第三项 radio 与微信/现金并列；挂账回执「已挂账（赊账未付）」+ 赭色「欠款」徽标 | 一致 |
-| Golden a5m（混装一口价） | 两张大数字输入卡（总重 kg / 一口价元）+ 参考均价条（明示「仅展示，不反算乘法」）+ 右侧本单明细抹零、客户信息与付款卡 | 一致 |
-| Golden a9（小票） | 回执下方 304px 热敏小票预览（仓笑店名、地址电话、单号、日期、明细、原价、抹零、实付/赊账应付大字、欠款提示）+「打印 80mm 小票」按钮 | 一致 |
+## 修复核对清单
+- 抹零金额输入实测粘贴/输入 `37.019999999999996` 被限制为 `37.01`（最多两位小数），输入 `5` 失焦后自动格式化为 `5.00`，受控回写 DOM 不会出现显示与状态不同步。
+- 抹零 chips 明确分「抹零金额」（改金额）与「议价说明（只记备注不改金额）」（可开关不重复叠加 `.chip-on`）两组，语义不再混淆；合计明细行仅在实际优惠 > 0 时显示 `.tb-row.disc`；桌面右上重复的「今日已付」胶囊已移除。
+- 混装一口价模式副标题随模式切换，空输入不再渲染「¥0.00 / ¥0.00kg」假明细（实测 `hasZeroMixRow=False`），改显灰字引导 + 3 步说明卡（实测 `hasStepCard=True`）。
+- 手机端移除 12 格全品类弹层改横滑带（带右渐隐遮罩与两位小数价签）+ 大类过滤 + 搜索，新增支付栏上方客户姓名/手机号卡 `.mob-cust-edit`（赊账提示填手机号），手机「混装」主按钮文案改「确认付款」。
+- 全局禁用主按钮统一 `#5a7a63` 实底白字（对比 4.77:1），不再用半透明灰白字。
 
-## 实测业务与打印证据
-- 赊账校验：未填 11 位手机号拦截；填写 `13755556666` 后挂账成功，回执标题 `已挂账（赊账未付）`，小票含「本次赊账未付 ¥7.20，已记入客户欠款，请线下核对结清」。
-- 混装精确金额：`33.33 kg / 一口价 66.66 / 抹到整元 0.66` 实付 `66.00`（OrderItem.amount 存精确原价，无乘法舍入误差）；回执 `实付 ¥ 66.00（微信转账）`。
-- 打印：`printButtonInvokesWindowPrint = True`；`emulate_media("print")` 下打印区宽 `272px`（=72mm），侧栏 `display=none`，`a9-print-80mm.png` 为打印态小票本体实拍。
-- 移动端：`resetOrder` 自动复位结算方式避免下一单误挂账；手机明细抽屉内补散客称呼/手机号输入使手机赊账闭环可走通；已挂账后底栏显示「已挂账 ¥X」。
+## 固定视口与关键几何实测（Playwright，真实后端 + 隔离临时库 dist 托管）
+| 场景 | innerWidth | docScrollWidth | <12px 文字元素数 | 原生 select/number/search 数 |
+|---|---:|---:|---:|---:|
+| desk_default | 1440 | 1440 | 0 | 0 |
+| desk_mixed_empty | 1440 | 1440 | 0 | 0 |
+| desk_mob | 390 | 390 | 0 | 0 |
 
-## P0 / P1 / P2
-- P0: None / P1: None / P2: None
-
-## Evidence Reviewed
-- `docs/design/qa/admin-desk-u1/a5-desk.png`
-- `docs/design/qa/admin-desk-u1/a5b-desk-paid.png`
-- `docs/design/qa/admin-desk-u1/a5c-desk-credit-1440.png`
-- `docs/design/qa/admin-desk-u1/a5m-mixed-desk-1440.png`
-- `docs/design/qa/admin-desk-u1/a5m2-mixed-receipt-1440.png`
-- `docs/design/qa/admin-desk-u1/a9-desk-credit-receipt-1440.png`
-- `docs/design/qa/admin-desk-u1/a9-print-80mm.png`
-- `docs/design/qa/admin-desk-u1/a5m-mixed-desk-390.png`
-- `docs/design/qa/admin-desk-u1/a5m-bill-credit-390.png`
-- `docs/design/qa/admin-desk-u1/a9m-credit-receipt-390.png`
-
-## Required Follow-up
-- 无
+## 打磨环
+1. 修前抹零框直接浮点原样显示 `37.019999999999996`、议价 chips 点了会改实付金额；限制两位小数+分组 chips 后重拍验证。
+2. 修前手机选品有重复 12 格弹层且手机称重无法当场补客户电话导致赊账受阻；精简为横滑+搜索并补客户卡后重拍 390 验证。

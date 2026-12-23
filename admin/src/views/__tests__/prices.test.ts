@@ -30,6 +30,17 @@ vi.mock("../../api/prices", () => ({
   })),
   fetchChanges: vi.fn().mockResolvedValue([
     { category_name: "纸板", old_price: "0.70", new_price: "0.80", changed_at: "2026-12-02T08:30:00" },
+    { category_name: "铜", old_price: "40.00", new_price: "38.00", changed_at: "2026-12-02T09:00:00" },
+    { category_name: "旧空调", old_price: "150.00", new_price: "150.00", changed_at: "2026-12-02T09:30:00" },
+    { category_name: "报纸", old_price: "0.50", new_price: "0.55", changed_at: "2026-12-02T10:00:00" },
+    { category_name: "铝", old_price: "12.00", new_price: "11.50", changed_at: "2026-12-02T10:30:00" },
+    { category_name: "冰箱", old_price: "200.00", new_price: "220.00", changed_at: "2026-12-02T11:00:00" },
+    { category_name: "洗衣机", old_price: "180.00", new_price: "170.00", changed_at: "2026-12-02T11:30:00" },
+    { category_name: "书本", old_price: "0.60", new_price: "0.60", changed_at: "2026-12-02T12:00:00" },
+    { category_name: "不锈钢", old_price: "8.00", new_price: "8.50", changed_at: "2026-12-02T12:30:00" },
+    { category_name: "铁", old_price: "2.00", new_price: "1.90", changed_at: "2026-12-02T13:00:00" },
+    { category_name: "电风扇", old_price: "90.00", new_price: "95.00", changed_at: "2026-12-02T13:30:00" },
+    { category_name: "塑料瓶", old_price: "1.20", new_price: "1.10", changed_at: "2026-12-02T14:00:00" },
   ]),
 }));
 
@@ -47,7 +58,7 @@ describe("PricesView 行内批量改价（保存即生效、无发布按钮）",
     await flushPromises();
     const text = wrapper.text();
     expect(text).toContain("今日价目");
-    expect(text).toContain("当前执行 12月2日 价目");
+    expect(text).toContain("今日沿用 12月2日 价目 · 改价即生效");
     expect(text).not.toContain("发布今日价目");
     expect(text).not.toContain("待发布");
     expect(text).toContain("纸板");
@@ -135,8 +146,68 @@ describe("PricesView 行内批量改价（保存即生效、无发布按钮）",
     expect(wrapper.findAll(".row-mod").length).toBe(0);
   });
 
-  it("mobile mode renders card list editing instead of desktop table", async () => {
-    const origMM = window.matchMedia;
+  it("保存条仅在有未保存修改时渲染，避免遮挡首屏末行", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    // 初始无改动：不渲染吸底保存条
+    expect(wrapper.find(".save-bar").exists()).toBe(false);
+
+    await wrapper.findAll(".price-inline-input")[0].setValue("0.90");
+    expect(wrapper.find(".save-bar").exists()).toBe(true);
+
+    // 放弃修改后消失
+    await wrapper.findAll("button").find((b) => b.text() === "放弃修改")!.trigger("click");
+    expect(wrapper.find(".save-bar").exists()).toBe(false);
+
+    // 保存成功后消失，且生效徽记切为「今日价已更新」
+    await wrapper.findAll(".price-inline-input")[0].setValue("0.90");
+    await wrapper.findAll("button").find((b) => b.text().includes("保存全部修改"))!.trigger("click");
+    await flushPromises();
+    expect(wrapper.find(".save-bar").exists()).toBe(false);
+    expect(wrapper.text()).toContain("今日价已更新 12月3日 · 改价即生效");
+  });
+
+  it("调价记录：默认每页 10 条并支持翻页", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.findAll(".record-row").length).toBe(10);
+    expect(wrapper.find("[data-test='record-count']").text()).toBe("共 12 条 · 当前显示 10 条");
+    expect(wrapper.find("[data-test='record-page-info']").text()).toContain("第 1 / 2 页");
+
+    await wrapper.findAll("button").find((b) => b.text() === "下一页")!.trigger("click");
+    expect(wrapper.findAll(".record-row").length).toBe(2);
+    expect(wrapper.find("[data-test='record-count']").text()).toBe("共 12 条 · 当前显示 2 条");
+
+    await wrapper.findAll("button").find((b) => b.text() === "上一页")!.trigger("click");
+    expect(wrapper.findAll(".record-row").length).toBe(10);
+  });
+
+  it("调价记录：按涨价/降价 chips 与品类名关键字筛选", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+
+    await wrapper.findAll(".record-chips button").find((b) => b.text() === "涨价")!.trigger("click");
+    expect(wrapper.find("[data-test='record-count']").text()).toBe("共 5 条 · 当前显示 5 条");
+
+    await wrapper.findAll(".record-chips button").find((b) => b.text() === "降价")!.trigger("click");
+    expect(wrapper.find("[data-test='record-count']").text()).toBe("共 5 条 · 当前显示 5 条");
+
+    // 方向 + 关键字叠加：降价里搜「铜」只剩 1 条
+    await wrapper.find('input[aria-label="按品类名筛选调价记录"]').setValue("铜");
+    expect(wrapper.find("[data-test='record-count']").text()).toBe("共 1 条 · 当前显示 1 条");
+    expect(wrapper.text()).toContain("¥40.00 → ¥38.00");
+
+    // 无匹配时保留空态提示
+    await wrapper.find('input[aria-label="按品类名筛选调价记录"]').setValue("不存在");
+    expect(wrapper.find("[data-test='record-empty']").text()).toContain("没有符合条件的调价记录");
+
+    // 清空关键字 + 切回全部：回到 12 条
+    await wrapper.find('input[aria-label="按品类名筛选调价记录"]').setValue("");
+    await wrapper.findAll(".record-chips button").find((b) => b.text() === "全部")!.trigger("click");
+    expect(wrapper.find("[data-test='record-count']").text()).toBe("共 12 条 · 当前显示 10 条");
+  });
+
+  it("mobile mode renders card list editing instead of desktop table", async () => {    const origMM = window.matchMedia;
     window.matchMedia = ((q: string) => ({
       matches: q.includes("max-width: 768px"), media: q, onchange: null,
       addListener: () => {}, removeListener: () => {},

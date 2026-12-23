@@ -13,8 +13,7 @@
         <text class="hero-amt-label">{{view.totalLabel}}</text>
         <text class="serif hero-amt">{{view.totalText}}</text>
       </view>
-      <view wx:if="{{view.settledTimeText}}" class="hero-foot">结算时间　{{view.settledTimeText}}</view>
-      <view class="hero-foot">按称重当日价目结算</view>
+      <view class="hero-foot">{{view.settledTimeText ? "结算 " + view.settledTimeText + " · " : ""}}按当日价目结算</view>
     </view>
 
     <view wx:elif="{{view.isCancel}}" class="hero hero-cancel">
@@ -156,10 +155,10 @@
         <image class="ic-sm" src="{{icons.phone}}" mode="aspectFit" /> 联系站长
       </view>
       <view wx:if="{{view.canCancel}}" class="btn btn-o foot-btn" bindtap="onCancel">取消订单</view>
-      <view wx:elif="{{!view.isCancel}}" class="btn btn-o foot-btn" bindtap="onCallSite">联系站长改期</view>
+      <view wx:elif="{{view.isCancel}}" class="btn btn-p foot-btn" bindtap="goSellAgain">再卖一单</view>
     </block>
   </view>
 
-  <!-- 离屏 canvas 用于绘制 750px 宽结算单图片 -->
+  <!-- 隐藏画布：视口内零透明小尺寸节点，绘制缓冲与导出仍为 750px 宽，避免原生 canvas 负坐标离屏穿透 -->
   <canvas type="2d" id="receiptCanvas" class="receipt-canvas"></canvas>
 </view>

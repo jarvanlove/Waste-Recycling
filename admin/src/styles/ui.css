@@ -40,6 +40,8 @@
 .d-btn:active:not(:disabled) { filter: brightness(0.95); }
 .d-btn:disabled { opacity: 0.55; }
 .d-btn-p { background: var(--pine-grad); color: #fff; box-shadow: var(--pine-shadow); }
+/* 主按钮禁用态：实色松绿（#5a7a63 对 #fff 对比度 4.77:1 ≥ 4.5:1），不用半透明灰 */
+.d-btn-p:disabled { background: #5a7a63; opacity: 1; color: #fff; cursor: not-allowed; box-shadow: none; }
 .d-btn-o { background: var(--surface); color: var(--ink); border-color: var(--line); }
 .d-btn-danger-o { background: #fff; color: var(--danger); border-color: rgba(168, 55, 43, 0.35); }
 

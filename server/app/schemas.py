@@ -558,6 +558,7 @@ class CategoryOut(BaseModel):
     has_refs: bool
     child_count: int
     unit: str = "kg"
+    is_system: bool = False
 
 
 class CategoriesTreeOut(BaseModel):

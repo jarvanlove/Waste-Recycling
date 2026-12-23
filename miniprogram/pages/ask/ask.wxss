@@ -52,7 +52,7 @@
 
 .input-bar {
   background: var(--paper); border-top: 2rpx solid var(--line-soft);
-  padding: 18rpx 32rpx 24rpx; display: flex; align-items: center; gap: 18rpx;
+  padding: 14rpx 24rpx calc(20rpx + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 18rpx;
 }
 .input-pill {
   flex: 1; background: #ffffff; border: 2rpx solid var(--line);

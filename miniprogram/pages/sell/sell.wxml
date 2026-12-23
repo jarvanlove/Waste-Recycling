@@ -1,13 +1,4 @@
 <view class="page">
-  <!-- 顶部醒目错误卡（m4）：第 1/2 步都常驻 -->
-  <view wx:if="{{errorMsg}}" class="m-card err-banner">
-    <view class="err-head">
-      <image class="ic" src="{{icons.alert}}" mode="aspectFit" />
-      <text class="err-title">{{errorTitle}}</text>
-    </view>
-    <view class="err-body">{{errorMsg}}</view>
-  </view>
-
   <!-- 第 1 步：选品类 -->
   <view wx:if="{{step === 1}}" class="body step1">
     <view class="seg mode-seg">
@@ -40,7 +31,9 @@
     <view wx:elif="{{rows.length === 0}}" class="state-box">该分类今日暂无价目</view>
 
     <view wx:else class="m-card list-card">
-      <view wx:for="{{rows}}" wx:for-item="p" wx:key="category_id" class="item-block {{p.on ? 'item-on' : ''}}">
+      <block wx:for="{{rows}}" wx:for-item="p" wx:key="key">
+      <view wx:if="{{p.isGroup}}" class="group-title-row">{{p.groupTitle}}</view>
+      <view wx:else class="item-block {{p.on ? 'item-on' : ''}}">
         <view class="item-main" data-id="{{p.category_id}}" bindtap="onToggle">
           <view class="check-box {{p.on ? 'check-on' : ''}}">
             <image wx:if="{{p.on}}" class="check-ic" src="{{icons.check}}" mode="aspectFit" />
@@ -67,6 +60,7 @@
           <text class="qty-sub">{{p.sub}}</text>
         </view>
       </view>
+      </block>
     </view>
 
     <view class="step-hint">点数字可直接改重量，± 每次调 0.5kg</view>
@@ -130,7 +124,7 @@
 
         <view class="paste-bar">
           <image class="ic-sm" src="{{icons.copy}}" mode="aspectFit" />
-          <text class="paste-txt">粘贴微信里的整段地址，自动拆手机号</text>
+          <text class="paste-txt">粘贴微信地址，自动拆手机号</text>
           <view class="paste-btn" bindtap="onPasteAddress">一键粘贴</view>
         </view>
 
@@ -138,7 +132,6 @@
           <image class="ic-sm" src="{{icons.pin}}" mode="aspectFit" />
           <input class="plain-input" placeholder="小区、楼栋、门牌号（如 3 栋 2 单元 502）" value="{{address}}" bindinput="onAddressInput" />
         </view>
-        <view wx:if="{{errorField === 'address'}}" class="field-err-msg">请填写详细上门地址</view>
 
         <view class="two-col">
           <view class="col-name">
@@ -147,7 +140,6 @@
             </view>
           </view>
           <view class="col-phone">
-            <view wx:if="{{errorField === 'contact_phone'}}" class="phone-label-err">联系手机号 *</view>
             <view class="input-wrap {{errorField === 'contact_phone' ? 'field-err' : ''}}">
               <image class="ic-sm" src="{{icons.phone}}" mode="aspectFit" />
               <input
@@ -159,7 +151,6 @@
                 bindinput="onPhoneInput"
               />
             </view>
-            <view wx:if="{{errorField === 'contact_phone'}}" class="field-err-msg">手机号未填写或格式不对，请核对 11 位数字</view>
           </view>
         </view>
       </view>
@@ -193,7 +184,6 @@
             <view class="slot-s">{{item.subText}}</view>
           </view>
         </view>
-        <view wx:if="{{errorField === 'time_slot'}}" class="field-err-msg">{{errorMsg || '该时段已过，请选择其他时间'}}</view>
       </view>
 
       <view class="m-card form-card">
@@ -216,9 +206,10 @@
 
   <!-- 底部固定操作栏 -->
   <view class="footer-bar">
-    <view wx:if="{{errorSummary}}" class="foot-err">
+    <view wx:if="{{errorMsg}}" class="foot-err-banner" role="alert">
       <image class="ic-xs" src="{{icons.alert}}" mode="aspectFit" />
-      <text>{{errorSummary}}</text>
+      <text class="foot-err-txt">{{errorMsg}}</text>
+      <view class="foot-err-close" bindtap="clearError" aria-label="关闭提示">×</view>
     </view>
     <view wx:if="{{step === 1}}" class="chips-wrap">
       <text
@@ -231,7 +222,7 @@
     </view>
     <view wx:if="{{step === 1}}" class="foot-row">
       <view class="foot-info">
-        <view class="foot-sum">已选 {{pickedCount}} 项　<text class="muted">预估</text></view>
+        <view class="foot-sum">已选 {{pickedCount}} 项　<text class="muted">{{total === "0.00" ? "填估重算价" : "预估"}}</text></view>
         <view class="serif foot-total">¥{{total}}</view>
       </view>
       <view class="btn btn-p next-btn {{!canSubmit ? 'btn-dim' : ''}}" bindtap="onNext">下一步：填预约 ›</view>

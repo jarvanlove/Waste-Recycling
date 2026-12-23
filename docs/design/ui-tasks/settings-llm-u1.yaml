@@ -1,10 +1,10 @@
 schema_version: 1
 id: settings-llm-u1
-title: 设置页「问一问引擎」区块（0.13.0）：供应商自绘 radio + 主备模型输入 + 建议 chips + 自动刷新自绘 switch
+title: 设置-问一问引擎（去套餐字样、自绘 radio 与松绿开关、主次按钮同规格、自绘状态通知）
 ui_level: U1
 stage: closed
 created_at: '2026-12-09T00:00:00+08:00'
-updated_at: '2026-12-23T14:49:08+08:00'
+updated_at: '2026-12-23T18:05:52+08:00'
 scope:
   routes: []
   states:
@@ -14,12 +14,12 @@ scope:
   - error
   viewports:
   - 1440x900
-  - 390x844
 design_authority:
   owner: 用户本人
   sources:
   - design-demos/polish-v1/admin.html
   - design-demos/direction-approved.md
+  - design-demos/polish-v1/shots/final/a9.png
   approved_direction: dir-1-liubai-trust
 visual_direction:
   id: dir-1-liubai-trust
@@ -45,14 +45,14 @@ approvals:
   release: approved
 evidence:
   screenshots:
-  - docs/design/qa/settings-llm-u1/s3-settings-llm.png
+  - docs/design/qa/settings-llm-u1/026-settings-llm-1440.png
   visual_qa_report: docs/design/qa/settings-llm-u1/visual-qa.md
   accessibility_reports:
   - docs/design/qa/settings-llm-u1/accessibility.md
   notes:
-  - at: '2026-12-23T14:49:07+08:00'
-    note: 0.24.0 按批准 Golden（polish-v1 admin.html）落地；隔离临时库+真实后端+Playwright 实拍，vitest
-      103 全绿、build 通过、全部 390 页面 scrollWidth=390
+  - at: '2026-12-23T18:05:51+08:00'
+    note: 0.26.0 双端 UX 清单全量修复；隔离临时库+真实后端 Playwright 实拍，vitest / MP 19 mjs / 后端 pytest
+      全绿，375 与 390 视口无横向溢出、无 <12px 文字、底栏避让 Home 安全区
 requirements:
   requires_ui_contract: true
   requires_direction_approval: false

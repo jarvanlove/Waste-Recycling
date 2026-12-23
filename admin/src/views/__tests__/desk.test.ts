@@ -521,11 +521,11 @@ describe("DeskView 原型结构", () => {
     expect((wrapper.find(".discount-input").element as HTMLInputElement).value).toBe("0.32");
     expect(wrapper.text()).toContain("16.00"); // 实付抹零后
 
+    // 非法字符与超长小数被输入过滤即时拦截，无法形成非法抹零
     await wrapper.find(".discount-input").setValue("abc");
-    await wrapper.findAll("button").find((b) => b.text() === "确认付款")!.trigger("click");
-    await flushPromises();
-    expect(createSettlement).not.toHaveBeenCalled(); // 非法抹零拦截
-    expect(wrapper.text()).toContain("优惠金额");
+    expect((wrapper.find(".discount-input").element as HTMLInputElement).value).toBe("");
+    await wrapper.find(".discount-input").setValue("37.019999999999996");
+    expect((wrapper.find(".discount-input").element as HTMLInputElement).value).toBe("37.01");
 
     await wrapper.find(".discount-input").setValue("0.32");
     await wrapper.find(".remark-input").setValue("老顾客抹零");
@@ -586,6 +586,105 @@ describe("DeskView 原型结构", () => {
       await payBtns[0].trigger("click");
       await flushPromises();
       expect(createSettlement).toHaveBeenCalledTimes(1);
+      wrapper.unmount();
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
+  });
+
+  it("formats discount on blur: integer gets two decimals, empty stays empty", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const input = wrapper.find(".discount-input");
+    await input.setValue("5");
+    await input.trigger("blur");
+    expect((wrapper.find(".discount-input").element as HTMLInputElement).value).toBe("5.00");
+
+    await wrapper.find(".discount-input").setValue("");
+    await wrapper.find(".discount-input").trigger("blur");
+    expect((wrapper.find(".discount-input").element as HTMLInputElement).value).toBe("");
+  });
+
+  it("hides the 抹零优惠 total row when discount is zero", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.find(".tb-row.disc").exists()).toBe(false);
+    await wrapper.find(".big-input").setValue("2");
+    await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
+    expect(wrapper.find(".tb-row.disc").exists()).toBe(false); // 零优惠不占行
+
+    await wrapper.find(".discount-input").setValue("0.5");
+    expect(wrapper.find(".tb-row.disc").exists()).toBe(true);
+  });
+
+  it("toggles 议价说明 chips with a selected highlight and no duplicates", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find(".big-input").setValue("2");
+    await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
+
+    const chip = () => wrapper.findAll(".remark-chip").find((c) => c.text() === "杂质偏多")!;
+    await chip().trigger("click");
+    expect((wrapper.find(".remark-input").element as HTMLInputElement).value).toBe("杂质偏多");
+    expect(chip().classes()).toContain("chip-on");
+
+    await chip().trigger("click"); // 再点同一原因取消
+    expect((wrapper.find(".remark-input").element as HTMLInputElement).value).toBe("");
+    expect(chip().classes()).not.toContain("chip-on");
+
+    await chip().trigger("click");
+    await wrapper.findAll(".remark-chip").find((c) => c.text() === "老主顾价")!.trigger("click");
+    expect((wrapper.find(".remark-input").element as HTMLInputElement).value).toBe("杂质偏多 老主顾价");
+  });
+
+  it("drops the duplicate topbar chip and switches subtitle/guide by mode", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    // 右上「今日已付」胶囊已移除，今日摘要只在右下卡
+    expect(wrapper.find(".desk-summary-chip").exists()).toBe(false);
+    expect(wrapper.find(".summary").exists()).toBe(true);
+    expect(wrapper.text()).toContain("今日摘要");
+
+    await wrapper.findAll(".mode-btn").find((b) => b.text() === "混装一口价")!.trigger("click");
+    expect(wrapper.text()).toContain("整包估重谈一口价，入账后可在「库存 → 混装批次」拆包分拣");
+    expect(wrapper.text()).not.toContain("今日价 ·");
+    expect(wrapper.text()).toContain("确认付款入账");
+    // 未输入时右栏不渲染假明细行与假参考均价
+    expect(wrapper.text()).toContain("输入总重与一口价后自动计算明细与参考均价");
+    expect(wrapper.text()).not.toContain("混装统货（待分拣）");
+    expect(wrapper.find(".ref-price-bar").exists()).toBe(false);
+
+    await wrapper.find('input[aria-label="混装总重量"]').setValue("20");
+    await wrapper.find('input[aria-label="混装一口价金额"]').setValue("66.66");
+    expect(wrapper.text()).toContain("混装统货（待分拣）");
+    expect(wrapper.text()).toContain("3.33"); // 66.66/20 参考均价
+    expect(wrapper.find(".ref-price-bar").exists()).toBe(true);
+    // 混装模式同样保留右下今日摘要
+    expect(wrapper.find(".summary").exists()).toBe(true);
+  });
+
+  it("mobile: flattens category picker to search/group chips/price band and shows walk-in card above pay bar", async () => {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes("max-width: 768px"), media: q, onchange: null,
+      addListener: () => {}, removeListener: () => {},
+      addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const wrapper = mountView();
+      await flushPromises();
+      // 重复的「12 个常用品类网格」层已去掉，横滑带价为两位小数
+      expect(wrapper.find(".mob-all-cats").exists()).toBe(false);
+      const chips = wrapper.findAll(".mob-cat-chip");
+      expect(chips.length).toBe(2); // 全部品类（不止常用品类）都在横滑带
+      expect(chips[0].text()).toContain("纸板 ¥0.80");
+      // 客户信息卡不再藏在明细抽屉底部
+      expect(wrapper.find(".mob-cust-edit").exists()).toBe(true);
+      expect(wrapper.find(".mob-bill-sheet").exists()).toBe(false);
+      // 赊账选中时提示必须填手机号（结算方式在明细抽屉内，先展开）
+      await wrapper.find(".mob-bill-toggle").trigger("click");
+      await wrapper.findAll(".radio-item").find((r) => r.text().includes("赊账挂账"))!.trigger("click");
+      expect(wrapper.text()).toContain("赊账需填写客户手机号");
       wrapper.unmount();
     } finally {
       window.matchMedia = origMatchMedia;

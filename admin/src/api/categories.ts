@@ -9,6 +9,7 @@ export interface CategoryItem {
   has_refs: boolean;
   child_count: number;
   unit: string;
+  is_system?: boolean;
 }
 
 export interface CategoriesList {

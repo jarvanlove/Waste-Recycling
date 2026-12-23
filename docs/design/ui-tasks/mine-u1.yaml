@@ -1,10 +1,10 @@
 schema_version: 1
 id: mine-u1
-title: 小程序我的（0.23.0）按已批准 polish-v1 Golden m9 实现资料编辑/一键拨号/地址管理/退出登录（欠款卡刀5落地）
+title: 小程序我的页（0.26.0 欠款行横排精简与卡片紧凑）
 ui_level: U1
 stage: closed
 created_at: '2026-12-04T10:22:40+08:00'
-updated_at: '2026-12-23T16:01:29+08:00'
+updated_at: '2026-12-23T17:50:18+08:00'
 scope:
   routes:
   - pages/mine/mine
@@ -15,6 +15,7 @@ scope:
   - empty-address
   viewports:
   - 375x812
+  - 390x844
 design_authority:
   owner: 用户本人
   sources:
@@ -46,16 +47,17 @@ approvals:
   release: approved
 evidence:
   screenshots:
-  - docs/design/qa/mine-u1/m9-mine.png
-  - docs/design/qa/mine-u1/m9b-mine-credit-collapsed.png
-  - docs/design/qa/mine-u1/m9c-mine-credit-expanded.png
+  - docs/design/qa/mine-u1/026-mine-debt-375.png
+  - docs/design/qa/mine-u1/026-mine-debt-open-375.png
+  - docs/design/qa/mine-u1/026-mine-debt-390.png
+  - docs/design/qa/mine-u1/026-mine-debt-open-390.png
   visual_qa_report: docs/design/qa/mine-u1/visual-qa.md
   accessibility_reports:
   - docs/design/qa/mine-u1/accessibility.md
   notes:
-  - at: '2026-12-23T16:01:28+08:00'
-    note: 0.25.0 刀5按批准 Golden（polish-v1）落地赊账/混装/小票/订阅通知；隔离临时库+真实后端+Playwright 实拍，vitest
-      111 全绿、MP mjs 全过、390/375 无横向溢出
+  - at: '2026-12-23T17:50:17+08:00'
+    note: 0.26.0 双端 UX 清单全量修复；隔离临时库+真实后端 Playwright 实拍，vitest / MP 19 mjs / 后端 pytest
+      全绿，375 与 390 视口无横向溢出、无 <12px 文字、底栏避让 Home 安全区
 requirements:
   requires_ui_contract: true
   requires_direction_approval: false

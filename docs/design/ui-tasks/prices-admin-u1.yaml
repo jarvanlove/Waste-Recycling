@@ -1,10 +1,10 @@
 schema_version: 1
 id: prices-admin-u1
-title: 管理端价目表页
+title: 今日价目（行内批量改价、变更行高亮、吸底保存条按需出现与调价记录筛选分页）
 ui_level: U1
 stage: closed
 created_at: '2026-12-02T15:07:56+08:00'
-updated_at: '2026-12-23T14:49:05+08:00'
+updated_at: '2026-12-23T18:05:49+08:00'
 scope:
   routes: []
   states:
@@ -20,6 +20,7 @@ design_authority:
   sources:
   - design-demos/polish-v1/admin.html
   - design-demos/direction-approved.md
+  - design-demos/polish-v1/shots/final/a6.png
   approved_direction: dir-1-liubai-trust
 visual_direction:
   id: dir-1-liubai-trust
@@ -45,17 +46,17 @@ approvals:
   release: approved
 evidence:
   screenshots:
-  - docs/design/qa/prices-admin-u1/a6-prices-inline.png
-  - docs/design/qa/prices-admin-u1/a6b-prices-saved.png
-  - docs/design/qa/prices-admin-u1/a6m-prices-390.png
-  - docs/design/qa/prices-admin-u1/a6m-prices-390-modified.png
+  - docs/design/qa/prices-admin-u1/026-prices-clean-1440.png
+  - docs/design/qa/prices-admin-u1/026-prices-modified-1440.png
+  - docs/design/qa/prices-admin-u1/026-prices-logs-1440.png
+  - docs/design/qa/prices-admin-u1/026-prices-390.png
   visual_qa_report: docs/design/qa/prices-admin-u1/visual-qa.md
   accessibility_reports:
   - docs/design/qa/prices-admin-u1/accessibility.md
   notes:
-  - at: '2026-12-23T14:49:03+08:00'
-    note: 0.24.0 按批准 Golden（polish-v1 admin.html）落地；隔离临时库+真实后端+Playwright 实拍，vitest
-      103 全绿、build 通过、全部 390 页面 scrollWidth=390
+  - at: '2026-12-23T18:05:47+08:00'
+    note: 0.26.0 双端 UX 清单全量修复；隔离临时库+真实后端 Playwright 实拍，vitest / MP 19 mjs / 后端 pytest
+      全绿，375 与 390 视口无横向溢出、无 <12px 文字、底栏避让 Home 安全区
 requirements:
   requires_ui_contract: true
   requires_direction_approval: false

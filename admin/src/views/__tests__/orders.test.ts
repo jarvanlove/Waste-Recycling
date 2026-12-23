@@ -55,6 +55,14 @@ const HISTORY = vi.hoisted(() => ({
       verify_code: "111222", contact_name: "陈先生", contact_phone: "13907158821", remark: "老客户",
       items: [{ category_id: 1, category_name: "纸板", pricing_type: "weight", weight: "20", quantity: null, unit_price: "0.8", amount: "15.2", unit: "kg" }],
     },
+    {
+      id: 22, order_no: "R20261220-0022", type: "dropoff", status: "cancelled",
+      time_slot: null, slot_date: null, address: null,
+      created_at: "2026-12-20T10:00:00", summary: "杂塑 3kg", total_estimated: "6.00",
+      settled_amount: null, settle_method: null, discount_amount: null,
+      verify_code: null, contact_name: "", contact_phone: "", remark: "",
+      items: [{ category_id: 3, category_name: "杂塑", pricing_type: "weight", weight: "3.00", quantity: null, unit_price: "2.00", amount: "6.00", unit: "kg" }],
+    },
   ],
   total: 21, page: 1, page_size: 20,
 }));
@@ -101,6 +109,9 @@ describe("OrdersView polish-v1 Golden 落地", () => {
     expect(text).toContain("备注：纸箱已捆好放一楼门口");
     expect(text).toContain("抹零 ¥0.32");
     expect(text).not.toContain("预约 ");
+    // 单号完整显示，无 R···0011 截断
+    expect(text).toContain("R20261203-0011");
+    expect(text).not.toContain("R…0011");
     // 逾期卡排在待接单列第一位
     const pendingCol = wrapper.findAll(".kcol")[0];
     const firstCard = pendingCol.findAll(".kcard")[0];
@@ -216,5 +227,61 @@ describe("OrdersView polish-v1 Golden 落地", () => {
     await wrapper.find("button.export-btn").trigger("click");
     await flushPromises();
     expect(exportOrdersCsv).toHaveBeenCalledWith(expect.objectContaining({ status: "all" }));
+  });
+
+  it("历史表格对无联系人且无电话的订单合并显示一行「未留联系方式」", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.findAll('[role="tab"]').find((t) => t.text() === "历史订单")!.trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("未留联系方式");
+  });
+
+  it("历史日期输入掩码：8 位数字自动格式化为 YYYY-MM-DD，非法月日拦截查询", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.findAll('[role="tab"]').find((t) => t.text() === "历史订单")!.trigger("click");
+    await flushPromises();
+    const callsAfterTab = (fetchAdminOrders as ReturnType<typeof vi.fn>).mock.calls.length;
+
+    const from = wrapper.find('input[aria-label="开始日期"]');
+    await from.setValue("20261209");
+    expect((from.element as HTMLInputElement).value).toBe("2026-12-09");
+    // 已带 - 的输入保留分隔符位置
+    await from.setValue("2026-12-09");
+    expect((from.element as HTMLInputElement).value).toBe("2026-12-09");
+
+    // 非法月日：掩码保留形状，查询被拦截且不发起请求
+    await from.setValue("20261309");
+    expect((from.element as HTMLInputElement).value).toBe("2026-13-09");
+    await wrapper.findAll("button").find((b) => b.text() === "查询")!.trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("开始日期格式应为 YYYY-MM-DD");
+    expect((fetchAdminOrders as ReturnType<typeof vi.fn>).mock.calls.length).toBe(callsAfterTab);
+  });
+
+  it("改期弹窗快捷日期高亮只由日期比较得出：其他日期输入后高亮自动取消", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.findAll("button").find((b) => b.text() === "改时间")!.trigger("click");
+    await flushPromises();
+    const isoOf = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const quick = () => wrapper.findAll(".q-day");
+    // 逾期单（slot_date 2020-01-01）默认落到今天：仅「今天」高亮
+    const onCards = quick().filter((q) => q.classes().includes("on"));
+    expect(onCards).toHaveLength(1);
+    expect(onCards[0]!.text()).toContain("今天");
+
+    // 手动输入非快捷卡日期 → 快捷卡高亮自动取消
+    const custom = wrapper.find('input[aria-label="其他预约日期（YYYY-MM-DD）"]');
+    await custom.setValue(isoOf(new Date(Date.now() + 5 * 86400000)));
+    expect(quick().some((q) => q.classes().includes("on"))).toBe(false);
+
+    // 输入「明天」的日期 → 对应快捷卡重新高亮（单一数据源比较）
+    await custom.setValue(isoOf(new Date(Date.now() + 86400000)));
+    const reOn = quick().filter((q) => q.classes().includes("on"));
+    expect(reOn).toHaveLength(1);
+    expect(reOn[0]!.text()).toContain("明天");
   });
 });

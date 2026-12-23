@@ -1,7 +1,7 @@
 .page { background: var(--paper); min-height: 100vh; }
-.body { padding: 24rpx 32rpx 48rpx; }
+.body { padding: 20rpx 24rpx 48rpx; }
 
-.user-card { padding: 28rpx; margin-bottom: 20rpx; }
+.user-card { padding: 22rpx 24rpx; margin-bottom: 16rpx; }
 .user-main { display: flex; align-items: center; }
 .avatar {
   width: 100rpx; height: 100rpx; border-radius: 28rpx;
@@ -20,7 +20,7 @@
   border: 2rpx solid var(--line); font-size: 26rpx; color: var(--ink-2);
 }
 
-.st-card { padding: 24rpx 28rpx; margin-bottom: 20rpx; }
+.st-card { padding: 20rpx 24rpx; margin-bottom: 16rpx; }
 .st-head { display: flex; justify-content: space-between; align-items: center; }
 .st-title { font-size: 30rpx; font-weight: 600; color: var(--ink); }
 .st-hours { font-size: 26rpx; color: var(--ink-2); }
@@ -30,7 +30,7 @@
 .st-btn { flex: 1; min-height: 88rpx; font-size: 28rpx; border-radius: 20rpx; }
 .hint-line { font-size: 24rpx; color: var(--pine); margin-top: 12rpx; }
 
-.addr-card { padding: 24rpx 0 8rpx; margin-bottom: 20rpx; overflow: hidden; }
+.addr-card { padding: 20rpx 0 8rpx; margin-bottom: 16rpx; overflow: hidden; }
 .addr-head { display: flex; justify-content: space-between; align-items: center; padding: 0 28rpx 16rpx; }
 .add-btn { font-size: 26rpx; font-weight: 600; color: var(--pine); min-height: 88rpx; display: flex; align-items: center; box-sizing: border-box; }
 .empty-addr { font-size: 26rpx; color: var(--ink-3); padding: 12rpx 28rpx 24rpx; }
@@ -91,11 +91,11 @@
 .credit-main { display: flex; justify-content: space-between; align-items: center; padding: 4rpx 28rpx 20rpx; min-height: 88rpx; }
 .credit-l { flex: 1; min-width: 0; }
 .credit-tip { font-size: 24rpx; color: var(--ink-2); margin-top: 8rpx; }
-.credit-r { text-align: right; flex-shrink: 0; }
-.credit-amt { font-size: 40rpx; font-weight: 700; }
+.credit-r { display: flex; align-items: baseline; gap: 20rpx; flex-shrink: 0; }
+.credit-amt { font-size: 38rpx; font-weight: 700; }
 .credit-owe { color: var(--ochre); }
 .credit-zero { color: var(--pine); }
-.credit-toggle { font-size: 24rpx; color: var(--pine); margin-top: 4rpx; }
+.credit-toggle { font-size: 26rpx; color: var(--pine); font-weight: 500; }
 .credit-detail { border-top: 2rpx solid var(--line-soft); padding-top: 12rpx; }
 .credit-note { font-size: 24rpx; color: var(--ink-2); padding: 0 28rpx 8rpx; line-height: 1.5; }
 .credit-empty { text-align: center; font-size: 26rpx; color: var(--ink-3); padding: 24rpx 0; }

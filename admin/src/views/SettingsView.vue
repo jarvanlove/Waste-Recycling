@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-/* 自绘内联状态条替代第三方 Toast（常驻到下一次操作，便于读屏与核对） */
-const notice = ref<{ kind: "ok" | "warn" | "err"; text: string } | null>(null);
-function showNotice(kind: "ok" | "warn" | "err", text: string) {
-  notice.value = { kind, text };
+/* 页面内自绘状态条（常驻到下一次操作，便于读屏与核对；不再依赖任何第三方 Toast） */
+const notice = ref<{ type: "success" | "warn" | "error"; text: string } | null>(null);
+function showNotice(type: "success" | "warn" | "error", text: string) {
+  notice.value = { type, text };
 }
-const ElMessage = {
-  success: (t: string) => showNotice("ok", t),
-  error: (t: string) => showNotice("err", t),
-  warning: (t: string) => showNotice("warn", t),
-};
+function closeNotice() {
+  notice.value = null;
+}
+/* 分区锚点快捷跳转 */
+function jumpTo(id: string) {
+  document.getElementById(id)?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+}
 import {
   createCategory,
   deleteCategory,
@@ -38,7 +40,7 @@ async function loadSite() {
     site.value = await fetchSite();
     siteLoaded.value = true;
   } catch {
-    ElMessage.error("站点信息加载失败，请确认后端已启动");
+    showNotice("error", "站点信息加载失败，请确认后端已启动");
   }
 }
 
@@ -46,11 +48,11 @@ async function onSaveSite() {
   for (const [key, limit] of Object.entries(SITE_LIMITS)) {
     const value = site.value[key as keyof typeof site.value].trim();
     if (key === "name" && !value) {
-      ElMessage.warning("站点名称不能为空");
+      showNotice("warn", "站点名称不能为空");
       return;
     }
     if (value.length > limit) {
-      ElMessage.warning(`字段过长（上限 ${limit} 字）`);
+      showNotice("warn", `字段过长（上限 ${limit} 字）`);
       return;
     }
   }
@@ -67,9 +69,9 @@ async function onSaveSite() {
     const d = new Date();
     const pad = (n: number) => String(n).padStart(2, "0");
     siteSavedAt.value = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    ElMessage.success("站点信息已保存，小程序即时生效");
+    showNotice("success", "站点信息已保存，小程序即时生效");
   } catch {
-    ElMessage.error("保存失败，请稍后重试");
+    showNotice("error", "保存失败，请稍后重试");
   } finally {
     siteSaving.value = false;
   }
@@ -87,9 +89,9 @@ const suggestLoading = ref(false);
 const suggestError = ref("");
 
 const PROVIDER_OPTIONS: { value: Provider; label: string; hint: string }[] = [
-  { value: "minimax", label: "MiniMax 主用", hint: "119 元 token 套餐" },
-  { value: "deepseek", label: "DeepSeek 主用", hint: "纯 API 按量" },
-  { value: "rule", label: "关闭 LLM（纯规则）", hint: "不花 token" },
+  { value: "minimax", label: "MiniMax 主用", hint: "MiniMax 系列模型" },
+  { value: "deepseek", label: "DeepSeek 主用", hint: "DeepSeek 系列模型" },
+  { value: "rule", label: "关闭 LLM（纯规则）", hint: "不调用大模型" },
 ];
 
 const otherProvider = computed<Provider>(() =>
@@ -159,10 +161,10 @@ async function onSaveLlm() {
     const d = new Date();
     const pad = (n: number) => String(n).padStart(2, "0");
     llmSavedAt.value = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    ElMessage.success("引擎配置已保存，即时生效");
+    showNotice("success", "引擎配置已保存，即时生效");
   } catch (err) {
     const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-    ElMessage.error(detail || "保存失败，请稍后重试");
+    showNotice("error", detail || "保存失败，请稍后重试");
   } finally {
     llmSaving.value = false;
   }
@@ -210,6 +212,11 @@ function errText(e: unknown): string {
   const detail = (e as { response?: { data?: { detail?: unknown } } }).response?.data?.detail;
   if (typeof detail === "string") return detail;
   return "操作失败，请稍后重试";
+}
+
+/* 系统内置品类（如「混装暂存」）：后端拒绝改名/改型/删除，前端只展示不开放操作 */
+function isSystemItem(item: CategoryItem | null): boolean {
+  return !!item && (item.is_system === true || item.name === "混装暂存");
 }
 
 /* 编辑弹窗：改名 + 计价方式（大类仅改名） */
@@ -267,18 +274,18 @@ async function confirmEdit() {
   if (!editing.value) return;
   const name = eName.value.trim();
   if (!name) {
-    ElMessage.warning("品类名称不能为空");
+    showNotice("warn", "品类名称不能为空");
     return;
   }
   if (name.length > 20) {
-    ElMessage.warning("品类名称过长（上限 20 字）");
+    showNotice("warn", "品类名称过长（上限 20 字）");
     return;
   }
   let unitTrim = "";
   if (isLeafUnitTarget(editing.value)) {
     unitTrim = eMode.value === "weight" ? "kg" : eUnit.value.trim();
     if (!unitTrim || unitTrim.length > 4) {
-      ElMessage.warning("按件计价单位需为 1–4 个字，如 台、个、件、只、捆");
+      showNotice("warn", "按件计价单位需为 1–4 个字，如 台、个、件、只、捆");
       return;
     }
   }
@@ -303,9 +310,9 @@ async function confirmEdit() {
       // 写入已提交：列表刷新失败不掩盖成功、不关不掉弹窗（重试会撞 422 同名检查）
     }
     editing.value = null;
-    ElMessage.success("品类已更新");
+    showNotice("success", "品类已更新");
   } catch (e) {
-    ElMessage.error(errText(e));
+    showNotice("error", errText(e));
   } finally {
     eSaving.value = false;
   }
@@ -344,25 +351,25 @@ async function confirmAdd() {
   const parentName = aParentName.value.trim();
   if (aCat.value === "new") {
     if (!parentName) {
-      ElMessage.warning("请输入新大类名称");
+      showNotice("warn", "请输入新大类名称");
       return;
     }
     if (parentName.length > 20) {
-      ElMessage.warning("大类名称过长（上限 20 字）");
+      showNotice("warn", "大类名称过长（上限 20 字）");
       return;
     }
   } else if (!name) {
-    ElMessage.warning("请输入品类名称");
+    showNotice("warn", "请输入品类名称");
     return;
   }
   if (aCat.value !== "new" && name.length > 20) {
-    ElMessage.warning("品类名称过长（上限 20 字）");
+    showNotice("warn", "品类名称过长（上限 20 字）");
     return;
   }
   if (aCat.value !== "new" && aMode.value === "unit") {
     const u = aUnit.value.trim();
     if (!u || u.length > 4) {
-      ElMessage.warning("按件计价单位需为 1–4 个字，如 台、个、件、只、捆");
+      showNotice("warn", "按件计价单位需为 1–4 个字，如 台、个、件、只、捆");
       return;
     }
   }
@@ -384,9 +391,9 @@ async function confirmAdd() {
       // 写入已提交：列表刷新失败不掩盖成功（重试会撞 422 同名检查）
     }
     adding.value = false;
-    ElMessage.success("品类已添加");
+    showNotice("success", "品类已添加");
   } catch (e) {
-    ElMessage.error(errText(e));
+    showNotice("error", errText(e));
   } finally {
     aSaving.value = false;
   }
@@ -421,9 +428,9 @@ async function confirmDelete() {
       // 写入已提交：列表刷新失败不掩盖成功
     }
     deleting.value = null;
-    ElMessage.success("品类已删除");
+    showNotice("success", "品类已删除");
   } catch (e) {
-    ElMessage.error(errText(e));
+    showNotice("error", errText(e));
     try {
       applyList(await fetchCategoryList());
     } catch { /* 保持现状 */ }
@@ -443,180 +450,199 @@ onMounted(() => {
 
 <template>
   <div class="settings-page">
-    <div class="module-head">
-      <span class="module-title">设置</span>
-      <span class="module-note">站点信息、品类单位与问一问引擎</span>
-    </div>
-
-    <div v-if="notice" :class="notice.kind === 'ok' ? 'u-banner-ok' : 'u-banner-err'" :role="notice.kind === 'ok' ? 'status' : 'alert'" class="settings-banner">
-      {{ notice.text }}
-    </div>
-
-    <!-- 品类管理（原型模块五：分组细线表 + modeTag + 添加品类） -->
-    <div class="section-head">品类管理</div>
-    <div v-if="catLoadError" class="state">品类加载失败，请确认后端已启动</div>
-    <div v-else class="cat-table">
-      <div v-if="catLoading" class="loading-row">品类加载中…</div>
-      <template v-for="(g, gi) in groups" :key="g.parent ? g.parent.id : `orphan-${gi}`">
-        <div class="cat-row">
-          <span>{{ g.parent ? g.parent.name : "未分组" }}</span>
-          <span v-if="g.parent" class="cat-row-ops">
-            <button class="cat-op-btn" @click="openEdit(g.parent)">编辑</button>
-            <button
-              class="cat-op-btn cat-del-btn"
-              :disabled="g.parent.has_refs"
-              :title="delTip(g.parent) || '删除该大类'"
-              @click="openDelete(g.parent)"
-            >删除</button>
-          </span>
-        </div>
-        <div v-for="item in g.children" :key="item.id" class="tr">
-          <span class="c-name">{{ item.name }}</span>
-          <span class="c-mode">
-            <span class="mode-tag">{{ item.pricing_type === "unit" ? "按件" : "按重" }} · {{ displayUnit(item) }}</span>
-          </span>
-          <span class="c-op">
-            <button class="cat-op-btn" @click="openEdit(item)">编辑</button>
-            <button
-              class="cat-op-btn cat-del-btn"
-              :disabled="item.has_refs"
-              :title="delTip(item) || '删除该品类'"
-              @click="openDelete(item)"
-            >删除</button>
-          </span>
-        </div>
-        <div v-if="g.children.length === 0" class="tr tr-empty">该大类下暂无品类，可添加或删除大类</div>
-      </template>
-      <div v-if="!catLoading && items.length === 0" class="state">暂无品类，点击下方按钮添加</div>
-    </div>
-    <button class="add-btn" @click="openAdd">添加品类</button>
-
-    <!-- 站点信息（原型「站长账号」按裁定改造：单例四字段表单） -->
-    <div class="section-head">站点信息</div>
-    <div class="site-form">
-      <label class="site-row">
-        <span class="site-label">站点名称</span>
-        <input v-model="site.name" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="仓笑" />
-      </label>
-      <label class="site-row">
-        <span class="site-label">营业时间</span>
-        <input v-model="site.hours" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="周一至周日 8:30–19:30" />
-      </label>
-      <label class="site-row">
-        <span class="site-label">站点地址</span>
-        <input v-model="site.addr" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="青山区 建设一路 128 号" />
-      </label>
-      <div class="site-field-block">
-        <label class="site-row">
-          <span class="site-label">联系电话</span>
-          <input v-model="site.phone" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="选填，如 027-86881234 或手机号" />
-        </label>
-        <div class="field-help phone-hint">填后小程序端可一键拨打，请填写有效座机或 11 位手机号</div>
-      </div>
-      <div class="site-actions">
-        <button class="btn-save" :disabled="!siteLoaded || siteSaving" @click="onSaveSite">
-          {{ siteSaving ? "保存中…" : "保存站点信息" }}
-        </button>
-        <span v-if="siteSavedAt" class="site-hint">已保存 {{ siteSavedAt }}，小程序即时生效</span>
+    <div class="d-topbar">
+      <div>
+        <div class="d-title">系统设置</div>
+        <div class="d-sub">站点信息、品类单位与问一问引擎</div>
       </div>
     </div>
 
-    <!-- 问一问引擎（0.13.0：主用供应商选定后另一家自动为备；key 在服务器 .env） -->
-    <div class="section-head">问一问引擎</div>
-    <div v-if="llmLoadError" class="state">{{ llmLoadError }}</div>
-    <div v-else-if="llm" class="site-form">
-      <div class="site-row">
-        <span class="site-label">引擎</span>
-        <div class="radio-row">
-          <label
-            v-for="opt in PROVIDER_OPTIONS"
-            :key="opt.value"
-            class="radio-item"
-            :class="{ 'radio-item-off': providerDisabled(opt.value) }"
-          >
-            <input
-              v-model="llm.llm_provider"
-              type="radio"
-              class="radio-native"
-              name="llm-provider"
-              :value="opt.value"
-              :disabled="providerDisabled(opt.value) || llmSaving"
-              @change="onProviderChange"
-            />
-            <span class="radio-dot" :class="{ 'radio-dot-on': llm.llm_provider === opt.value }">
-              <span v-if="llm.llm_provider === opt.value" class="radio-inner"></span>
-            </span>
-            <span class="radio-text">{{ opt.label }}<em class="radio-hint">{{ opt.hint }}</em></span>
+    <div class="settings-body">
+      <div class="anchor-chips" role="group" aria-label="分区快捷跳转">
+        <button type="button" class="anchor-chip" data-test="anchor-site" @click="jumpTo('sec-site')">站点信息</button>
+        <button type="button" class="anchor-chip" data-test="anchor-cat" @click="jumpTo('sec-cat')">品类管理</button>
+        <button type="button" class="anchor-chip" data-test="anchor-llm" @click="jumpTo('sec-llm')">引擎配置</button>
+      </div>
+
+      <div v-if="notice" class="settings-notice" :class="'is-' + notice.type" role="status" data-test="settings-notice">
+        <span>{{ notice.text }}</span>
+        <button type="button" class="notice-close" aria-label="关闭提示" @click="closeNotice">×</button>
+      </div>
+
+      <!-- 站点信息（原型「站长账号」按裁定改造：单例四字段表单） -->
+      <section id="sec-site" class="settings-card d-card" data-test="sec-site">
+        <div class="card-head">站点信息</div>
+        <div class="site-form">
+          <label class="site-row">
+            <span class="site-label">站点名称</span>
+            <input v-model="site.name" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="仓笑" />
           </label>
+          <label class="site-row">
+            <span class="site-label">营业时间</span>
+            <input v-model="site.hours" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="周一至周日 8:30–19:30" />
+          </label>
+          <label class="site-row">
+            <span class="site-label">站点地址</span>
+            <input v-model="site.addr" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="填写门店详细地址（保存后小程序与登录页同步显示）" />
+          </label>
+          <div class="site-field-block">
+            <label class="site-row">
+              <span class="site-label">联系电话</span>
+              <input v-model="site.phone" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="选填，如 027-86881234 或手机号" />
+            </label>
+            <div class="field-help phone-hint">填后小程序端可一键拨打，请填写有效座机或 11 位手机号</div>
+          </div>
+          <div class="site-actions">
+            <button class="btn-save" :disabled="!siteLoaded || siteSaving" @click="onSaveSite">
+              {{ siteSaving ? "保存中…" : "保存站点信息" }}
+            </button>
+            <span v-if="siteSavedAt" class="site-hint">已保存 {{ siteSavedAt }}，小程序即时生效</span>
+          </div>
         </div>
-      </div>
-      <label class="site-row">
-        <span class="site-label">主用模型</span>
-        <input
-          v-model="llm.llm_primary_model"
-          class="site-input"
-          :disabled="llm.llm_provider === 'rule' || llmSaving"
-          placeholder="默认（自动选择）"
-        />
-      </label>
-      <div class="field-help model-help">留空则由服务端按供应商自动选择当前默认模型</div>
-      <div v-if="(suggestMap[llm.llm_provider] ?? []).length" class="chip-row">
-        <button
-          v-for="m in suggestMap[llm.llm_provider] ?? []"
-          :key="m"
-          class="chip"
-          @click="llm && (llm.llm_primary_model = m)"
-        >{{ m }}</button>
-      </div>
-      <label class="site-row">
-        <span class="site-label">备用模型</span>
-        <input
-          v-model="llm.llm_backup_model"
-          class="site-input"
-          :disabled="llm.llm_provider === 'rule' || llmSaving"
-          placeholder="默认（自动选择）"
-        />
-      </label>
-      <div class="field-help model-help">主用模型超时或不可达时自动切换到备用模型</div>
-      <div v-if="(suggestMap[otherProvider] ?? []).length" class="chip-row">
-        <button
-          v-for="m in suggestMap[otherProvider] ?? []"
-          :key="m"
-          class="chip"
-          @click="llm && (llm.llm_backup_model = m)"
-        >{{ m }}</button>
-      </div>
-      <div class="site-row">
-        <span class="site-label label-nowrap">自动跟随最新</span>
-        <label class="switch-row">
-          <input
-            v-model="llm.llm_auto_refresh"
-            type="checkbox"
-            class="radio-native"
-            :disabled="llm.llm_provider === 'rule' || llmSaving"
-          />
-          <span class="switch-dot" :class="{ 'switch-dot-on': llm.llm_auto_refresh }"></span>
-          <span class="switch-text">每次问答前从官方接口取最新模型（token 套餐慎开）</span>
-        </label>
-      </div>
-      <div class="site-row">
-        <span class="site-label">Key 状态</span>
-        <span class="llm-keys">
-          MiniMax：{{ llm.minimax_configured ? "已配置" : "未配置" }} ·
-          DeepSeek：{{ llm.deepseek_configured ? "已配置" : "未配置" }}
-          <em class="radio-hint">（在服务器 .env 管理）</em>
-        </span>
-      </div>
-      <div class="site-actions">
-        <button class="mini-btn llm-refresh-btn" :disabled="suggestLoading" @click="onRefreshModels">
-          {{ suggestLoading ? "获取中…" : "刷新可选模型" }}
-        </button>
-        <button class="btn-save" :disabled="llmSaving" @click="onSaveLlm">
-          {{ llmSaving ? "保存中…" : "保存引擎配置" }}
-        </button>
-        <span v-if="llmSavedAt" class="site-hint">已保存 {{ llmSavedAt }}，即时生效</span>
-      </div>
-      <div v-if="suggestError" class="llm-suggest-error">{{ suggestError }}</div>
+      </section>
+
+      <!-- 品类管理（大类分组 + modeTag + 添加品类；系统内置品类只读） -->
+      <section id="sec-cat" class="settings-card d-card" data-test="sec-cat">
+        <div class="card-head">品类管理</div>
+        <div v-if="catLoadError" class="state">品类加载失败，请确认后端已启动</div>
+        <div v-else class="cat-table">
+          <div v-if="catLoading" class="loading-row">品类加载中…</div>
+          <template v-for="(g, gi) in groups" :key="g.parent ? g.parent.id : `orphan-${gi}`">
+            <div class="cat-row">
+              <span class="cat-row-name">{{ g.parent ? g.parent.name : "未分组" }}</span>
+              <span v-if="g.parent && isSystemItem(g.parent)" class="sys-tag">系统内置</span>
+              <span v-else-if="g.parent" class="cat-row-ops">
+                <button class="cat-op-btn" @click="openEdit(g.parent)">编辑</button>
+                <button
+                  class="cat-op-btn cat-del-btn"
+                  :disabled="g.parent.has_refs"
+                  :title="delTip(g.parent) || '删除该大类'"
+                  @click="openDelete(g.parent)"
+                >删除</button>
+              </span>
+            </div>
+            <div v-for="item in g.children" :key="item.id" class="tr">
+              <span class="c-name">{{ item.name }}</span>
+              <span class="c-mode">
+                <span class="mode-tag">{{ item.pricing_type === "unit" ? "按件" : "按重" }} · {{ displayUnit(item) }}</span>
+              </span>
+              <span v-if="isSystemItem(item)" class="c-op"><span class="sys-tag">系统内置</span></span>
+              <span v-else class="c-op">
+                <button class="cat-op-btn" @click="openEdit(item)">编辑</button>
+                <button
+                  class="cat-op-btn cat-del-btn"
+                  :disabled="item.has_refs"
+                  :title="delTip(item) || '删除该品类'"
+                  @click="openDelete(item)"
+                >删除</button>
+              </span>
+            </div>
+            <div v-if="g.children.length === 0" class="tr tr-empty">该大类下暂无品类，可添加或删除大类</div>
+          </template>
+          <div v-if="!catLoading && items.length === 0" class="state">暂无品类，点击下方按钮添加</div>
+        </div>
+        <button class="add-btn" @click="openAdd">添加品类</button>
+      </section>
+
+      <!-- 问一问引擎（0.13.0：主用供应商选定后另一家自动为备；key 在服务器 .env） -->
+      <section id="sec-llm" class="settings-card d-card" data-test="sec-llm">
+        <div class="card-head">问一问引擎</div>
+        <div v-if="llmLoadError" class="state">{{ llmLoadError }}</div>
+        <div v-else-if="llm" class="site-form">
+          <div class="site-row">
+            <span class="site-label">引擎</span>
+            <div class="radio-row">
+              <label
+                v-for="opt in PROVIDER_OPTIONS"
+                :key="opt.value"
+                class="radio-item"
+                :class="{ 'radio-item-off': providerDisabled(opt.value) }"
+              >
+                <input
+                  v-model="llm.llm_provider"
+                  type="radio"
+                  class="radio-native"
+                  name="llm-provider"
+                  :value="opt.value"
+                  :disabled="providerDisabled(opt.value) || llmSaving"
+                  @change="onProviderChange"
+                />
+                <span class="radio-dot" :class="{ 'radio-dot-on': llm.llm_provider === opt.value }">
+                  <span v-if="llm.llm_provider === opt.value" class="radio-inner"></span>
+                </span>
+                <span class="radio-text">{{ opt.label }}<em class="radio-hint">{{ opt.hint }}</em></span>
+              </label>
+            </div>
+          </div>
+          <label class="site-row">
+            <span class="site-label">主用模型</span>
+            <input
+              v-model="llm.llm_primary_model"
+              class="site-input"
+              :disabled="llm.llm_provider === 'rule' || llmSaving"
+              placeholder="默认（自动选择）"
+            />
+          </label>
+          <div class="field-help model-help">留空则由服务端按供应商自动选择当前默认模型</div>
+          <div v-if="(suggestMap[llm.llm_provider] ?? []).length" class="chip-row">
+            <button
+              v-for="m in suggestMap[llm.llm_provider] ?? []"
+              :key="m"
+              class="chip"
+              @click="llm && (llm.llm_primary_model = m)"
+            >{{ m }}</button>
+          </div>
+          <label class="site-row">
+            <span class="site-label">备用模型</span>
+            <input
+              v-model="llm.llm_backup_model"
+              class="site-input"
+              :disabled="llm.llm_provider === 'rule' || llmSaving"
+              placeholder="默认（自动选择）"
+            />
+          </label>
+          <div class="field-help model-help">主用模型超时或不可达时自动切换到备用模型</div>
+          <div v-if="(suggestMap[otherProvider] ?? []).length" class="chip-row">
+            <button
+              v-for="m in suggestMap[otherProvider] ?? []"
+              :key="m"
+              class="chip"
+              @click="llm && (llm.llm_backup_model = m)"
+            >{{ m }}</button>
+          </div>
+          <div class="site-row">
+            <span class="site-label label-nowrap">自动跟随最新</span>
+            <label class="switch-row">
+              <input
+                v-model="llm.llm_auto_refresh"
+                type="checkbox"
+                class="radio-native"
+                :disabled="llm.llm_provider === 'rule' || llmSaving"
+              />
+              <span class="switch-dot" :class="{ 'switch-dot-on': llm.llm_auto_refresh }"></span>
+              <span class="switch-text">每次问答前从官方接口取最新模型（会增加调用耗时与开销，慎开）</span>
+            </label>
+          </div>
+          <div class="site-row">
+            <span class="site-label">Key 状态</span>
+            <span class="llm-keys">
+              MiniMax：{{ llm.minimax_configured ? "已配置" : "未配置" }} ·
+              DeepSeek：{{ llm.deepseek_configured ? "已配置" : "未配置" }}
+              <em class="radio-hint">（在服务器 .env 管理）</em>
+            </span>
+          </div>
+          <div class="site-actions">
+            <button class="mini-btn llm-refresh-btn" :disabled="suggestLoading" @click="onRefreshModels">
+              {{ suggestLoading ? "获取中…" : "刷新可选模型" }}
+            </button>
+            <button class="btn-save" :disabled="llmSaving" @click="onSaveLlm">
+              {{ llmSaving ? "保存中…" : "保存引擎配置" }}
+            </button>
+            <span v-if="llmSavedAt" class="site-hint">已保存 {{ llmSavedAt }}，即时生效</span>
+          </div>
+          <div v-if="suggestError" class="llm-suggest-error">{{ suggestError }}</div>
+        </div>
+      </section>
     </div>
 
     <!-- 编辑品类弹窗 -->
@@ -797,15 +823,53 @@ onMounted(() => {
 </template>
 
 <style scoped>
-/* 与原型 dir-1-admin 模块五一致：模块头单墨线 / sectionHead / 分组细线表 / modeTag / 墨线按钮 */
+/* Golden 圆角卡片风：d-topbar 页头 + 分区 d-card + 锚点快捷跳转 + 自绘状态条 */
 .settings-page {
   background: var(--paper);
   min-height: 100%;
-  padding: 24px 28px 40px;
   color: var(--ink);
 }
 
-.settings-banner { margin-top: 16px; }
+.settings-body { padding: 18px 24px 32px; display: flex; flex-direction: column; gap: 16px; }
+.settings-card { padding: 16px 18px; scroll-margin-top: 12px; }
+.card-head { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
+
+.anchor-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.anchor-chip {
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+.anchor-chip:hover { border-color: var(--pine); color: var(--pine); }
+
+.settings-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.settings-notice.is-success { background: var(--pine-tint); color: var(--pine-deep); border: 1px solid rgba(47, 93, 58, 0.18); }
+.settings-notice.is-error { background: var(--danger-bg); color: var(--danger); border: 1px solid rgba(168, 55, 43, 0.28); }
+.settings-notice.is-warn { background: var(--ochre-bg); color: #6d5015; border: 1px solid rgba(160, 120, 30, 0.25); }
+.notice-close {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 4px;
+  color: inherit;
+}
+
 .loading-row { padding: 14px 0; font-size: 13px; color: var(--ink-3); }
 
 .cat-op-btn {
@@ -825,12 +889,28 @@ onMounted(() => {
 }
 .cat-op-btn:hover:not(:disabled) { border-color: var(--ink-3); }
 .cat-op-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+/* 可点删除：柔和红描边；禁用（有引用守卫）：中性灰，绝不呈现「红字红框像禁用」 */
 .cat-del-btn {
-  border-color: rgba(168, 55, 43, 0.55);
+  border-color: rgba(168, 55, 43, 0.4);
   color: var(--danger);
   background: #fff;
 }
-.cat-del-btn:disabled { border-color: rgba(168, 55, 43, 0.3); color: var(--danger); }
+.cat-del-btn:disabled {
+  border-color: var(--line);
+  color: var(--ink-3);
+  background: var(--surface-soft);
+  opacity: 1;
+}
+.sys-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface-soft);
+  color: var(--ink-3);
+  font-size: 12px;
+}
 
 .unit-picker { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
 .unit-listbox-wrap { position: relative; }
@@ -878,10 +958,10 @@ onMounted(() => {
 .unit-option-on { background: var(--pine-tint); color: var(--pine); font-weight: 600; }
 .unit-check { font-weight: 700; }
 .unit-custom-input {
-  height: 38px;
+  height: 40px;
   padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--r-sm);
   font-size: 13px;
   color: var(--ink);
   background: #fff;
@@ -903,37 +983,8 @@ onMounted(() => {
 .label-nowrap { width: 104px; white-space: nowrap; }
 .mini-btn.llm-refresh-btn { height: 44px; padding: 0 20px; font-size: 14px; border-radius: var(--radius-control); border-color: var(--line); color: var(--ink); background: #fff; letter-spacing: 0.04em; }
 
-.module-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--ink);
-}
-
-.module-title {
-  font-size: 18px;
-  font-weight: 400;
-  letter-spacing: 0.1em;
-}
-
-.module-note {
-  font-size: 14px;
-  color: var(--ink-soft);
-  letter-spacing: 0.05em;
-}
-
-.section-head {
-  font-size: 12px;
-  color: var(--ink-soft);
-  letter-spacing: 0.25em;
-  margin-top: 30px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--ink);
-}
-
 .state {
-  margin-top: 20px;
+  margin: 8px 0;
   font-size: 14px;
   color: var(--ink-soft);
 }
@@ -942,26 +993,32 @@ onMounted(() => {
   margin-top: 4px;
 }
 
+/* 大类行：浅纸绿底 + 圆角 + 字重 600，与子行白底缩进形成层级 */
 .cat-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
-  color: var(--ink-soft);
-  letter-spacing: 0.25em;
-  padding: 18px 0 6px;
+  gap: 8px;
+  background: #f1f4ee;
+  border-radius: var(--r-sm);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 10px 12px;
+  margin-top: 8px;
 }
 
 .cat-row-ops {
   display: flex;
   gap: 8px;
-  letter-spacing: 0.1em;
+  font-weight: 400;
 }
 
 .tr {
   display: flex;
   align-items: center;
-  min-height: 56px;
+  min-height: 48px;
+  padding: 4px 0 4px 20px;
   border-bottom: 1px solid var(--hairline-soft);
   font-size: 14px;
 }
@@ -1098,8 +1155,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 24px;
-  min-height: 56px;
-  border-bottom: 1px solid var(--hairline-soft);
+  min-height: 52px;
+  padding: 6px 0;
   font-size: 14px;
   cursor: default;
 }
@@ -1110,25 +1167,32 @@ onMounted(() => {
   color: var(--ink-soft);
 }
 
+/* 实边框输入框：白底 + 主题描边 + 40px 高，与单位 listbox 触发框一致 */
 .site-input {
   flex: 1;
-  border: none;
-  border-bottom: 1px solid transparent;
-  background: transparent;
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: var(--r-sm);
+  padding: 0 12px;
+  min-height: 40px;
+  box-sizing: border-box;
   font-size: 14px;
-  padding: 6px 0;
   color: var(--ink);
-  border-radius: var(--radius-control);
   outline: none;
   font-family: var(--sans);
 }
 
 .site-input:focus {
-  border-bottom-color: var(--ink);
+  border-color: var(--pine);
+  box-shadow: 0 0 0 3px rgba(47, 93, 58, 0.12);
 }
 
+.site-input::placeholder { color: var(--ink-3); }
+
 .site-input:disabled {
-  color: var(--ink-soft);
+  color: var(--ink-3);
+  background: var(--surface-soft);
 }
 
 .site-actions {
@@ -1266,24 +1330,27 @@ onMounted(() => {
   outline-offset: 2px;
 }
 
+/* 自绘 radio：未选中白底灰绿描边圆环，选中松绿描边 + 内实心圆点（原生 input 仅保留键盘可达） */
 .radio-dot {
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-  border: 1px solid var(--ink);
+  border: 2px solid #8C8A82;
+  background: #fff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .radio-dot-on {
-  border: 1px solid var(--pine);
+  border-color: var(--pine);
 }
 
 .radio-inner {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--pine);
 }
@@ -1388,25 +1455,29 @@ onMounted(() => {
   position: relative;
 }
 
+/* 自绘开关：关闭态中性灰轨道，开启态松绿主色轨道 + 白旋钮 */
 .switch-dot {
-  width: 32px;
-  height: 18px;
-  border-radius: 9px;
-  border: 1px solid var(--ink);
+  width: 38px;
+  height: 22px;
+  border-radius: 11px;
+  border: 1px solid #C2CEC0;
+  background: #D5DDD3;
   display: inline-flex;
   align-items: center;
   padding: 0 2px;
   flex-shrink: 0;
+  box-sizing: border-box;
   transition: background 100ms ease-out;
 }
 
 .switch-dot::after {
   content: "";
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
-  background: var(--ink);
-  transition: transform 100ms ease-out;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform 100ms ease-out, background 100ms ease-out;
 }
 
 .switch-dot-on {
@@ -1415,8 +1486,8 @@ onMounted(() => {
 }
 
 .switch-dot-on::after {
-  background: var(--paper);
-  transform: translateX(14px);
+  background: #fff;
+  transform: translateX(16px);
 }
 
 .switch-text {
@@ -1451,17 +1522,17 @@ onMounted(() => {
 .btn-save { background: var(--pine-grad); }
 
 @media (max-width: 768px) {
-  .settings-page { padding: 14px 12px 28px; }
-  .module-head { flex-direction: column; gap: 4px; }
+  .settings-body { padding: 12px; }
+  .settings-card { padding: 14px 12px; }
   .cat-row { flex-wrap: wrap; gap: 6px; }
-  .tr { flex-wrap: wrap; gap: 8px; padding: 10px 0; min-height: auto; }
+  .tr { flex-wrap: wrap; gap: 8px; padding: 10px 0 10px 12px; min-height: auto; }
   .c-name { flex: 1 1 100px; }
   .c-mode { width: auto; }
   .c-op { width: auto; margin-left: auto; }
   .site-row { flex-wrap: wrap; gap: 6px 10px; padding: 8px 0; }
   .site-label { width: 100%; }
   .site-label.label-nowrap { width: 100%; }
-  .site-input { width: 100%; flex: none; min-width: 0; padding: 6px 0; }
+  .site-input { width: 100%; flex: none; min-width: 0; }
   .chip-row, .model-help { margin-left: 0; }
   .site-actions { flex-wrap: wrap; gap: 10px; }
   .llm-keys { font-size: 12px; line-height: 1.6; }

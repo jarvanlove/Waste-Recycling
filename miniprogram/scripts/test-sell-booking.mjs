@@ -56,7 +56,29 @@ const PRICE_BODY = {
   page.onNext();
   assert.equal(page.data.step, 1, "未勾选不能进第 2 步");
   assert.match(page.data.errorMsg, /勾选/);
-  assert.ok(toasts.length > 0, "校验报错同时给 toast 摘要");
+  assert.equal(toasts.length, 0, "表单校验只出单一条内联错误条，不再叠弹 toast");
+  page.clearError();
+  assert.equal(page.data.errorMsg, "", "错误条可手动关闭");
+
+  // 0.26.0：只勾选不填重量即计「已选 N 项」，chip 标「待填」，报错精确到品类名
+  page.onToggle({ currentTarget: { dataset: { id: 1 } } });
+  page.onToggle({ currentTarget: { dataset: { id: 3 } } });
+  assert.equal(page.data.pickedCount, 2, "勾选 2 项未填重量时 pickedCount 也应为 2");
+  assert.ok(page.data.pickedList.every((c) => /待填/.test(c.label)), "未填重量 chip 标注待填");
+  page.onNext();
+  assert.equal(page.data.step, 1, "缺估重仍不能进第 2 步");
+  assert.match(page.data.errorMsg, /请填写「.*」的估重/, "缺估重报错精确到具体品类而非笼统提示未勾选");
+  page.clearError();
+  page.onToggle({ currentTarget: { dataset: { id: 1 } } });
+  page.onToggle({ currentTarget: { dataset: { id: 3 } } });
+  assert.equal(page.data.pickedCount, 0, "取消勾选后已选归零");
+
+  // 0.26.0：全部 tab 的 rows 含分组标题行，切到具体分类则无标题行
+  const groupRows = page.data.rows.filter((r) => r.isGroup);
+  assert.ok(groupRows.length >= 2, "全部 tab 应有分组标题行");
+  page.onTab({ currentTarget: { dataset: { tab: "纸类" } } });
+  assert.ok(page.data.rows.every((r) => !r.isGroup), "具体大类 tab 不插分组标题行");
+  page.onTab({ currentTarget: { dataset: { tab: "全部" } } });
 
   page.onToggle({ currentTarget: { dataset: { id: 1 } } });
   page.onQtyInput({ currentTarget: { dataset: { id: 1 } }, detail: { value: "12.5" } });

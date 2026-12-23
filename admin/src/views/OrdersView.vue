@@ -13,7 +13,7 @@ import {
 } from "../api/orders";
 import ReslotModal from "../components/ReslotModal.vue";
 import UiIcon from "../components/UiIcon.vue";
-import { fmt2, fmtPhone, methodLabel, orderTypeLabel, shortOrderNo } from "../utils/format";
+import { fmt2, fmtPhone, methodLabel, orderTypeLabel } from "../utils/format";
 import { isValidIsoDate, overdueInfo, slotLabel } from "../utils/order-time";
 import { useIsMobile } from "../utils/useMedia";
 
@@ -77,6 +77,20 @@ async function copyPhone(o: BoardOrder) {
   } else {
     showNotice(`手机号：${fmtPhone(o.contact_phone)}（请长按或选中复制）`);
   }
+}
+
+async function copyOrderNo(o: BoardOrder) {
+  let copied = false;
+  try {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(o.order_no);
+      copied = true;
+    }
+  } catch {
+    copied = false;
+  }
+  if (!copied) copied = fallbackCopy(o.order_no);
+  showNotice(copied ? `已复制单号 ${o.order_no}` : `单号：${o.order_no}（请长按或选中复制）`);
 }
 
 function matchesSearch(o: BoardOrder): boolean {
@@ -206,6 +220,14 @@ function currentHistoryFilters() {
   };
 }
 
+// 日期输入掩码：连续 8 位数字自动格式化为 YYYY-MM-DD（已带 - 的输入按位重组，上限 10 字符）
+function maskDateInput(v: string): string {
+  const digits = v.replace(/[^\d]/g, "").slice(0, 8);
+  if (digits.length <= 4) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+  return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
+}
+
 function validateHistoryDates(): string {
   for (const [label, v] of [["开始日期", dateFrom.value.trim()], ["结束日期", dateTo.value.trim()]] as const) {
     if (v && !isValidIsoDate(v)) return `${label}格式应为 YYYY-MM-DD`;
@@ -307,8 +329,8 @@ async function onExportCsv() {
     <div class="d-topbar">
       <div class="top-left">
         <div>
-          <div class="d-title">{{ viewMode === "board" ? "订单看板" : "历史订单" }}</div>
-          <div v-if="viewMode === 'history'" class="d-sub">全部历史单据可查、可追溯，含已取消单</div>
+          <div class="d-title">订单看板</div>
+          <div class="d-sub">接单排期、改期与历史订单查询</div>
         </div>
         <div class="u-seg" role="tablist" aria-label="订单视图切换">
           <button
@@ -365,10 +387,7 @@ async function onExportCsv() {
             <div class="serif stat-val">{{ board.done_today.length }}</div>
           </div>
           <div class="d-card stat-card">
-            <div>
-              <div class="stat-label">今日已付给居民</div>
-              <div class="stat-sub">今日已结算 {{ board.today_settled_count }} 笔</div>
-            </div>
+            <div class="stat-label">今日已付给居民</div>
             <div class="serif stat-val pine amt">¥{{ fmt2(board.today_settled_total) }}</div>
           </div>
         </div>
@@ -414,7 +433,14 @@ async function onExportCsv() {
                     {{ orderTypeLabel(o.type) }}
                   </span>
                   <span v-if="overdueInfo(o)" class="u-badge u-badge-red">{{ overdueInfo(o)!.text }}</span>
-                  <span v-else class="k-no num">{{ shortOrderNo(o.order_no) }}</span>
+                  <button
+                    v-else
+                    type="button"
+                    class="k-no num"
+                    title="点击复制单号"
+                    :aria-label="`复制单号 ${o.order_no}`"
+                    @click="copyOrderNo(o)"
+                  >{{ o.order_no }}</button>
                 </div>
                 <div class="k-est">
                   <span class="k-est-l">预估 </span>
@@ -453,12 +479,6 @@ async function onExportCsv() {
                   <template v-if="overdueInfo(o)">原定 {{ slotLabel(o) }}</template>
                   <template v-else>{{ slotLabel(o) }}</template>
                 </span>
-                <button
-                  v-if="slotLabel(o) === '未约时段'"
-                  type="button"
-                  class="inline-set-btn"
-                  @click="openReslot(o)"
-                >设时间</button>
               </div>
 
               <div v-if="o.address" class="k-addr">
@@ -476,7 +496,7 @@ async function onExportCsv() {
                   @click="c.key === 'pending' ? onAccept(o) : onDone(o)"
                 >{{ c.key === "pending" ? "接单" : "去称重结算" }}</button>
                 <button type="button" class="d-btn d-btn-o k-btn-sub" :disabled="busy" @click="openReslot(o)">改时间</button>
-                <button type="button" class="d-btn d-btn-o k-btn-cancel" :disabled="busy" @click="askCancel(o)">取消</button>
+                <button type="button" class="d-btn d-btn-danger-o k-btn-cancel" :disabled="busy" @click="askCancel(o)">取消</button>
               </div>
             </div>
           </div>
@@ -509,9 +529,15 @@ async function onExportCsv() {
             />
           </div>
           <div class="h-dates">
-            <div class="u-input h-date"><input v-model="dateFrom" type="text" inputmode="numeric" placeholder="YYYY-MM-DD" aria-label="开始日期" @keyup.enter="loadHistory(true)" /></div>
+            <div class="u-input h-date">
+              <input v-model="dateFrom" type="text" inputmode="numeric" placeholder="YYYY-MM-DD" aria-label="开始日期" @input="dateFrom = maskDateInput(dateFrom)" @keyup.enter="loadHistory(true)" />
+              <UiIcon name="calendar" :size="14" />
+            </div>
             <span class="h-to">至</span>
-            <div class="u-input h-date"><input v-model="dateTo" type="text" inputmode="numeric" placeholder="YYYY-MM-DD" aria-label="结束日期" @keyup.enter="loadHistory(true)" /></div>
+            <div class="u-input h-date">
+              <input v-model="dateTo" type="text" inputmode="numeric" placeholder="YYYY-MM-DD" aria-label="结束日期" @input="dateTo = maskDateInput(dateTo)" @keyup.enter="loadHistory(true)" />
+              <UiIcon name="calendar" :size="14" />
+            </div>
           </div>
           <button type="button" class="d-btn d-btn-p query-btn" :disabled="historyLoading" @click="loadHistory(true)">查询</button>
         </div>
@@ -539,8 +565,11 @@ async function onExportCsv() {
                   <tr :class="{ cancelled: o.status === 'cancelled', zebra: idx % 2 === 1 }">
                     <td class="num t-muted t-no">{{ o.order_no }}</td>
                     <td>
-                      <div class="t-cname">{{ o.contact_name || "—" }}</div>
-                      <div class="num t-phone">{{ fmtPhone(o.contact_phone) || "—" }}</div>
+                      <template v-if="o.contact_name || o.contact_phone">
+                        <div class="t-cname">{{ o.contact_name || "—" }}</div>
+                        <div class="num t-phone">{{ fmtPhone(o.contact_phone) || "—" }}</div>
+                      </template>
+                      <div v-else class="t-no-contact">未留联系方式</div>
                     </td>
                     <td><span class="u-badge u-badge-gray">{{ orderTypeLabel(o.type) }}</span></td>
                     <td>{{ o.summary }}</td>
@@ -664,7 +693,7 @@ async function onExportCsv() {
 
 <style scoped>
 .orders-root { background: var(--paper); min-height: 100vh; display: flex; flex-direction: column; }
-.top-left { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.top-left { display: flex; align-items: center; gap: 18px; flex-wrap: nowrap; }
 .top-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .date-text { font-size: 13px; color: var(--ink-2); }
 .search-box { width: 210px; background: var(--surface-soft); }
@@ -674,7 +703,6 @@ async function onExportCsv() {
 .stats-row { display: flex; gap: 14px; }
 .stat-card { flex: 1; min-width: 0; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .stat-label { font-size: 12px; color: var(--ink-3); }
-.stat-sub { font-size: 12px; color: var(--ink-3); margin-top: 2px; }
 .stat-val { font-size: 23px; font-weight: 700; white-space: nowrap; }
 .stat-val.amt { font-size: 22px; }
 
@@ -688,7 +716,18 @@ async function onExportCsv() {
 .kcard.overdue { border-color: rgba(168, 55, 43, 0.45); background: #fffafa; }
 .k-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .k-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
-.k-no { font-size: 12px; color: var(--ink-3); }
+.k-no {
+  border: none;
+  background: transparent;
+  padding: 4px 2px;
+  font-size: 12px;
+  color: var(--ink-3);
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: inherit;
+  border-radius: var(--r-xs);
+}
+.k-no:hover { color: var(--pine); background: var(--pine-tint); }
 .k-est { white-space: nowrap; }
 .k-est-l { font-size: 12px; color: var(--ink-3); }
 .k-amt { font-size: 18px; font-weight: 700; color: var(--pine); }
@@ -717,7 +756,6 @@ async function onExportCsv() {
 
 .k-slot { font-size: 12px; color: var(--pine); display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .k-slot-err { color: var(--danger); font-weight: 600; }
-.inline-set-btn { border: none; background: var(--ochre-bg); color: var(--ochre); border-radius: 6px; padding: 3px 8px; font-size: 12px; font-weight: 600; }
 .k-addr { font-size: 12px; color: var(--ink-3); display: flex; align-items: center; gap: 4px; word-break: break-word; }
 .k-phone-plain { font-size: 12px; color: var(--ink-3); margin-top: 3px; }
 .k-done-meta { font-size: 12px; color: var(--ink-3); margin-top: 4px; }
@@ -747,6 +785,7 @@ async function onExportCsv() {
 .t-no { font-size: 12px; color: var(--ink-3); }
 .t-muted { color: var(--ink-3); }
 .t-cname { font-weight: 600; }
+.t-no-contact { font-size: 12px; color: var(--ink-3); }
 .t-phone { font-size: 12px; color: var(--ink-2); margin-top: 2px; }
 .t-amt { font-weight: 700; font-size: 14px; }
 .t-sub { font-size: 12px; color: var(--ink-3); margin-top: 3px; }
@@ -756,11 +795,28 @@ async function onExportCsv() {
 .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; font-size: 13px; color: var(--ink-2); }
 .hist-empty { padding: 24px; text-align: center; color: var(--ink-3); font-size: 14px; }
 
+/* 改期弹窗（ReslotModal 子组件）桌面时段列表：圆角卡片边框容器 */
+:deep(.reslot-modal .slot-listbox) {
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-sm);
+  padding: 8px;
+}
+
 .pager { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--line-soft); font-size: 13px; color: var(--ink-2); }
 .pager-btns { display: flex; gap: 6px; align-items: center; }
-.pg-btn { min-width: 40px; height: 40px; border-radius: 8px; border: none; background: var(--surface-soft); color: var(--ink-2); font-size: 13px; padding: 0 8px; }
-.pg-btn.on { background: var(--pine); color: #fff; font-weight: 600; }
-.pg-btn:disabled { opacity: 0.45; }
+.pg-btn {
+  min-width: 36px;
+  min-height: 36px;
+  height: 36px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  font-size: 13px;
+  padding: 0 8px;
+}
+.pg-btn.on { background: var(--pine); border-color: var(--pine); color: #fff; font-weight: 600; }
+.pg-btn:disabled { color: var(--ink-3); background: var(--surface-soft); border-color: var(--line-soft); opacity: 1; cursor: not-allowed; }
 
 .hist-m-list { display: flex; flex-direction: column; gap: 12px; }
 .hist-m-card { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
@@ -789,13 +845,16 @@ async function onExportCsv() {
 
 @media (max-width: 768px) {
   .content-wrap { padding: 12px 12px 20px; gap: 12px; }
+  .top-left { flex-wrap: wrap; gap: 8px 12px; }
+  .top-left .d-sub { white-space: nowrap; font-size: 12px; }
   .top-right { width: 100%; justify-content: space-between; }
   .search-box { flex: 1; width: auto; min-width: 0; }
   .date-text { font-size: 12px; }
   .stats-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .stat-card { padding: 10px 12px; }
+  .stat-card { padding: 10px 12px; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .stat-label { white-space: nowrap; }
   .stat-val { font-size: 20px; }
-  .stat-val.amt { font-size: 17px; }
+  .stat-val.amt { font-size: 19px; }
   .cols { flex-direction: column; gap: 14px; }
   .kcol { width: 100%; }
   .k-actions .d-btn { min-height: 44px; height: 44px; font-size: 14px; }

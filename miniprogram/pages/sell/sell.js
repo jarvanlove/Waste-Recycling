@@ -210,17 +210,24 @@ Page({
       ? allGroups
       : allGroups.filter((g) => g.parent_name === this.data.activeTab);
     const rows = [];
-    groups.forEach((g) => g.items.forEach((it) => rows.push(it)));
+    const showGroupTitle = this.data.activeTab === "全部" && groups.length > 1;
+    groups.forEach((g) => {
+      if (showGroupTitle) {
+        rows.push({ key: "g-" + g.parent_name, isGroup: true, groupTitle: g.parent_name });
+      }
+      g.items.forEach((it) => rows.push(Object.assign({ key: "c-" + it.category_id, isGroup: false }, it)));
+    });
+    const checkedIds = Object.keys(picked).filter((id) => !!priceMap[id]);
     const pickedList = [];
-    Object.keys(picked).forEach((id) => {
+    checkedIds.forEach((id) => {
       const meta = priceMap[id];
       const n = parseFloat(picked[id]);
-      if (!meta || !Number.isFinite(n) || n <= 0) return;
       const unit = meta.unit || (meta.pricing_type === "unit" ? "台" : "kg");
+      const valid = Number.isFinite(n) && n > 0;
       pickedList.push({
         id: meta.category_id,
         name: meta.category_name,
-        label: `${meta.category_name} ${picked[id]}${unit}`,
+        label: valid ? `${meta.category_name} ${picked[id]}${unit}` : `${meta.category_name} 待填`,
       });
     });
     this.setData({
@@ -228,9 +235,9 @@ Page({
       groups,
       rows,
       pickedList,
-      pickedCount: pickedList.length,
+      pickedCount: checkedIds.length,
       total: estimatedTotal(picked, priceMap),
-      canSubmit: buildItems(picked, priceMap).length > 0 && !this.data.submitting,
+      canSubmit: checkedIds.length > 0 && !this.data.submitting,
     });
   },
 
@@ -280,9 +287,9 @@ Page({
   onNext() {
     const picked = this._picked || {};
     const priceMap = this._priceMap || {};
-    const items = buildItems(picked, priceMap);
-    if (items.length === 0) {
-      this._showError("还差一项信息就能提交", "请先勾选要卖的品类并填好估重 / 数量", "", "请先勾选品类和数量");
+    const checkedCount = Object.keys(picked).filter((id) => priceMap[id]).length;
+    if (checkedCount === 0) {
+      this._showError("还差一项信息就能提交", "请先勾选要卖的品类", "", "请先勾选品类");
       return;
     }
     const invalid = validateForSubmit(picked, priceMap);
@@ -419,14 +426,17 @@ Page({
   },
 
   _showError(title, detail, field, summary) {
+    // 单一错误出口：只在底部固定栏上方渲染一条醒目错误条（保留字段红框定位），不叠 toast / 顶部卡 / 字段重复文案
     this.setData({
       errorTitle: title,
       errorMsg: detail,
       errorSummary: summary || detail,
       errorField: field || "",
     });
-    this._scrollTop();
-    if (summary || detail) this._toast(summary || detail);
+  },
+
+  clearError() {
+    this.setData({ errorMsg: "", errorTitle: "", errorSummary: "", errorField: "" });
   },
 
   onSubmit() {
@@ -434,15 +444,20 @@ Page({
     const picked = this._picked || {};
     const priceMap = this._priceMap || {};
     const items = buildItems(picked, priceMap);
-    if (items.length === 0) {
-      this._showError("还差一项信息就能提交", "请先勾选要卖的品类并填好估重 / 数量", "", "请先勾选品类和数量");
+    const checkedCount = Object.keys(picked).filter((id) => priceMap[id]).length;
+    if (checkedCount === 0) {
+      this._showError("还差一项信息就能提交", "请先勾选要卖的品类", "", "请先勾选品类");
       this.setData({ step: 1 });
       this._setNavTitle("卖废品");
       return Promise.resolve();
     }
     const invalid = validateForSubmit(picked, priceMap);
-    if (invalid) {
-      this._showError("还差一项信息就能提交", invalid, "", invalid);
+    if (invalid || items.length === 0) {
+      this._showError("还差一项信息就能提交", invalid || "请填写已选品类的估重 / 数量", "", invalid || "请补全估重");
+      if (this.data.step !== 1) {
+        this.setData({ step: 1 });
+        this._setNavTitle("卖废品");
+      }
       return Promise.resolve();
     }
     if (this.data.mode === "station") {

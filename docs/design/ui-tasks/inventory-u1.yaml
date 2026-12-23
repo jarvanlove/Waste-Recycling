@@ -1,10 +1,10 @@
 schema_version: 1
 id: inventory-u1
-title: 库存模块：汇总三格+按大类结余表（净结余）+出入库流水筛选与分页（0.18.0）
+title: 库存管理（卡片圆角与表格层级、混装批次进度与拆包入口、空态与手机 390 适配）
 ui_level: U1
 stage: closed
 created_at: '2026-12-08T12:51:22+08:00'
-updated_at: '2026-12-23T16:01:25+08:00'
+updated_at: '2026-12-23T18:05:56+08:00'
 scope:
   routes: []
   states:
@@ -19,8 +19,8 @@ design_authority:
   owner: 用户本人
   sources:
   - design-demos/polish-v1/admin.html
-  - design-demos/polish-v1/shots/final/a8.png
   - design-demos/direction-approved.md
+  - design-demos/polish-v1/shots/final/a7.png
   approved_direction: dir-1-liubai-trust
 visual_direction:
   id: dir-1-liubai-trust
@@ -46,19 +46,15 @@ approvals:
   release: approved
 evidence:
   screenshots:
-  - docs/design/qa/inventory-u1/a8a-inventory-batches-1440.png
-  - docs/design/qa/inventory-u1/a8b-sort-drawer-1440.png
-  - docs/design/qa/inventory-u1/a8c-sort-loss-close-1440.png
-  - docs/design/qa/inventory-u1/a8d-inventory-after-sort.png
-  - docs/design/qa/inventory-u1/a8m-batches-390.png
-  - docs/design/qa/inventory-u1/a8m2-sort-drawer-390.png
+  - docs/design/qa/inventory-u1/026-inventory-1440.png
+  - docs/design/qa/inventory-u1/026-inventory-390.png
   visual_qa_report: docs/design/qa/inventory-u1/visual-qa.md
   accessibility_reports:
   - docs/design/qa/inventory-u1/accessibility.md
   notes:
-  - at: '2026-12-23T16:01:24+08:00'
-    note: 0.25.0 刀5按批准 Golden（polish-v1）落地赊账/混装/小票/订阅通知；隔离临时库+真实后端+Playwright 实拍，vitest
-      111 全绿、MP mjs 全过、390/375 无横向溢出
+  - at: '2026-12-23T18:05:55+08:00'
+    note: 0.26.0 双端 UX 清单全量修复；隔离临时库+真实后端 Playwright 实拍，vitest / MP 19 mjs / 后端 pytest
+      全绿，375 与 390 视口无横向溢出、无 <12px 文字、底栏避让 Home 安全区
 requirements:
   requires_ui_contract: true
   requires_direction_approval: false

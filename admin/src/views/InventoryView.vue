@@ -405,11 +405,15 @@ const groups = computed(() => {
 
 <template>
   <div class="inventory-page">
-    <div class="module-head">
-      <span class="module-title">库存</span>
+    <div class="d-topbar">
+      <div>
+        <div class="d-title">库存</div>
+        <div class="d-sub">在库结余、混装批次拆包与出入库流水</div>
+      </div>
       <span class="module-note">{{ dateNote }}</span>
     </div>
 
+    <div class="inv-body">
     <div v-if="errorMsg" class="error-line">
       {{ errorMsg }}
       <button class="retry-btn" :disabled="loading" @click="onRetry">
@@ -420,15 +424,15 @@ const groups = computed(() => {
     <template v-if="data">
       <!-- 汇总三格：数量而非金额 -->
       <div class="sum-row">
-        <div class="sum-cell sum-cell-first">
+        <div class="d-card sum-cell">
           <div class="sum-label">在库品类</div>
           <div class="sum-num">{{ data.total_categories }}</div>
         </div>
-        <div class="sum-cell">
+        <div class="d-card sum-cell">
           <div class="sum-label">在库总重</div>
           <div class="sum-num">{{ data.total_weight }} kg</div>
         </div>
-        <div class="sum-cell">
+        <div class="d-card sum-cell">
           <div class="sum-label">在库总件</div>
           <div class="sum-num sum-num-green">{{ data.total_quantity }} 台</div>
         </div>
@@ -455,7 +459,8 @@ const groups = computed(() => {
         <div v-if="batchMsg" class="u-banner-ok mb-banner" role="status">{{ batchMsg }}</div>
         <div v-if="batchLoading && batches.length === 0" class="tr-empty">批次加载中…</div>
         <div v-else-if="batches.length === 0" class="tr-empty">暂无混装批次 — 可在称重结算台切换「混装一口价」开单</div>
-        <div v-else class="mb-list">
+        <div v-else class="mb-panel">
+          <div class="mb-list">
           <div v-for="b in batches" :key="b.id" class="mb-card">
             <div class="mb-card-main">
               <div class="mb-card-top">
@@ -483,29 +488,33 @@ const groups = computed(() => {
               <button type="button" class="d-btn d-btn-p mb-sort-btn" :disabled="b.status !== 'open'" @click="openSort(b)">拆包分拣</button>
             </div>
           </div>
+          </div>
         </div>
       </div>
 
       <!-- 按大类分组的品类结余表 -->
-      <div class="tr-head">
-        <span class="c-name">品类</span>
-        <span class="c-stock c-stock-head">结余</span>
-        <span class="c-last">最近入库</span>
-      </div>
-      <template v-if="groups.length > 0">
-        <template v-for="g in groups" :key="g.parent">
-          <div class="tr-group">{{ g.parent }}</div>
-          <div v-for="item in g.items" :key="item.category_id" class="tr">
-            <span class="c-name">{{ item.name }}</span>
-            <span class="c-stock">{{ stockText(item) }}</span>
-            <span class="c-last">{{ fmtTime(item.last_in_at) }}</span>
-          </div>
+      <div class="d-card panel">
+        <div class="tr-head">
+          <span class="c-name">品类</span>
+          <span class="c-stock c-stock-head">结余</span>
+          <span class="c-last">最近入库</span>
+        </div>
+        <template v-if="groups.length > 0">
+          <template v-for="g in groups" :key="g.parent">
+            <div class="tr-group">{{ g.parent }}</div>
+            <div v-for="item in g.items" :key="item.category_id" class="tr">
+              <span class="c-name">{{ item.name }}</span>
+              <span class="c-stock">{{ stockText(item) }}</span>
+              <span class="c-last">{{ fmtTime(item.last_in_at) }}</span>
+            </div>
+          </template>
         </template>
-      </template>
-      <div v-else class="tr-empty">暂无入库记录，结算成功后自动入库</div>
+        <div v-else class="tr-empty">暂无入库记录，结算成功后自动入库</div>
+      </div>
 
       <!-- 出入库流水（入库 + 出库，0.11.0 起双向；0.18.0 起筛选分页） -->
-      <div class="section-head">出入库流水</div>
+      <div class="d-card panel">
+        <div class="section-head">出入库流水</div>
       <div class="flow-filter">
         <div class="flow-cat-wrap" @focusout="onFlowCatFocusout">
           <button
@@ -560,13 +569,16 @@ const groups = computed(() => {
           {{ flow.weight != null ? `${flow.weight} kg` : `${flow.quantity} 台` }} · {{ fmtTime(flow.created_at) }}
         </span>
       </div>
-      <div v-if="data.recent_total > 0" class="pager">
-        <span class="pager-total">共 {{ data.recent_total }} 条</span>
-        <button type="button" class="pager-btn" :disabled="flowPage <= 1 || loading" @click="goFlowPage(-1)">上一页</button>
-        <span class="pager-info">第 {{ flowPage }} / {{ totalFlowPages }} 页</span>
-        <button type="button" class="pager-btn" :disabled="flowPage >= totalFlowPages || loading" @click="goFlowPage(1)">下一页</button>
+        <div v-if="data.recent_total > 0" class="pager">
+          <span class="pager-total">共 {{ data.recent_total }} 条</span>
+          <button type="button" class="pager-btn" :disabled="flowPage <= 1 || loading" @click="goFlowPage(-1)">上一页</button>
+          <span class="pager-info">第 {{ flowPage }} / {{ totalFlowPages }} 页</span>
+          <button type="button" class="pager-btn" :disabled="flowPage >= totalFlowPages || loading" @click="goFlowPage(1)">下一页</button>
+        </div>
       </div>
     </template>
+
+    </div>
 
     <!-- 拆包分拣右侧抽屉 -->
     <div v-if="sortBatch" class="sort-overlay" @click.self="closeSort">
@@ -674,32 +686,22 @@ const groups = computed(() => {
 </template>
 
 <style scoped>
-/* 无高保真原型基线（有意差异，见 UI_CONTRACT Project Facts）：
-   版式块沿用 LedgerView 既有节奏，颜色一律走 tokens.css 变量 */
+/* Golden 卡片风：d-topbar + d-card KPI/面板，颜色一律走 tokens.css 变量 */
 .inventory-page {
   background: var(--paper);
   min-height: 100%;
-  padding: 28px 32px 32px;
   color: var(--ink);
-}
-
-.module-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--ink);
+  flex-direction: column;
 }
 
-.module-title {
-  font-size: 18px;
-  letter-spacing: 0.1em;
-}
+.inv-body { flex: 1; padding: 20px 32px 32px; }
+
+.panel { padding: 12px 18px 16px; }
 
 .module-note {
-  font-size: 14px;
-  color: var(--ink-soft);
-  letter-spacing: 0.05em;
+  font-size: 13px;
+  color: var(--ink-3);
 }
 
 .error-line {
@@ -725,34 +727,28 @@ const groups = computed(() => {
 }
 
 .sum-row {
-  display: flex;
-  margin-top: 24px;
-  border-top: 1px solid var(--ink);
-  border-bottom: 1px solid var(--hairline);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 4px;
 }
 
 .sum-cell {
-  flex: 1;
-  padding: 18px 24px 20px;
-  border-left: 1px solid var(--hairline);
-}
-
-.sum-cell-first {
-  border-left: none;
+  padding: 14px 18px 16px;
 }
 
 .sum-label {
   font-size: 12px;
-  color: var(--ink-soft);
-  letter-spacing: 0.2em;
+  color: var(--ink-3);
 }
 
 .sum-num {
   font-family: var(--serif);
-  font-size: 34px;
+  font-size: 26px;
   font-weight: 600;
-  margin-top: 8px;
+  margin-top: 6px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .sum-num-green {
@@ -762,11 +758,9 @@ const groups = computed(() => {
 .tr-head {
   display: flex;
   align-items: baseline;
-  padding: 0 0 10px;
-  margin-top: 30px;
-  border-bottom: 1px solid var(--ink);
+  padding: 14px 0 10px;
   font-size: 12px;
-  color: var(--ink-soft);
+  color: var(--ink-3);
   letter-spacing: 0.15em;
 }
 
@@ -779,18 +773,16 @@ const groups = computed(() => {
 }
 
 .tr-group {
-  padding: 14px 0 8px;
+  padding: 12px 0 6px;
   font-size: 12px;
-  color: var(--ink-soft);
-  letter-spacing: 0.25em;
-  border-bottom: 1px solid var(--hairline-soft);
+  color: var(--ink-3);
+  letter-spacing: 0.15em;
 }
 
 .tr-empty {
   padding: 22px 0;
   font-size: 14px;
   color: var(--ink-soft);
-  border-bottom: 1px solid var(--hairline-soft);
 }
 
 .c-name {
@@ -824,12 +816,10 @@ const groups = computed(() => {
 }
 
 .section-head {
-  font-size: 12px;
-  color: var(--ink-soft);
-  letter-spacing: 0.25em;
-  margin-top: 36px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 14px 0 10px;
 }
 
 .flow-sale {
@@ -870,7 +860,7 @@ const groups = computed(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-top: 12px;
+  margin: 4px 0 6px;
 }
 
 .flow-cat-wrap {
@@ -880,16 +870,17 @@ const groups = computed(() => {
 
 .flow-cat-btn {
   width: 100%;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-control);
-  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: #fff;
   font-size: 13px;
   color: var(--ink);
-  padding: 7px 10px;
+  padding: 0 14px;
   cursor: pointer;
   font-family: inherit;
   text-align: left;
@@ -901,28 +892,27 @@ const groups = computed(() => {
   left: 0;
   min-width: 100%;
   z-index: 5;
-  background: var(--paper);
-  border: 1px solid var(--ink);
+  background: #fff;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-sm);
+  box-shadow: var(--shadow-pop);
   max-height: 220px;
   overflow-y: auto;
+  padding: 4px;
 }
 
 .flow-cat-opt {
   display: block;
   width: 100%;
   border: none;
-  border-bottom: 1px solid var(--hairline-soft);
   background: transparent;
   font-size: 13px;
   color: var(--ink);
   padding: 9px 12px;
+  border-radius: var(--r-xs);
   cursor: pointer;
   font-family: inherit;
   text-align: left;
-}
-
-.flow-cat-opt:last-child {
-  border-bottom: none;
 }
 
 .flow-cat-opt-active {
@@ -935,29 +925,28 @@ const groups = computed(() => {
 
 .seg-group {
   display: inline-flex;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-control);
-  overflow: hidden;
+  flex-wrap: wrap;
+  gap: 4px;
+  background: var(--surface-soft);
+  border-radius: var(--r-pill);
+  padding: 4px;
 }
 
 .seg-btn {
   border: none;
-  border-right: 1px solid var(--hairline);
+  border-radius: var(--r-pill);
   background: transparent;
-  color: var(--ink-soft);
+  color: var(--ink-2);
   font-size: 13px;
-  padding: 7px 12px;
+  min-height: 32px;
+  padding: 0 12px;
   cursor: pointer;
   font-family: inherit;
 }
 
-.seg-btn:last-child {
-  border-right: none;
-}
-
 .seg-btn-on {
   background: var(--pine);
-  color: var(--paper);
+  color: #fff;
 }
 
 .flow-cat-btn:focus-visible,
@@ -1000,22 +989,25 @@ const groups = computed(() => {
 }
 
 @media (max-width: 768px) {
-  .inventory-page { padding-left: 16px; padding-right: 16px; }
-  .sum-cell { padding: 14px 12px 16px; min-width: 0; }
-  .sum-label { white-space: nowrap; letter-spacing: 0.06em; }
-  .sum-num { font-size: 22px; }
+  .inv-body { padding: 14px 16px 24px; }
+  .panel { padding: 2px 14px 10px; }
+  .sum-row { gap: 10px; }
+  .sum-cell { padding: 12px 10px; min-width: 0; }
+  .sum-label { white-space: nowrap; letter-spacing: 0; font-size: 12px; }
+  .sum-num { font-size: 18px; }
 }
 
-.mb-section { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--ink); }
-.mb-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.mb-section { margin-top: 16px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--r-md); padding: 14px 18px 8px; box-shadow: var(--shadow-card); }
+.mb-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .section-title { font-size: 16px; font-weight: 700; }
-.mb-sub { font-size: 13px; color: var(--ink-soft); margin-top: 4px; }
-.mb-filters { display: inline-flex; gap: 6px; }
+.mb-sub { font-size: 13px; color: var(--ink-soft); margin-top: 4px; text-wrap: pretty; }
+.mb-filters { display: inline-flex; gap: 6px; flex-shrink: 0; }
 .mb-filter-btn { min-height: 36px; padding: 4px 14px; border-radius: var(--r-pill); border: 1px solid var(--hairline); background: #fff; color: var(--ink-2); font-size: 13px; cursor: pointer; font-family: inherit; }
 .mb-filter-btn.on { background: var(--pine); border-color: var(--pine); color: #fff; }
 .mb-banner { margin-top: 12px; padding: 10px 14px; border-radius: var(--r-sm); font-size: 14px; }
-.mb-list { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
-.mb-card { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: #fff; padding: 16px 18px; }
+.mb-panel { margin-top: 6px; }
+.mb-list { display: flex; flex-direction: column; margin-top: 4px; }
+.mb-card { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-top: 1px solid var(--hairline-soft); background: transparent; padding: 14px 0; }
 .mb-card-main { flex: 1; min-width: 0; }
 .mb-card-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .mb-no { font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }

@@ -1,0 +1,64 @@
+schema_version: 1
+id: admin-orders-u1
+title: 订单看板与历史订单（固定 H1 与 tab 位置稳定、完整单号可复制、日期输入掩码与未留联系方式友好展示）
+ui_level: U1
+stage: closed
+created_at: '2026-12-23T17:34:21+08:00'
+updated_at: '2026-12-23T18:05:54+08:00'
+scope:
+  routes: []
+  states:
+  - default
+  - loading
+  - empty
+  - error
+  viewports:
+  - 1440x900
+  - 390x844
+design_authority:
+  owner: 用户本人
+  sources:
+  - design-demos/polish-v1/admin.html
+  - design-demos/direction-approved.md
+  - design-demos/polish-v1/shots/final/a2.png
+  approved_direction: dir-1-liubai-trust
+visual_direction:
+  id: dir-1-liubai-trust
+  name: 留白信任
+  tier: approved-baseline
+  selection: project_baseline
+  selection_note: ''
+  baseline_change: false
+skill_governance:
+  requested_skill: ''
+  automatic_skills:
+  - project-ui-rules
+  - ui-visual-direction-registry
+  - ui-accessibility-check
+  - ui-screenshot-check
+  explicit_skills: []
+constraints:
+  allow_new_dependencies: false
+  baseline_update_requires_approval: true
+approvals:
+  visual_direction: not_required
+  design_rfc: not_required
+  release: approved
+evidence:
+  screenshots:
+  - docs/design/qa/admin-orders-u1/026-orders-board-1440.png
+  - docs/design/qa/admin-orders-u1/026-orders-history-1440.png
+  - docs/design/qa/admin-orders-u1/026-orders-reslot-modal-1440.png
+  - docs/design/qa/admin-orders-u1/026-orders-390.png
+  visual_qa_report: docs/design/qa/admin-orders-u1/visual-qa.md
+  accessibility_reports:
+  - docs/design/qa/admin-orders-u1/accessibility.md
+  notes:
+  - at: '2026-12-23T18:05:54+08:00'
+    note: 0.26.0 双端 UX 清单全量修复；隔离临时库+真实后端 Playwright 实拍，vitest / MP 19 mjs / 后端 pytest
+      全绿，375 与 390 视口无横向溢出、无 <12px 文字、底栏避让 Home 安全区
+requirements:
+  requires_ui_contract: true
+  requires_direction_approval: false
+  requires_visual_evidence: true
+  description: Local UI change within the approved design system.

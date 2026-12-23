@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import { useRouter } from "vue-router";
 import {
   exportCreditsCsv,
   fetchCreditRecords,
@@ -10,6 +11,8 @@ import {
 } from "../api/credits";
 import { calcRepayInput } from "../utils/credit-calc";
 import UiIcon from "../components/UiIcon.vue";
+
+const router = useRouter();
 
 const list = ref<CreditList>({ items: [], total_balance: "0.00", customer_count: 0, month_repaid: "0.00" });
 const detail = ref<CreditDetail | null>(null);
@@ -176,7 +179,13 @@ async function onExport() {
         <h1 class="d-title">欠款管理</h1>
         <p class="d-sub">赊账挂账记到人，还款销账清楚可查，不重复算收购支出</p>
       </div>
-      <button type="button" class="d-btn d-btn-o" :disabled="exporting" @click="onExport">
+      <button
+        type="button"
+        class="d-btn d-btn-o cr-export"
+        :class="{ 'cr-export-disabled': list.customer_count === 0 }"
+        :disabled="exporting || list.customer_count === 0"
+        @click="onExport"
+      >
         <UiIcon name="file" :size="16" /> {{ exporting ? "导出中…" : "导出欠款表" }}
       </button>
     </div>
@@ -239,8 +248,13 @@ async function onExport() {
           </div>
         </section>
 
-        <section class="d-card cr-right" aria-label="客户往来账本">
-          <template v-if="detail">
+        <section class="d-card cr-right" aria-label="客户往来账本" :class="{ 'cr-right-empty': !detail && list.customer_count > 0 }">
+          <div v-if="list.customer_count === 0" class="cr-guide">
+            <div class="cr-guide-title">暂无欠款客户</div>
+            <p class="cr-guide-text">欠款来自称重结算台选择「赊账」结算后自动挂账。客户在称重台报手机号、结算时选「赊账」，即在此生成往来账本。</p>
+            <button type="button" class="d-btn d-btn-p cr-guide-btn" @click="router.push('/desk')">去称重结算台</button>
+          </div>
+          <template v-else-if="detail">
             <div class="cr-ledger-head">
               <div>
                 <h2>{{ detail.customer_name || "欠款客户" }} 往来账本</h2>
@@ -362,6 +376,9 @@ async function onExport() {
 .cr-cust-amt { font-family: var(--serif); font-size: 20px; font-weight: 700; color: var(--ochre); flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .cr-body > * { min-width: 0; }
 .cr-left, .cr-right { min-width: 0; }
+.cr-right { padding: 18px; }
+.cr-right .cr-guide { padding: 16px 8px; }
+.cr-right-empty { display: flex; align-items: center; justify-content: center; min-height: 180px; }
 .cr-ledger-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
 .cr-phone-line { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-2); margin-top: 6px; }
 .cr-link { background: none; border: none; color: var(--pine); font-size: 13px; cursor: pointer; padding: 4px 2px; text-decoration: underline; }
@@ -391,8 +408,27 @@ async function onExport() {
 .cr-rec-amt.credit { color: var(--pine); }
 .cr-empty { text-align: center; color: var(--ink-3); font-size: 14px; padding: 28px 16px; }
 .cr-empty-side { padding-top: 80px; }
+/* 0 客户引导卡 */
+.cr-guide { padding: 32px 24px; text-align: center; }
+.cr-guide-title { font-size: 17px; font-weight: 700; }
+.cr-guide-text { font-size: 13px; color: var(--ink-2); line-height: 1.7; margin: 10px auto 18px; max-width: 340px; }
+.cr-guide-btn { min-width: 200px; }
+/* 0 数据导出禁用：实色浅灰底 + 深灰字，保持 ≥4.5:1 对比 */
+.cr-export-disabled,
+.cr-export-disabled:disabled {
+  background: #E4E8E1;
+  border-color: var(--line);
+  color: var(--ink-2);
+  opacity: 1;
+  cursor: not-allowed;
+  box-shadow: none;
+}
 @media (max-width: 900px) {
   .cr-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 768px) {
+  /* 手机端未选客户时不显示右侧空卡（0 客户引导卡除外） */
+  .cr-right-empty { display: none; }
 }
 @media (max-width: 600px) {
   .cr-body { padding: 12px 12px 28px; }

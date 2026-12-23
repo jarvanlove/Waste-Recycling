@@ -4,30 +4,30 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16rpx 32rpx 18rpx;
+  padding: 12rpx 28rpx 12rpx;
 }
 .home-brand { display: flex; align-items: center; gap: 18rpx; }
 .home-logo {
-  width: 64rpx;
-  height: 64rpx;
-  border-radius: 20rpx;
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 16rpx;
   background: var(--pine-grad);
   color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 34rpx;
+  font-size: 30rpx;
   font-weight: 600;
   box-shadow: var(--pine-shadow);
 }
-.home-title { font-size: 38rpx; font-weight: 600; line-height: 1.2; color: var(--ink); }
+.home-title { font-size: 34rpx; font-weight: 600; line-height: 1.2; color: var(--ink); }
 .home-hours { font-size: 24rpx; color: var(--pine); font-weight: 500; margin-top: 2rpx; }
 
-.body { padding: 4rpx 32rpx 164rpx; }
+.body { padding: 0 24rpx 168rpx; }
 
 .hero-mini {
-  height: 120rpx;
-  border-radius: 32rpx;
+  height: 104rpx;
+  border-radius: 24rpx;
   position: relative;
   overflow: hidden;
   background: var(--pine-deep);
@@ -40,33 +40,34 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 0 32rpx;
+  padding: 0 28rpx;
   color: #ffffff;
 }
-.hero-t1 { font-size: 32rpx; font-weight: 600; letter-spacing: 0.02em; }
-.hero-t2 { font-size: 24rpx; opacity: 0.92; margin-top: 6rpx; }
+.hero-t1 { font-size: 30rpx; font-weight: 600; letter-spacing: 0.02em; }
+.hero-t2 { font-size: 24rpx; opacity: 0.92; margin-top: 2rpx; }
 
-.price-card { margin-top: 20rpx; overflow: hidden; }
+.price-card { margin-top: 16rpx; overflow: hidden; }
 .price-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 20rpx 28rpx 14rpx;
+  padding: 16rpx 24rpx 10rpx;
 }
 .price-head-l { display: flex; align-items: center; gap: 16rpx; }
-.price-title { font-size: 32rpx; font-weight: 600; }
+.price-title { font-size: 30rpx; font-weight: 600; }
 .price-unit-note { font-size: 24rpx; color: var(--ink-3); }
 
 .pill-scroll { width: 100%; white-space: nowrap; }
-.pill-row { display: inline-flex; flex-wrap: nowrap; gap: 12rpx; padding: 0 28rpx 16rpx; }
+.pill-row { display: flex; flex-wrap: nowrap; gap: 10rpx; padding: 0 24rpx 12rpx; }
+.pill-row .cat-pill { padding: 8rpx 20rpx; font-size: 26rpx; min-height: 52rpx; }
 
 .grid-group { border-top: 2rpx solid var(--line-soft); }
-.price-grid-wrap { margin: 0 24rpx; background: var(--surface-soft); border-radius: 20rpx; overflow: hidden; }
+.price-grid-wrap { margin: 0 20rpx; background: var(--surface-soft); border-radius: 20rpx; overflow: hidden; }
 .price-grid-inner { display: flex; flex-wrap: wrap; }
 .price-more { text-align: center; font-size: 24rpx; color: var(--pine); font-weight: 500; min-height: 56rpx; line-height: 56rpx; border-top: 2rpx solid var(--line-soft); }
 .price-cell {
   width: 50%;
-  padding: 12rpx 28rpx;
+  padding: 10rpx 24rpx;
   box-sizing: border-box;
   border-bottom: 2rpx solid var(--line-soft);
 }
@@ -82,16 +83,16 @@
 .chg-down { color: var(--danger); }
 
 .ask-card {
-  margin-top: 20rpx;
+  margin-top: 16rpx;
   background: var(--pine-tint);
   border-color: rgba(47, 93, 58, 0.14);
-  padding: 20rpx 28rpx;
+  padding: 16rpx 24rpx;
   display: flex;
   align-items: center;
-  gap: 22rpx;
+  gap: 18rpx;
 }
 .ask-icbox {
-  width: 76rpx; height: 76rpx; border-radius: 24rpx;
+  width: 68rpx; height: 68rpx; border-radius: 20rpx;
   background: var(--pine); display: flex; align-items: center; justify-content: center; flex-shrink: 0;
 }
 .ask-ic { width: 40rpx; height: 40rpx; }
@@ -99,15 +100,15 @@
 .ask-t1 { font-size: 28rpx; font-weight: 600; color: var(--pine-deep); }
 .ask-t2 { font-size: 24rpx; color: var(--ink-2); margin-top: 2rpx; }
 
-.station-card { margin-top: 20rpx; padding: 20rpx 28rpx; }
+.station-card { margin-top: 16rpx; padding: 16rpx 24rpx; }
 .st-top { display: flex; align-items: center; justify-content: space-between; }
 .st-title { display: flex; align-items: center; font-size: 28rpx; font-weight: 600; }
-.st-addr { font-size: 26rpx; color: var(--ink-2); margin-top: 10rpx; }
-.st-btns { display: flex; gap: 16rpx; margin-top: 16rpx; }
+.st-addr { font-size: 26rpx; color: var(--ink-2); margin-top: 6rpx; }
+.st-btns { display: flex; gap: 14rpx; margin-top: 12rpx; }
 .st-btn { flex: 1; min-height: 88rpx; font-size: 26rpx; border-radius: 18rpx; }
 .ic-sm { width: 28rpx; height: 28rpx; flex-shrink: 0; }
 
-.foot-note { font-size: 24rpx; color: var(--ink-3); text-align: center; padding: 20rpx 0 8rpx; }
+.foot-note { font-size: 24rpx; color: var(--ink-3); text-align: center; padding: 14rpx 0 4rpx; }
 
 .footer-fixed {
   position: fixed;

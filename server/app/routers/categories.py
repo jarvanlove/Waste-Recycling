@@ -89,6 +89,7 @@ def list_categories(db: Session = Depends(get_db)) -> CategoriesTreeOut:
             has_refs=any(counts.get(cat.id, {}).values()),
             child_count=counts.get(cat.id, {}).get("child", 0),
             unit=cat.unit or ("台" if cat.pricing_type == "unit" else "kg"),
+            is_system=cat.name == MIXED_STAGING_NAME,
         )
         for cat, _ in rows
     ]
@@ -119,6 +120,7 @@ def create_category(payload: CategoryIn, db: Session = Depends(get_db)) -> Categ
         id=category.id, name=category.name, parent_id=category.parent_id,
         pricing_type=category.pricing_type, sort=category.sort,
         has_refs=False, child_count=0, unit=category.unit or ("kg" if category.pricing_type == "weight" else "台"),
+        is_system=category.name == MIXED_STAGING_NAME,
     )
 
 
@@ -186,6 +188,7 @@ def update_category(cid: int, payload: CategoryUpdateIn, db: Session = Depends(g
         has_refs=any(counts.get(cid, {}).values()),
         child_count=counts.get(cid, {}).get("child", 0),
         unit=category.unit or ("kg" if category.pricing_type == "weight" else "台"),
+        is_system=category.name == MIXED_STAGING_NAME,
     )
 
 

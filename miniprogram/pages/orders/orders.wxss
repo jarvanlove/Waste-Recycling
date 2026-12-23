@@ -1,11 +1,11 @@
 .page { background: var(--paper); min-height: 100vh; }
-.seg-wrap { padding: 20rpx 32rpx 8rpx; }
+.seg-wrap { padding: 16rpx 24rpx 8rpx; }
 .seg { padding: 6rpx; background: #ffffff; border: 2rpx solid var(--line-soft); border-radius: 24rpx; }
 .seg-item { font-size: 28rpx; display: flex; align-items: center; justify-content: center; }
 
-.body { padding: 16rpx 32rpx 40rpx; }
+.body { padding: 14rpx 24rpx 40rpx; }
 
-.order-card { padding: 26rpx 28rpx 0; margin-bottom: 20rpx; }
+.order-card { padding: 22rpx 24rpx 0; margin-bottom: 16rpx; }
 .oc-top { display: flex; justify-content: space-between; align-items: center; }
 .oc-badges { display: flex; gap: 14rpx; align-items: center; }
 .type-pill {
@@ -16,14 +16,14 @@
 .amt-label { font-size: 24rpx; color: var(--ink-2); }
 .amt-val { font-size: 40rpx; font-weight: 600; color: var(--ink); }
 
-.oc-summary { font-size: 32rpx; font-weight: 600; color: var(--ink); margin-top: 20rpx; line-height: 1.4; }
+.oc-summary { font-size: 30rpx; font-weight: 600; color: var(--ink); margin-top: 14rpx; line-height: 1.4; }
 .oc-line { display: flex; align-items: center; gap: 10rpx; margin-top: 10rpx; flex-wrap: wrap; }
 .oc-line-t { font-size: 26rpx; color: var(--ink-2); }
 .oc-settle-note { font-size: 24rpx; color: var(--ochre); margin-left: 8rpx; }
 
 .oc-foot {
   display: flex; justify-content: space-between; align-items: center;
-  border-top: 2rpx solid var(--line-soft); margin-top: 22rpx; padding: 16rpx 0;
+  border-top: 2rpx solid var(--line-soft); margin-top: 16rpx; padding: 12rpx 0;
 }
 .oc-no { font-size: 24rpx; color: var(--ink-3); }
 .oc-actions { display: flex; align-items: center; }
@@ -35,11 +35,13 @@
 .detail-link { display: flex; align-items: center; font-size: 26rpx; font-weight: 600; color: var(--pine); min-height: 56rpx; }
 
 .cancel-row {
-  background: #f2f2ee; border-radius: 24rpx; padding: 22rpx 28rpx; margin-bottom: 20rpx;
+  background: var(--surface); border: 2rpx solid var(--line-soft); border-radius: var(--r-md);
+  padding: 22rpx 24rpx; margin-bottom: 16rpx;
   display: flex; justify-content: space-between; align-items: center; gap: 16rpx;
+  box-shadow: var(--shadow-card); box-sizing: border-box;
 }
 .cancel-l { display: flex; align-items: center; gap: 14rpx; min-width: 0; flex: 1; }
-.cancel-badge { font-size: 24rpx; color: var(--ink-2); background: #e6e6e0; padding: 4rpx 14rpx; border-radius: 999rpx; flex-shrink: 0; }
+.cancel-badge { font-size: 24rpx; color: var(--ink-3); background: var(--surface-soft); border: 2rpx solid var(--line-soft); padding: 4rpx 14rpx; border-radius: 999rpx; flex-shrink: 0; }
 .cancel-sum { font-size: 28rpx; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cancel-time { font-size: 24rpx; color: var(--ink-3); flex-shrink: 0; }
 

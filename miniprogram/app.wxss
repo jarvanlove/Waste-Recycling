@@ -31,6 +31,8 @@ page {
   font-family: "Noto Sans SC", -apple-system, "PingFang SC", sans-serif;
   font-size: 28rpx;
   line-height: 1.5;
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
 }
 
 .serif {
@@ -174,13 +176,14 @@ page {
   font-size: 26rpx;
   border-radius: var(--r-pill);
   color: var(--ink-2);
-  background: var(--surface-soft);
+  background: #ffffff;
+  border: 2rpx solid var(--line);
   font-weight: 500;
   white-space: nowrap;
   flex-shrink: 0;
   box-sizing: border-box;
 }
-.cat-pill-on { background: var(--pine); color: #ffffff; font-weight: 600; }
+.cat-pill-on { background: var(--pine); border-color: var(--pine); color: #ffffff; font-weight: 600; }
 
 /* 状态页通用 */
 .state-box { padding: 120rpx 48rpx; text-align: center; font-size: 28rpx; color: var(--ink-3); line-height: 1.8; }

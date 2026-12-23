@@ -1,10 +1,10 @@
 schema_version: 1
 id: mp-order-flow-u1
-title: 小程序卖废品/订单列表/订单详情（0.23.0）按已批准 polish-v1 Golden m2/m3/m4/m6/m7/m8 实现
+title: 小程序卖废品/订单列表/订单详情（0.26.0 分组、计数、错误条与安全区修复）
 ui_level: U1
 stage: closed
 created_at: '2026-12-02T17:07:03+08:00'
-updated_at: '2026-12-23T16:01:31+08:00'
+updated_at: '2026-12-23T17:50:17+08:00'
 scope:
   routes:
   - pages/sell/sell
@@ -21,6 +21,7 @@ scope:
   - cancelled
   viewports:
   - 375x812
+  - 390x844
 design_authority:
   owner: 用户本人
   sources:
@@ -53,17 +54,24 @@ approvals:
   release: approved
 evidence:
   screenshots:
-  - docs/design/qa/mp-order-flow-u1/m7-order-detail-accepted.png
-  - docs/design/qa/mp-order-flow-u1/m8-order-detail-done.png
-  - docs/design/qa/mp-order-flow-u1/m7b-credit-detail-notify-375.png
-  - docs/design/qa/mp-order-flow-u1/m7c-credit-detail-notify-on-375.png
+  - docs/design/qa/mp-order-flow-u1/026-sell-pick-375.png
+  - docs/design/qa/mp-order-flow-u1/026-sell-step1-qty-error-375.png
+  - docs/design/qa/mp-order-flow-u1/026-sell-booking-error-375.png
+  - docs/design/qa/mp-order-flow-u1/026-orders-list-375.png
+  - docs/design/qa/mp-order-flow-u1/026-detail-done-375.png
+  - docs/design/qa/mp-order-flow-u1/026-detail-done-bottom-375.png
+  - docs/design/qa/mp-order-flow-u1/026-detail-accepted-375.png
+  - docs/design/qa/mp-order-flow-u1/026-detail-cancelled-bottom-375.png
+  - docs/design/qa/mp-order-flow-u1/026-sell-pick-390.png
+  - docs/design/qa/mp-order-flow-u1/026-detail-done-bottom-390.png
+  - docs/design/qa/mp-order-flow-u1/026-detail-cancelled-bottom-390.png
   visual_qa_report: docs/design/qa/mp-order-flow-u1/visual-qa.md
   accessibility_reports:
   - docs/design/qa/mp-order-flow-u1/accessibility.md
   notes:
-  - at: '2026-12-23T16:01:30+08:00'
-    note: 0.25.0 刀5按批准 Golden（polish-v1）落地赊账/混装/小票/订阅通知；隔离临时库+真实后端+Playwright 实拍，vitest
-      111 全绿、MP mjs 全过、390/375 无横向溢出
+  - at: '2026-12-23T17:50:16+08:00'
+    note: 0.26.0 双端 UX 清单全量修复；隔离临时库+真实后端 Playwright 实拍，vitest / MP 19 mjs / 后端 pytest
+      全绿，375 与 390 视口无横向溢出、无 <12px 文字、底栏避让 Home 安全区
 requirements:
   requires_ui_contract: true
   requires_direction_approval: false

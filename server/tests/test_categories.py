@@ -292,3 +292,21 @@ def test_has_refs_reflects_references(client, db_connection):
     assert _item(client, body["items"], priced.id)["has_refs"] is True
     # 有子品类即 has_refs（删除被阻塞，前端置灰删除键）
     assert _item(client, body["items"], plain["id"])["has_refs"] is True
+
+
+def test_system_category_flag_and_delete_guard(client, db_connection):
+    from app.models.entities import Category
+    from app.constants import MIXED_STAGING_NAME
+    if not db_connection.query(Category).filter_by(name=MIXED_STAGING_NAME).first():
+        parent = Category(name="测试混装大类", parent_id=None, pricing_type="weight", sort=99, unit="kg")
+        db_connection.add(parent)
+        db_connection.flush()
+        db_connection.add(Category(name=MIXED_STAGING_NAME, parent_id=parent.id, pricing_type="weight", sort=99, unit="kg"))
+        db_connection.flush()
+    body = client.get("/api/categories", headers=ADMIN).json()
+    sys_rows = [c for c in body["items"] if c.get("is_system")]
+    normal = [c for c in body["items"] if c["name"] != "混装暂存"]
+    assert all(c.get("is_system") is False for c in normal)
+    assert len(sys_rows) == 1 and sys_rows[0]["name"] == "混装暂存"
+    resp = client.delete(f"/api/categories/{sys_rows[0]['id']}", headers=ADMIN)
+    assert resp.status_code == 422

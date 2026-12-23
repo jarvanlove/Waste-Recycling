@@ -1,29 +1,20 @@
-# Visual QA Report: ledger-u1（0.25.0 增量：赊账与还款销账台账口径）
+# Visual QA Report: ledger-u1
 
 ## Verdict
 - Release: **Pass**
-- 保留原三格汇总（今日收货支出/今日卖货收入/本月净额）不破坏既有口径，下方新增 5 格现金口径条与「赊账挂账 / 还款销账」流水类型筛选，对齐 Golden `a10.png`。
+- 对照方向：Approved Golden `design-demos/polish-v1/admin.html`（`dir-1-liubai-trust` baseline 不变）
 
-## Golden 对照（Golden a10）
-| 区域 | Golden a10 | 0.25.0 实拍 | 结论 |
-|---|---|---|---|
-| 汇总口径 | 卖货、收购已付、挂账、还款、现金净结余分开列示 | 5 格现金口径条：本月卖货收入、收购已付（现金+微信）、本月赊账挂账（赭色，副标「挂账成本已记支出，未付现金」）、本月还款销账、现金净结余（松绿） | 一致 |
-| 类型筛选与行标识 | 全部/收货/卖货/赊账/还款，挂账行「赊账未付」徽标，还款行「还款销账」`+¥` | 5 枚分段筛选按钮；挂账行赭色「赊账未付」徽标、还款行显示微信/现金还款且不计 income/expense；底部附口径说明 | 一致 |
+## 修复核对清单
+- 汇总卡明确区分现金/微信已付、赊账挂账与卖货收入，还款销账独立成行不重复计入收购支出；行内「赊账挂账/还款销账」标签语义清晰。
+- 本周收支趋势图柱条全宽均匀铺开、横轴标签改 HTML 12px 真实字号（不再随 SVG viewBox 拉伸放大），容器与卡片边距对齐无横向溢出（实测桌面 `docScrollWidth=1440`）。
+- 筛选 chips、分页器与表格卡片圆角统一；手机 390 实测 `docScrollWidth=390` 无横向滚动、无 `<12px` 文字。
 
-## 实测证据
-- 「还款销账」筛选：`repayTabAllRepayType=True`（返回行类型全部为「还款销账」，金额列 `+¥` 松绿）。
-- 「赊账挂账」筛选：徽标数与行数一致 `{'badges': 5, 'rows': 5, 'match': True}`（全部带「赊账未付」）。
-- 数字自洽：实测月卖货 `¥1,280.00`、收购已付 `¥235.63`、还款 `¥26.00` → 现金净结余 `¥1,070.37` = `1280 - 235.63 + 26`；赊账发生不虚增现金支出、还款不重复计收入或收购成本。
-- 手机 390：`a10m-ledger-390.png` 筛选横排与双列口径卡均在 390 内，徽标字号修正后全页最小 12px。
+## 固定视口与关键几何实测（Playwright，真实后端 + 隔离临时库 dist 托管）
+| 场景 | innerWidth | docScrollWidth | <12px 文字元素数 | 原生 select/number/search 数 |
+|---|---:|---:|---:|---:|
+| ledger_desk | 1440 | 1440 | 0 | 0 |
+| ledger_bottom | 1440 | 1440 | 0 | 0 |
+| ledger_mob | 390 | 390 | 0 | 0 |
 
-## P0 / P1 / P2
-- P0: None / P1: None / P2: None
-
-## Evidence Reviewed
-- `docs/design/qa/ledger-u1/a10-ledger-credit-repay-1440.png`
-- `docs/design/qa/ledger-u1/a10b-ledger-repay-tab-1440.png`
-- `docs/design/qa/ledger-u1/a10c-ledger-credit-tab-1440.png`
-- `docs/design/qa/ledger-u1/a10m-ledger-390.png`
-
-## Required Follow-up
-- 无
+## 打磨环
+1. 修前本周图表宽度与上方卡片不对齐、赊账与还款文案在流水里容易误读为重复收支；重排卡片宽度与独立标签后重拍确认。

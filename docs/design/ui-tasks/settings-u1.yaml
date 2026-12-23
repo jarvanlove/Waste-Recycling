@@ -1,10 +1,10 @@
 schema_version: 1
 id: settings-u1
-title: 设置页：品类管理（dir-1-admin 模块五原型）+ 站点信息表单（站长账号改造，三项偏差登记 UI_CONTRACT）
+title: 设置（站点信息上移+区块锚点、系统内置混装品类守卫、去 ElMessage 自绘通知条与卡片风）
 ui_level: U1
 stage: closed
 created_at: '2026-12-08T14:36:20+08:00'
-updated_at: '2026-12-23T14:49:06+08:00'
+updated_at: '2026-12-23T18:05:50+08:00'
 scope:
   routes: []
   states:
@@ -20,6 +20,7 @@ design_authority:
   sources:
   - design-demos/polish-v1/admin.html
   - design-demos/direction-approved.md
+  - design-demos/polish-v1/shots/final/a9.png
   approved_direction: dir-1-liubai-trust
 visual_direction:
   id: dir-1-liubai-trust
@@ -45,16 +46,16 @@ approvals:
   release: approved
 evidence:
   screenshots:
-  - docs/design/qa/settings-u1/s1-settings-top.png
-  - docs/design/qa/settings-u1/s2-settings-unit-listbox.png
-  - docs/design/qa/settings-u1/s1m-settings-390.png
+  - docs/design/qa/settings-u1/026-settings-top-1440.png
+  - docs/design/qa/settings-u1/026-settings-categories-1440.png
+  - docs/design/qa/settings-u1/026-settings-390.png
   visual_qa_report: docs/design/qa/settings-u1/visual-qa.md
   accessibility_reports:
   - docs/design/qa/settings-u1/accessibility.md
   notes:
-  - at: '2026-12-23T14:49:05+08:00'
-    note: 0.24.0 按批准 Golden（polish-v1 admin.html）落地；隔离临时库+真实后端+Playwright 实拍，vitest
-      103 全绿、build 通过、全部 390 页面 scrollWidth=390
+  - at: '2026-12-23T18:05:49+08:00'
+    note: 0.26.0 双端 UX 清单全量修复；隔离临时库+真实后端 Playwright 实拍，vitest / MP 19 mjs / 后端 pytest
+      全绿，375 与 390 视口无横向溢出、无 <12px 文字、底栏避让 Home 安全区
 requirements:
   requires_ui_contract: true
   requires_direction_approval: false

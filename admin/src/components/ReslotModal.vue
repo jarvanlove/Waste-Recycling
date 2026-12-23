@@ -22,8 +22,9 @@ interface ReslotOrder {
 const props = defineProps<{ order: ReslotOrder | null }>();
 const emit = defineEmits<{ close: []; saved: [] }>();
 
-const selectedDate = ref("");
 const customDate = ref("");
+// 单一日期数据源：selectedDate 仅由 customDate 派生，手动改「其他日期」时快捷卡高亮立即取消
+const selectedDate = computed(() => customDate.value.trim());
 const selectedSlot = ref("");
 const activeIndex = ref(0);
 const listboxRef = ref<HTMLElement | null>(null);
@@ -63,7 +64,7 @@ function pickSlotState(dateIso: string, preferred?: string | null) {
 }
 
 function applyDate(dateIso: string, preferred?: string | null) {
-  selectedDate.value = dateIso;
+  customDate.value = dateIso;
   pickSlotState(dateIso, preferred);
 }
 
@@ -82,10 +83,20 @@ watch(
   { immediate: true },
 );
 
-function onCustomDateInput() {
-  const v = customDate.value.trim();
-  if (isValidIsoDate(v)) {
-    applyDate(v);
+function maskDateInput(v: string): string {
+  const digits = v.replace(/[^\d]/g, "").slice(0, 8);
+  if (digits.length <= 4) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+  return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
+}
+
+function onCustomDateInput(e: Event) {
+  const el = e.target as HTMLInputElement | null;
+  const masked = maskDateInput(customDate.value);
+  if (customDate.value !== masked) customDate.value = masked;
+  if (el && el.value !== masked) el.value = masked;
+  if (isValidIsoDate(masked)) {
+    pickSlotState(masked);
   }
 }
 

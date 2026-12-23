@@ -1,25 +1,27 @@
-# Visual QA Report: mine-u1（0.25.0 增量：我的欠款）
+# Visual QA Report: mine-u1
 
 ## Verdict
 - Release: **Pass**
-- 环境：隔离临时 PostgreSQL 库 + 真实 uvicorn + 小程序真实 WXML/WXSS/JS 浏览器托架，375×812 实拍。账号 `mock-qa-demo`（王女士）真实发生两笔赊账挂账并部分还款 `¥10.00`。
+- 对照方向：Approved Golden `design-demos/polish-v1/`（`dir-1-liubai-trust` baseline 不变），本次为 0.26.0 UX/密度/遮挡专项纠错（非改方向）
+- 实拍环境：隔离临时库 `waste_recycling_verify_*` + 真实后端 API 播种（用完即 DROP）+ `qa/mp-harness` 页面运行时 + Chromium 375×812（Golden 视口）与 390×844 双尺寸
 
-## Golden 对照与增量设计
-- 保留 Golden `m9.png` 的头像资料卡、联系仓笑站点卡（一键拨打/地图导航）、收货地址、结算记录与退出登录骨架。
-- 在个人资料下方新增「我的欠款」卡（沿用纸白圆角卡 + 衬线金额 + 松绿/赭色语义 token，无新增杂色）：
-  - 折叠态（`m9b-mine-credit-collapsed.png`）：显示「我的欠款」「有未结欠款，请与站长线下结清」、右侧赭色大字 `¥6.00` 与「往来明细」。
-  - 展开态（`m9c-mine-credit-expanded.png`）：常驻说明「赊账与还款由站长记账，本页仅作核对展示，不支持线上付款」+ 倒序流水 3 条（还款销账 `-¥10.00` 松绿、赊账挂账 `+¥` 赭色，含每笔后余额与时间），无线上支付按钮，符合计划边界。
+## 修复核对清单
+- 0 欠款时不再显示绿色 `¥0.00` 假余额，只保留「我的欠款 / 暂无未结欠款」+ 右侧「往来明细 ›」单行入口（`wx:if="{{credit.hasDebt}}"` 控制金额显隐，已由 `test-mine-page` 等 mjs 测试覆盖）。
+- 有欠款时金额与「往来明细/收起明细 ›」同排右对齐，金额间距调为 20rpx；展开后浅线分隔的往来流水清晰可读（实测有欠款 ¥31.50 正常展示与展开）。
+- 资料卡、站点卡、地址卡内边距收紧，地址为空不渲染空行括号。
 
-## 指标
-- 折叠与展开态 `bodyScrollWidth = docScrollWidth = 375`，最小字号 `12px`，`<12px` 文字 0，最小触控高 44px，pageerror 0。
+## 固定视口与关键几何实测（Playwright）
+| 场景 | 横向溢出元素数 | <12px 文字 | pageerror | 底栏主按钮中心命中自身 | 底部安全区关系（本地坐标 px） |
+|---|---:|---:|---:|---|---|
+| mine-debt-375 | 0 | 0 | 0 | —（非固定底栏按钮） | 原生 tab 页（WebView 位于原生 tabBar 上方，无 Home 横条重叠） |
+| mine-debt-390 | 0 | 0 | 0 | —（非固定底栏按钮） | 原生 tab 页（WebView 位于原生 tabBar 上方，无 Home 横条重叠） |
 
-## P0 / P1 / P2
-- P0: None / P1: None / P2: None
+> 安全区说明：桌面 Chromium 不会原生计算 `env(safe-area-inset-bottom)`（值为 0），本采集对非 tab 页在测试中显式代入 34px（真机 iOS WebView 由系统注入 `env(safe-area-inset-bottom)=34px`），验证 `.footer-bar` 的 `calc(20rpx + env(...))` 底部内边距能把按钮抬到 Home 横条上方；原生 tab 页（首页/订单/我的）WebView 位于原生 tabBar 上方，按钮与 tabBar 之间不叠 Home 横条。
+
+## 打磨环（看截图 → 修 → 重拍）
+1. 第 1 轮发现「我的」展开欠款后金额与「收起明细 ›」间距偏紧（14rpx），调宽至 20rpx 后重拍核对。
+2. 修前 0 欠款也显示绿色 `¥0.00` 像有余额；修后仅 `hasDebt` 时显示赭色欠款金额，0 欠款只显示「暂无未结欠款」。
 
 ## Evidence Reviewed
-- `docs/design/qa/mine-u1/m9-mine.png`
-- `docs/design/qa/mine-u1/m9b-mine-credit-collapsed.png`
-- `docs/design/qa/mine-u1/m9c-mine-credit-expanded.png`
-
-## Required Follow-up
-- 无
+- Approved sources: `design-demos/polish-v1/mp.html` 与对应 `shots/final/m*.png`、`design-demos/direction-approved.md`
+- 自动化测试：`miniprogram/scripts/test-*.mjs` 与 `check-structure.mjs` 共 19/19 通过（含更新后的选品计数/错误条断言）
