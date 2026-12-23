@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>仓笑 polish-v1 改前改后对比（候选 Golden）</title>
+<style>
+:root{--paper:#fafaf7;--board:#f2f2ee;--ink:#1a1a18;--ink2:#4a4842;--ink3:#6b6962;--pine:#2f5d3a;--pine-tint:#edf3ee;--line:rgba(26,26,24,.1);--ochre:#86651d}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Noto Sans SC",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--paper);color:var(--ink);line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1560px;margin:0 auto;padding:32px 32px 64px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:20px}
+h1{font-size:28px;font-weight:700;letter-spacing:-.5px}
+.sub{font-size:14px;color:var(--ink2);margin-top:6px}
+.nav{display:flex;gap:10px;flex-wrap:wrap}
+.nav a{padding:9px 16px;border-radius:10px;background:#fff;border:1px solid var(--line);font-size:14px;font-weight:500}
+.nav a.on{background:var(--pine);color:#fff;border-color:var(--pine)}
+.h2{font-size:20px;font-weight:700;margin:32px 0 14px}
+.h2 span{font-size:14px;font-weight:400;color:var(--ink3);margin-left:10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:24px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 2px 10px rgba(26,26,24,.04)}
+.card h3{font-size:17px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tag{font-size:12px;font-weight:500;padding:3px 10px;border-radius:999px;background:var(--pine-tint);color:var(--pine);white-space:nowrap}
+.desc{font-size:14px;color:var(--ink2);margin:6px 0 12px;min-height:44px}
+.shot-wrap{border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--board);display:flex;justify-content:center;padding:14px}
+.shot-wrap img{display:block;max-width:100%;height:auto;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.1)}
+.btns{display:flex;gap:10px;margin-top:14px}
+.btns a{flex:1;text-align:center;padding:9px 10px;border-radius:10px;font-size:14px;font-weight:500;background:var(--board);color:var(--ink)}
+.btns a.p{background:var(--pine);color:#fff}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:20px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:24px}
+.pair h3{font-size:16px;margin-bottom:4px}
+.pair .col-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.pair .bad{font-size:13px;color:var(--ochre);font-weight:500}
+.pair .good{font-size:13px;color:var(--pine);font-weight:600}
+@media(max-width:900px){.pair{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<div class="top">
+<div><h1>改前 / 改后并排对比</h1>
+<div class="sub">左侧为当前代码真实运行截图，右侧为本次 polish-v1 高保真设计稿。等你明确批准后才动真实 UI 代码。</div></div>
+<div class="nav">
+<a href="index.html" class="">25 屏总览画廊</a>
+<a href="compare.html" class="on">改前 / 改后对比</a>
+<a href="mp.html" target="_blank">小程序展示板原文件</a>
+<a href="admin.html" target="_blank">管理端展示板原文件</a>
+</div>
+</div>
+<div class="h2" style="margin-top:28px">居民小程序首页<span>场景 9 ＋ 3A 视觉方向</span></div>
+<div class="pair">
+<div><div class="col-h"><h3>改前实拍</h3><span class="bad">痛点现状</span></div><div style="font-size:14px;color:var(--ink2);margin-bottom:10px">原首页：品牌名与版式未收口、价格沉、线框与直角生硬</div><div class="shot-wrap"><img src="assets/old-home.png" alt="改前 居民小程序首页"/></div></div>
+<div><div class="col-h"><h3>3A 精修后</h3><span class="good">polish-v1 新稿</span></div><div style="font-size:14px;color:var(--ink2);margin-bottom:10px">新首页：今日价目提首屏、真实日期徽标、松绿实心梯度主按钮、手写图标 tabBar</div><div class="shot-wrap"><img src="shots/final/m1.png" alt="改后 居民小程序首页"/></div></div>
+</div><div class="h2" style="margin-top:28px">卖废品选品与下单<span>场景 2 ＋ 体验重构</span></div>
+<div class="pair">
+<div><div class="col-h"><h3>改前实拍</h3><span class="bad">痛点现状</span></div><div style="font-size:14px;color:var(--ink2);margin-bottom:10px">原下单：16 项长问卷、四列头部折行、勾选与重量层级混乱</div><div class="shot-wrap"><img src="assets/old-sell.png" alt="改前 卖废品选品与下单"/></div></div>
+<div><div class="col-h"><h3>3A 精修后</h3><span class="good">polish-v1 新稿</span></div><div style="font-size:14px;color:var(--ink2);margin-bottom:10px">新下单：分类筛选、勾选展开步进、已选汇总与预估、备注/电话/真实时段清晰</div><div class="shot-wrap"><img src="shots/final/m2.png" alt="改后 卖废品选品与下单"/></div></div>
+</div><div class="h2" style="margin-top:28px">管理端订单看板（1440）<span>场景 1 ＋ 8 ＋ 4</span></div>
+<div class="pair">
+<div><div class="col-h"><h3>改前实拍</h3><span class="bad">痛点现状</span></div><div style="font-size:14px;color:var(--ink2);margin-bottom:10px">原看板：桌面右侧大片浪费、卡片缺电话复制与备注层级、版式单薄</div><div class="shot-wrap"><img src="assets/old-orders.png" alt="改前 管理端订单看板（1440）"/></div></div>
+<div><div class="col-h"><h3>3A 精修后</h3><span class="good">polish-v1 新稿</span></div><div style="font-size:14px;color:var(--ink2);margin-bottom:10px">新看板：满宽 3 列、电话大字与复制/拨打、核对码/备注/逾期标、历史订单视图</div><div class="shot-wrap"><img src="shots/final/a2.png" alt="改后 管理端订单看板（1440）"/></div></div>
+</div><div class="h2" style="margin-top:28px">管理端手机称重（390）<span>场景 11 ＋ 6</span></div>
+<div class="pair">
+<div><div class="col-h"><h3>改前实拍</h3><span class="bad">痛点现状</span></div><div style="font-size:14px;color:var(--ink2);margin-bottom:10px">原手机称重：桌面三栏硬挤进手机、侧栏挤压、原生 spinner 与按钮折行</div><div class="shot-wrap"><img src="assets/old-desk390.png" alt="改前 管理端手机称重（390）"/></div></div>
+<div><div class="col-h"><h3>3A 精修后</h3><span class="good">polish-v1 新稿</span></div><div style="font-size:14px;color:var(--ink2);margin-bottom:10px">新手机称重：专用单列布局、横滑品类与大步进钮、底部固定确认付款栏</div><div class="shot-wrap"><img src="shots/final/am2.png" alt="改后 管理端手机称重（390）"/></div></div>
+</div><div class="h2" style="margin-top:32px">第一轮打磨稿 vs 最终打磨稿（小程序首页）<span>同一方向内的细节迭代</span></div>
+<div class="pair">
+<div><div class="col-h"><h3>第 1 轮草稿截图</h3><span class="bad">shots/round1-m1.png</span></div><div class="shot-wrap"><img src="shots/round1-m1.png" alt="第一轮首页"/></div></div>
+<div><div class="col-h"><h3>最终稿截图</h3><span class="good">shots/final/m1.png</span></div><div class="shot-wrap"><img src="shots/final/m1.png" alt="最终首页"/></div></div>
+</div>
+</div></body></html>

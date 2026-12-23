@@ -1,0 +1,145 @@
+/* 仓笑 · 纸感精工 2.0 — 双端共享语义 token（在 dir-1 纸白/松绿/墨黑基因上做圆角梯度与层级精修） */
+:root {
+  --paper: #fafaf7;
+  --board: #f2f2ee;
+  --surface: #ffffff;
+  --surface-soft: #f6f6f2;
+  --ink: #1a1a18;
+  --ink-2: #4a4842;
+  --ink-3: #6b6962;
+  --line: rgba(26, 26, 24, 0.1);
+  --line-soft: rgba(26, 26, 24, 0.06);
+  --pine: #2f5d3a;
+  --pine-deep: #234b2d;
+  --pine-tint: #edf3ee;
+  --pine-tint-2: #dfeadf;
+  --pine-grad: linear-gradient(165deg, #396f47 0%, #285332 100%);
+  --pine-shadow: 0 4px 14px rgba(47, 93, 58, 0.2);
+  --danger: #a8372b;
+  --danger-bg: #fbf0ee;
+  --ochre: #86651d;
+  --ochre-bg: #faf4e3;
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 26px;
+  --r-pill: 999px;
+  --shadow-card: 0 1px 2px rgba(26, 26, 24, 0.03), 0 4px 18px rgba(26, 26, 24, 0.045);
+  --shadow-pop: 0 12px 40px rgba(26, 26, 24, 0.14);
+  --sans: "Noto Sans SC", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --serif: "Noto Serif SC", Georgia, serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { background: #e9e9e4; color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5; }
+button, input { font-family: inherit; font-size: inherit; color: inherit; }
+svg { display: block; flex-shrink: 0; }
+.serif { font-family: var(--serif); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--ink-3); }
+.soft { color: var(--ink-2); }
+.pine { color: var(--pine); }
+.danger { color: var(--danger); }
+.ochre { color: var(--ochre); }
+.strong { font-weight: 600; }
+
+/* ================= 展示板（仅设计稿预览用，非产品 UI） ================= */
+.board { padding: 36px 40px 64px; max-width: 1680px; margin: 0 auto; }
+.board-head { margin-bottom: 28px; }
+.board-title { font-size: 24px; font-weight: 600; letter-spacing: 0.02em; }
+.board-desc { font-size: 14px; color: var(--ink-2); margin-top: 6px; }
+.grid { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+.slot { display: flex; flex-direction: column; gap: 10px; }
+.slot-cap { font-size: 14px; font-weight: 600; color: var(--ink); display: flex; align-items: center; gap: 8px; }
+.slot-tag { font-size: 12px; font-weight: 500; color: var(--pine); background: var(--pine-tint); border-radius: var(--r-pill); padding: 2px 8px; }
+body.only-mode { background: var(--paper); }
+body.only-mode .board { padding: 0; margin: 0; max-width: none; }
+body.only-mode .board-head, body.only-mode .slot-cap { display: none; }
+body.only-mode .grid { display: block; }
+body.only-mode .slot { display: none; }
+body.only-mode .slot.only-show { display: block; }
+
+/* ================= 手机外壳（375×812 原生视口） ================= */
+.phone {
+  width: 375px; height: 812px; background: var(--paper); position: relative; overflow: hidden;
+  display: flex; flex-direction: column; box-shadow: 0 8px 30px rgba(0,0,0,0.08); border-radius: 2px;
+}
+.p-status {
+  height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 22px 0 24px; font-size: 14px; font-weight: 600; background: var(--paper); z-index: 5;
+}
+.p-status-r { display: flex; align-items: center; gap: 5px; }
+.p-nav {
+  height: 48px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 16px; background: var(--paper); border-bottom: 1px solid var(--line-soft); position: relative;
+}
+.p-nav-title { position: absolute; left: 72px; right: 72px; text-align: center; font-size: 16px; font-weight: 600; }
+.p-capsule { width: 84px; height: 30px; border: 1px solid var(--line); border-radius: 15px; display: flex; align-items: center; justify-content: space-around; background: rgba(255,255,255,.8); margin-left: auto; }
+.p-back { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; margin-left: -8px; color: var(--ink); }
+.p-body { flex: 1; overflow: hidden; position: relative; display: flex; flex-direction: column; }
+.p-scroll { flex: 1; overflow: hidden; padding: 12px 16px 12px; }
+.p-tabbar {
+  height: 78px; flex-shrink: 0; background: rgba(250,250,247,0.98); border-top: 1px solid var(--line);
+  display: grid; grid-template-columns: repeat(3, 1fr); padding: 7px 12px 18px;
+}
+.p-tab { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--ink-3); font-size:12px; font-weight: 500; }
+.p-tab.on { color: var(--pine); font-weight: 600; }
+.p-tab-ic { width: 44px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 13px; }
+.p-tab.on .p-tab-ic { background: var(--pine-tint); }
+
+/* 通用手机组件 */
+.m-card { background: var(--surface); border-radius: var(--r-md); box-shadow: var(--shadow-card); border: 1px solid var(--line-soft); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: none; cursor: pointer; font-weight: 600; border-radius: var(--r-sm); white-space: nowrap; }
+.btn-p { background: var(--pine-grad); color: #fff; box-shadow: var(--pine-shadow); }
+.btn-s { background: var(--pine-tint); color: var(--pine); }
+.btn-o { background: #fff; color: var(--ink-2); border: 1px solid var(--line); box-shadow: none; font-weight: 500; }
+.btn-danger-o { background: #fff; color: var(--danger); border: 1px solid rgba(168,55,43,0.25); font-weight: 500; }
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: var(--r-pill); white-space: nowrap; }
+.badge-p { background: var(--pine-tint); color: var(--pine); }
+.badge-solid { background: var(--pine); color: #fff; }
+.badge-gray { background: var(--surface-soft); color: var(--ink-3); border: 1px solid var(--line-soft); }
+.badge-red { background: var(--danger-bg); color: var(--danger); }
+.badge-ochre { background: var(--ochre-bg); color: var(--ochre); }
+.chip { display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-pill); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.seg { display: flex; background: var(--surface-soft); padding: 3px; border-radius: var(--r-sm); border: 1px solid var(--line-soft); }
+.seg > div { flex: 1; text-align: center; padding: 7px 0; border-radius: 8px; font-size: 14px; color: var(--ink-2); font-weight: 500; display:flex; align-items:center; justify-content:center; gap:6px; white-space:nowrap; }
+.seg > .on { background: #fff; color: var(--pine); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+.field { width: 100%; background: var(--surface-soft); border: 1.5px solid transparent; border-radius: var(--r-sm); padding: 11px 12px; font-size: 15px; color: var(--ink); display: flex; align-items: center; }
+.field.err { background: var(--danger-bg); border-color: rgba(168,55,43,0.45); }
+
+/* ================= 管理端外壳（1440×900 / 390×844） ================= */
+.desk { width: 1440px; height: 900px; background: var(--board); display: flex; overflow: hidden; position: relative; }
+.d-side {
+  width: 216px; flex-shrink: 0; background: var(--paper); border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; padding: 22px 14px 16px;
+}
+.d-brand { padding: 0 10px 20px; border-bottom: 1px solid var(--line); margin-bottom: 16px; display: flex; align-items: center; gap: 11px; }
+.d-logo { width: 38px; height: 38px; border-radius: 11px; background: var(--pine-grad); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 600; box-shadow: var(--pine-shadow); }
+.d-brand-name { font-size: 18px; font-weight: 600; letter-spacing: 0.06em; }
+.d-brand-sub { font-size: 12px; color: var(--ink-3); margin-top: 1px; }
+.d-nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.d-nav-i { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 12px; border-radius: var(--r-sm); color: var(--ink-2); font-size: 14px; font-weight: 500; }
+.d-nav-i.on { background: var(--pine-tint); color: var(--pine); font-weight: 600; }
+.d-nav-badge { margin-left: auto; background: var(--pine); color: #fff; font-size:12px; border-radius: 10px; min-width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; }
+.d-side-foot { border-top: 1px solid var(--line-soft); padding-top: 12px; }
+.d-user { display: flex; align-items: center; gap: 9px; padding: 6px 8px 10px; }
+.d-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--pine-tint-2); color: var(--pine); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; }
+.d-main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.d-topbar { height: 72px; flex-shrink: 0; background: var(--paper); border-bottom: 1px solid var(--line); padding: 0 28px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.d-title { font-size: 20px; font-weight: 600; letter-spacing: 0.01em; }
+.d-sub { font-size: 14px; color: var(--ink-3); margin-top: 2px; }
+.d-content { flex: 1; padding: 22px 28px; overflow: hidden; display: flex; flex-direction: column; gap: 16px; }
+.d-card { background: var(--surface); border-radius: var(--r-md); border: 1px solid var(--line-soft); box-shadow: var(--shadow-card); }
+.d-input { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid rgba(26,26,24,0.16); border-radius: var(--r-sm); padding: 0 12px; height: 38px; font-size: 13px; color: var(--ink-2); }
+
+/* 手机专用外壳（390×844）：顶栏汉堡 + 抽屉/单列 */
+.mob { width: 390px; height: 844px; background: var(--board); display: flex; flex-direction: column; overflow: hidden; position: relative; }
+.mob-top { height: 60px; background: var(--paper); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 14px; flex-shrink: 0; }
+.mob-body { flex: 1; padding: 12px 14px 14px; overflow: hidden; display: flex; flex-direction: column; gap: 12px; }
+.mob-tabbar { height: 64px; background: var(--paper); border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(4, 1fr); flex-shrink: 0; padding-top: 7px; }
+
+/* 打印小票 */
+.receipt { background: #fff; font-family: var(--sans); color: #111; padding: 18px 16px 22px; border: 1px dashed rgba(0,0,0,0.25); border-radius: 4px; }
+
+.step-pill { white-space: nowrap; }

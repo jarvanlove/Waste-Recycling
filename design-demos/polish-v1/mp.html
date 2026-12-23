@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>仓笑　小程序高保真设计稿（纸感精工 2.0）</title>
+<link rel="stylesheet" href="shared.css" />
+<style>
+  .home-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 16px 10px; }
+  .home-brand { display: flex; align-items: center; gap: 9px; }
+  .home-logo { width: 32px; height: 32px; border-radius: 10px; background: var(--pine-grad); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600; box-shadow: var(--pine-shadow); }
+  .hero-mini { margin: 0 16px; height: 78px; border-radius: 16px; position: relative; overflow: hidden; background: url("assets/hero.jpg") center 45%/cover; }
+  .hero-mini-mask { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(31,59,37,0.88) 0%, rgba(35,75,45,0.72) 56%, rgba(35,75,45,0.12) 100%); display: flex; flex-direction: column; justify-content: center; padding: 0 16px; color: #fff; }
+  .price-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line-soft); border-top: 1px solid var(--line-soft); }
+  .price-cell { background: #fff; padding: 11px 14px; }
+  .cat-pill { padding: 5px 13px; font-size: 13px; border-radius: var(--r-pill); color: var(--ink-2); background: var(--surface-soft); font-weight: 500; white-space: nowrap; }
+  .cat-pill.on { background: var(--pine); color: #fff; font-weight: 600; }
+  .chk { width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid rgba(26,26,24,0.25); display: flex; align-items: center; justify-content: center; background: #fff; color: #fff; flex-shrink: 0; }
+  .chk.on { background: var(--pine); border-color: var(--pine); }
+  .step-btn { width: 30px; height: 30px; border-radius: 8px; background: #fff; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; color: var(--pine); }
+  .date-card { flex: 1; border-radius: var(--r-sm); border: 1.5px solid var(--line); background: #fff; padding: 8px 0; text-align: center; }
+  .date-card.on { border-color: var(--pine); background: var(--pine-tint); color: var(--pine); }
+  .slot-chip { border-radius: var(--r-sm); border: 1.5px solid var(--line); background: #fff; padding: 8px 4px; text-align: center; font-size: 13px; font-weight: 600; }
+  .slot-chip.on { background: var(--pine); border-color: var(--pine); color: #fff; }
+  .slot-chip.off { background: var(--surface-soft); border-color: transparent; color: var(--ink-3); font-weight: 400; }
+  .b-bubble { max-width: 82%; padding: 10px 13px; font-size: 14px; line-height: 1.55; border-radius: 18px; }
+  .b-ai { background: #fff; color: var(--ink); border-top-left-radius: 4px; box-shadow: var(--shadow-card); border: 1px solid var(--line-soft); align-self: flex-start; }
+  .b-user { background: var(--pine); color: #fff; border-top-right-radius: 4px; align-self: flex-end; }
+  .vcode-box { width: 43px; height: 52px; border-radius: 10px; background: var(--pine-tint); color: var(--pine); font-family: var(--serif); font-size: 27px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+  .tl-dot { width: 12px; height: 12px; border-radius: 50%; margin-top: 4px; flex-shrink: 0; }
+</style>
+</head>
+<body>
+<div class="board">
+  <div class="board-head">
+    <div class="board-title">仓笑　小程序高保真设计稿（纸感精工 2.0）</div>
+    <div class="board-desc">375 × 812 原生视口　圆角梯度（控件 10 / 卡片 14 / 气泡 18 不对称 / 胶囊 999），松绿实心微梯度主按钮　全手写内联 SVG 图标　衬线仅用于金额</div>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<script src="ui.js"></script>
+<script>
+const grid = document.getElementById("grid");
+const html = [];
+
+/* m1 首页：窄品牌头 + 价格首屏 + 真实更新徽标 + 问一问入口卡 + 图标 tabBar */
+html.push(mpSlot("m1", "首页　价格首屏", "场景⑨ 真实日期徽标", `
+  ${statusbar()}
+  <div class="home-head">
+    <div class="home-brand"><div class="home-logo">仓</div><div><div style="font-size:19px;font-weight:600;line-height:1.2">仓笑</div><div style="font-size:12px;color:var(--pine);font-weight:500">营业中　8:30–19:30</div></div></div>
+    ${capsule()}
+  </div>
+  <div class="p-body">
+    <div class="p-scroll" style="padding-top:2px">
+      <div class="hero-mini"><div class="hero-mini-mask">
+        <div style="font-size:16px;font-weight:600;letter-spacing:0.02em">家里的废品，今天值多少钱？</div>
+        <div style="font-size:12px;opacity:0.9;margin-top:3px">明码实价　按称重当日价目结算</div>
+      </div></div>
+
+      <div class="m-card" style="margin-top:12px;overflow:hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px 8px">
+          <div style="display:flex;align-items:center;gap:8px"><span style="font-size:16px;font-weight:600">今日价目</span><span class="badge badge-p">12月23日 已更新</span></div>
+          <span style="font-size:12px;color:var(--ink-3)">单位：元</span>
+        </div>
+        <div style="display:flex;gap:6px;padding:0 14px 10px;overflow:hidden">
+          <span class="cat-pill on">全部</span><span class="cat-pill">纸类</span><span class="cat-pill">金属</span><span class="cat-pill">塑料</span><span class="cat-pill">家电</span>
+        </div>
+        <div class="price-grid">
+          ${[["纸板","0.80","/kg","▲0.05",1],["废铜","68.00","/kg","平",0],["塑料瓶","2.00","/kg","▲0.10",1],["废铁","2.40","/kg","▼0.10",-1],["报纸","1.00","/kg","平",0],["旧空调(挂机)","150.00","/台","平",0]].map(([n,p,u,c,d]) => `
+            <div class="price-cell">
+              <div style="font-size:13px;color:var(--ink-2);font-weight:500">${n}</div>
+              <div style="display:flex;align-items:baseline;justify-content:space-between;margin-top:1px">
+                <div><span class="serif" style="font-size:21px;font-weight:600;color:var(--pine)">¥${p}</span><span style="font-size:12px;color:var(--ink-3);margin-left:2px">${u}</span></div>
+                <span style="font-size:12px;color:${d===0 ? 'var(--ink-3)' : (d>0 ? 'var(--pine)' : 'var(--danger)')};font-weight:${d===0?400:600}">${c}</span>
+              </div>
+            </div>`).join("")}
+        </div>
+      </div>
+
+      <div class="m-card" style="margin-top:12px;background:var(--pine-tint);border-color:rgba(47,93,58,0.14);padding:11px 14px;display:flex;align-items:center;gap:11px">
+        <div style="width:38px;height:38px;border-radius:12px;background:var(--pine);color:#fff;display:flex;align-items:center;justify-content:center">${icon("chat", 20)}</div>
+        <div style="flex:1"><div style="font-size:14px;font-weight:600;color:var(--pine-deep)">问一问　AI 帮您估价查单</div><div style="font-size:12px;color:var(--ink-2)">“旧空调能卖多少？” 说一句就有数</div></div>
+        ${icon("chevronR", 18)}
+      </div>
+
+      <div class="m-card" style="margin-top:12px;padding:12px 14px">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600">${icon("pin", 16)} 送到站　仓笑回收站</div>
+          <span class="badge badge-p">营业中</span>
+        </div>
+        <div style="font-size:13px;color:var(--ink-2);margin-top:5px">青山区建设一路128号（8:30–19:30）</div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn btn-s" style="flex:1;height:36px;font-size:12px;border-radius:9px">${icon("phone", 14)} 拨打站长电话</button>
+          <button class="btn btn-o" style="flex:1;height:36px;font-size:12px;border-radius:9px">${icon("nav", 14)} 地图导航去站里</button>
+        </div>
+      </div>
+    </div>
+    <div style="padding:8px 16px 12px;background:var(--paper);display:flex;gap:10px">
+      <button class="btn btn-p" style="flex:1.25;height:50px;font-size:16px;border-radius:13px">${icon("nav", 18)} 上门收</button>
+      <button class="btn btn-s" style="flex:1;height:50px;font-size:16px;border-radius:13px;background:var(--pine-tint-2)">${icon("scale", 18)} 送到站</button>
+    </div>
+  </div>
+`, { raw: true, tab: "home" }));
+
+/* m2 卖废品 第一步：选品类（大类 tab + 圆角勾选 + 内联步进估重 + 已选汇总） */
+html.push(mpSlot("m2", "卖废品　选品类", "场景⑨⑪ 告别16项长问卷与折行", `
+  <div style="padding:12px 16px 0">
+    <div class="seg"><div class="on">${icon("nav", 15)} 上门收</div><div>${icon("scale", 15)} 送到站</div></div>
+    <div style="display:flex;gap:7px;margin-top:12px;overflow:hidden">
+      <span class="cat-pill on">全部</span><span class="cat-pill">纸类</span><span class="cat-pill">塑料</span><span class="cat-pill">金属</span><span class="cat-pill">家电</span>
+    </div>
+  </div>
+  <div class="p-scroll" style="padding-top:10px">
+    <div class="m-card" style="overflow:hidden">
+      <!-- 已选展开行 1 -->
+      <div style="padding:10px 14px;background:rgba(237,243,238,0.5)">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div style="display:flex;align-items:center;gap:10px"><div class="chk on">${icon("check", 15, 2.4)}</div><span style="font-size:15px;font-weight:600">纸板</span></div>
+          <div><span class="serif strong pine" style="font-size:16px">¥0.80</span><span class="muted" style="font-size:12px">/kg</span></div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding-left:32px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <div class="step-btn">${icon("minus", 14)}</div>
+            <span class="serif" style="font-size:20px;font-weight:600;min-width:46px;text-align:center">12.5</span>
+            <div class="step-btn">${icon("plus", 14)}</div>
+            <span class="muted" style="font-size:12px">kg</span>
+          </div>
+          <span style="font-size:13px;color:var(--ink-2)">约 <b class="serif pine" style="font-size:15px">¥10.00</b></span>
+        </div>
+      </div>
+      <div style="height:1px;background:var(--line-soft)"></div>
+      <!-- 已选展开行 2 -->
+      <div style="padding:10px 14px;background:rgba(237,243,238,0.5)">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div style="display:flex;align-items:center;gap:10px"><div class="chk on">${icon("check", 15, 2.4)}</div><span style="font-size:15px;font-weight:600">塑料瓶</span></div>
+          <div><span class="serif strong pine" style="font-size:16px">¥2.00</span><span class="muted" style="font-size:12px">/kg</span></div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding-left:32px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <div class="step-btn">${icon("minus", 14)}</div>
+            <span class="serif" style="font-size:20px;font-weight:600;min-width:46px;text-align:center">3</span>
+            <div class="step-btn">${icon("plus", 14)}</div>
+            <span class="muted" style="font-size:12px">kg</span>
+          </div>
+          <span style="font-size:13px;color:var(--ink-2)">约 <b class="serif pine" style="font-size:15px">¥6.00</b></span>
+        </div>
+      </div>
+      <div style="height:1px;background:var(--line-soft)"></div>
+      ${[["报纸","1.00"],["书本杂志","0.60"],["硬塑料","1.20"],["废铁","2.40"]].map(([n,p]) => `
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 14px;border-bottom:1px solid var(--line-soft)">
+          <div style="display:flex;align-items:center;gap:10px"><div class="chk"></div><span style="font-size:15px">${n}</span></div>
+          <div><span class="serif strong" style="font-size:16px;color:var(--ink-2)">¥${p}</span><span class="muted" style="font-size:12px">/kg</span></div>
+        </div>`).join("")}
+    </div>
+    <div style="font-size:12px;color:var(--ink-3);text-align:center;margin-top:10px">估重仅供预估，最终按师傅现场称重结算</div>
+    <div class="m-card" style="margin-top:9px;padding:9px 14px;background:#f5f6f2;box-shadow:none">
+      <div style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink-2)">${icon("scale", 15)} 估重小参考　帮您心里有个数</div>
+      <div style="display:flex;flex-direction:column;gap:5px;margin-top:8px;font-size:12px;color:var(--ink-2)">
+        <div style="display:flex;justify-content:space-between"><span>报纸箱一捆（约鞋盒高 2 捆）</span><span class="strong">10–15 kg</span></div>
+        <div style="display:flex;justify-content:space-between"><span>编织袋装满矿泉水瓶</span><span class="strong">5–8 kg</span></div>
+        <div style="display:flex;justify-content:space-between"><span>1–1.5 匹旧空调挂机（含外机另算）</span><span class="strong">25–32 kg</span></div>
+      </div>
+    </div>
+  </div>
+  <div style="padding:10px 16px 14px;background:var(--paper);border-top:1px solid var(--line-soft)">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+      <div><div style="font-size:12px;color:var(--ink-2)">已选 <b class="pine">2</b> 项　预估</div><div class="serif" style="font-size:26px;font-weight:700;color:var(--pine);line-height:1.2">¥16.00</div></div>
+      <button class="btn btn-p" style="height:50px;padding:0 22px;font-size:15px;border-radius:13px">下一步：填预约 ${icon("chevronR", 16, 2)}</button>
+    </div>
+  </div>
+`, { title: "卖废品", tab: null }));
+
+/* m3 卖废品 第二步：真实时段 + 手机号地址拆分 + 备注 */
+html.push(mpSlot("m3", "卖废品　预约与联系", "场景①② 强制手机号+真实时段", `
+  <div class="p-scroll" style="padding-top:12px">
+    <div class="m-card" style="padding:12px 14px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:9px">
+        <span style="font-size:14px;font-weight:600">上门地址</span>
+        <div style="display:flex;gap:6px"><span class="badge badge-p">家</span><span class="badge badge-gray">地址簿 ›</span></div>
+      </div>
+      <div class="field" style="padding:9px 11px;margin-bottom:8px;font-size:14px">${icon("pin", 16)}<span style="margin-left:4px">阳光花园 3 栋 2 单元 502 室</span></div>
+      <div style="display:flex;gap:8px">
+        <div class="field" style="width:112px;padding:9px 10px;font-size:14px">王女士</div>
+        <div class="field" style="flex:1;padding:9px 10px;font-size:14px">${icon("phone", 15)}<span class="num" style="margin-left:4px">138 5712 8890</span></div>
+      </div>
+    </div>
+
+    <div class="m-card" style="padding:12px 14px;margin-top:10px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:9px">
+        <span style="font-size:14px;font-weight:600">预约上门时间</span>
+        <span style="font-size:12px;color:var(--ink-3)">已过时段自动关闭</span>
+      </div>
+      <div style="display:flex;gap:8px">
+        <div class="date-card on"><div style="font-size:13px;font-weight:600">今天</div><div style="font-size:12px;opacity:0.85">12月23日</div></div>
+        <div class="date-card"><div style="font-size:13px;font-weight:600;color:var(--ink-2)">明天</div><div style="font-size:12px;color:var(--ink-3)">12月24日</div></div>
+        <div class="date-card"><div style="font-size:13px;font-weight:600;color:var(--ink-2)">后天</div><div style="font-size:12px;color:var(--ink-3)">12月25日</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:9px">
+        <div class="slot-chip off"><div>09:00–12:00</div><div style="font-size:12px;margin-top:1px">上午　已过</div></div>
+        <div class="slot-chip on"><div>14:00–17:00</div><div style="font-size:12px;opacity:0.9;margin-top:1px">下午　可约</div></div>
+        <div class="slot-chip"><div>18:00–20:00</div><div style="font-size:12px;color:var(--ink-3);margin-top:1px">晚上　可约</div></div>
+      </div>
+    </div>
+
+    <div class="m-card" style="padding:12px 14px;margin-top:10px">
+      <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-bottom:7px"><span>备注给师傅</span><span style="font-size:12px;color:var(--ink-3);font-weight:400">选填</span></div>
+      <div style="background:var(--surface-soft);border-radius:10px;padding:9px 11px;font-size:14px;color:var(--ink);height:54px">纸箱已捆好放一楼门口，到了请电话联系</div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:7px;margin-top:11px;padding:0 2px;color:var(--pine);font-size:12px">
+      ${icon("shield", 15)}<span>提交后生成 6 位核销码，上门核对或送到站报码均可</span>
+    </div>
+  </div>
+  <div style="padding:10px 16px 14px;background:var(--paper);border-top:1px solid var(--line-soft)">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+      <div><div style="font-size:12px;color:var(--ink-3)">预估合计</div><div class="serif" style="font-size:24px;font-weight:700;color:var(--pine);line-height:1.2">¥16.00</div></div>
+      <button class="btn btn-p" style="width:192px;height:50px;font-size:16px;border-radius:13px">提交预约</button>
+    </div>
+  </div>
+`, { title: "确认预约", tab: null }));
+
+/* m4 下单校验报错态：醒目内联错误条 + 出错字段高亮 + 底部摘要 */
+html.push(mpSlot("m4", "校验报错　醒目内联", "体验修复 报错不再沉底一闪而过", `
+  <div class="p-scroll" style="padding-top:12px">
+    <div style="background:var(--danger-bg);border:1px solid rgba(168,55,43,0.22);border-radius:12px;padding:11px 13px;display:flex;gap:9px;align-items:flex-start;margin-bottom:12px">
+      <div style="color:var(--danger);margin-top:1px">${icon("alert", 19)}</div>
+      <div><div style="font-size:14px;font-weight:600;color:var(--danger)">还差一项信息就能提交</div><div style="font-size:13px;color:var(--ink-2);margin-top:2px">请填写 11 位手机号，方便师傅上门前联系您</div></div>
+    </div>
+
+    <div class="m-card" style="padding:12px 14px">
+      <div style="font-size:14px;font-weight:600;margin-bottom:9px">上门地址与联系</div>
+      <div class="field" style="padding:9px 11px;margin-bottom:10px;font-size:14px">${icon("pin", 16)}<span style="margin-left:4px">阳光花园 3 栋 2 单元 502 室</span></div>
+      <div style="font-size:13px;font-weight:600;color:var(--danger);margin-bottom:5px">联系手机号 *</div>
+      <div class="field err" style="padding:11px;font-size:15px;color:var(--ink-3)">${icon("phone", 16)}<span style="margin-left:6px">请输入 11 位手机号</span></div>
+      <div style="font-size:12px;color:var(--danger);margin-top:6px;display:flex;align-items:center;gap:4px">${icon("alert", 13)} 手机号未填写，请点击输入数字号码</div>
+    </div>
+
+    <div class="m-card" style="padding:12px 14px;margin-top:12px">
+      <div style="font-size:14px;font-weight:600;margin-bottom:9px">预约时间</div>
+      <div style="display:flex;gap:8px">
+        <div class="date-card on"><div style="font-size:13px;font-weight:600">今天</div><div style="font-size:12px">12月23日</div></div>
+        <div class="date-card"><div style="font-size:13px;font-weight:600;color:var(--ink-2)">明天</div><div style="font-size:12px;color:var(--ink-3)">12月24日</div></div>
+        <div class="date-card"><div style="font-size:13px;font-weight:600;color:var(--ink-2)">后天</div><div style="font-size:12px;color:var(--ink-3)">12月25日</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:9px">
+        <div class="slot-chip off"><div>09:00–12:00</div><div style="font-size:12px">已过</div></div>
+        <div class="slot-chip on"><div>14:00–17:00</div><div style="font-size:12px;opacity:0.9">下午</div></div>
+        <div class="slot-chip"><div>18:00–20:00</div><div style="font-size:12px;color:var(--ink-3)">晚上</div></div>
+      </div>
+    </div>
+
+    <div class="m-card" style="padding:12px 14px;margin-top:12px">
+      <div style="font-size:14px;font-weight:600;margin-bottom:7px">备注给师傅</div>
+      <div style="background:var(--surface-soft);border-radius:10px;padding:10px 11px;font-size:14px">纸箱已捆好放一楼门口，到了请电话联系</div>
+    </div>
+  </div>
+  <div style="padding:9px 16px 14px;background:var(--paper);border-top:1px solid var(--line-soft)">
+    <div style="display:flex;align-items:center;gap:5px;color:var(--danger);font-size:12px;font-weight:500;margin-bottom:8px">${icon("alert", 14)} 提交前请补全：联系手机号</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+      <div><div style="font-size:12px;color:var(--ink-3)">预估合计</div><div class="serif" style="font-size:24px;font-weight:700;color:var(--pine);line-height:1.2">¥16.00</div></div>
+      <button class="btn btn-p" style="width:192px;height:50px;font-size:16px;border-radius:13px;opacity:0.88">提交预约</button>
+    </div>
+  </div>
+`, { title: "确认预约", tab: null }));
+
+/* m5 问一问：圆角实心气泡 + 推荐 chips + 估价卡可下单 + 查单卡 */
+html.push(mpSlot("m5", "问一问", "场景体验 气泡与查单卡", `
+  <div class="p-scroll" style="padding-top:10px">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="b-bubble b-ai" style="max-width:92%">
+        您好，我是仓笑小助手。今天纸板和塑料瓶都涨了一点，家里有旧家电、纸壳、金属都能帮您先估个价。
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:9px">
+          <span class="chip" style="background:var(--pine-tint);color:var(--pine);font-size:12px;padding:5px 9px">旧空调报价</span>
+          <span class="chip" style="background:var(--pine-tint);color:var(--pine);font-size:12px;padding:5px 9px">今日纸价</span>
+          <span class="chip" style="background:var(--pine-tint);color:var(--pine);font-size:12px;padding:5px 9px">查我的订单</span>
+        </div>
+      </div>
+
+      <div class="b-bubble b-user">一台旧空调挂机，再加 20 斤纸箱，大概能卖多少？</div>
+
+      <div class="b-bubble b-ai" style="width:88%;padding:12px 13px">
+        按今天（12月23日）价目帮您估算：
+        <div style="background:var(--surface-soft);border-radius:10px;padding:9px 11px;margin-top:8px">
+          <div style="display:flex;justify-content:space-between;font-size:13px;padding:2px 0"><span>旧空调挂机 × 1台</span><span class="serif strong">¥150.00</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;padding:2px 0"><span>纸板 10kg × ¥0.80</span><span class="serif strong">¥8.00</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);margin-top:6px;padding-top:7px"><span style="font-size:13px;font-weight:600">预估到手</span><span class="serif pine" style="font-size:20px;font-weight:700">¥158.00</span></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn btn-p" style="flex:1;height:36px;font-size:13px;border-radius:10px">带入清单去下单</button>
+          <button class="btn btn-s" style="height:36px;padding:0 12px;font-size:13px;border-radius:10px">问别的</button>
+        </div>
+      </div>
+
+      <div class="b-bubble b-user">我上午约的那单现在什么进度？</div>
+
+      <div class="b-bubble b-ai" style="width:88%;padding:11px 13px">
+        <div style="display:flex;align-items:center;justify-content:space-between"><span style="font-size:13px;font-weight:600">预约单 CX20261223008</span><span class="badge badge-p">已接单</span></div>
+        <div style="font-size:14px;color:var(--ink-2);margin-top:5px">今天 14:00–17:00 上门（码 826419）</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;color:var(--pine);font-size:13px;font-weight:600"><span>查看订单详情</span>${icon("chevronR", 16)}</div>
+      </div>
+    </div>
+  </div>
+  <div style="padding:9px 14px 22px;background:var(--paper);border-top:1px solid var(--line-soft);display:flex;align-items:center;gap:8px">
+    <div style="flex:1;height:44px;border-radius:22px;background:#fff;border:1px solid var(--line);padding:0 15px;display:flex;align-items:center;font-size:14px;color:var(--ink-3)">问一句，比如：旧空调多少钱</div>
+    <div style="width:44px;height:44px;border-radius:50%;background:var(--pine-grad);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:var(--pine-shadow)">${icon("send", 20)}</div>
+  </div>
+`, { title: "问一问", tab: null }));
+
+/* m6 订单列表：状态 tab 含已取消 + 类型标/单号/核销码 */
+html.push(mpSlot("m6", "订单列表　全量可查", "场景⑧ 状态筛选+含已取消", `
+  <div style="padding:10px 16px 4px">
+    <div class="seg" style="border-radius:12px">
+      <div class="on" style="border-radius:9px">全部</div><div>进行中 1</div><div>已完成</div><div>已取消</div>
+    </div>
+  </div>
+  <div class="p-scroll" style="padding-top:10px;display:flex;flex-direction:column;gap:10px">
+    <div class="m-card" style="padding:12px 14px;border-color:rgba(47,93,58,0.2)">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div style="display:flex;gap:6px;align-items:center"><span class="badge badge-solid">已接单</span><span class="badge badge-gray">上门收</span></div>
+        <div><span style="font-size:12px;color:var(--ink-3)">预估 </span><span class="serif pine" style="font-size:19px;font-weight:700">¥16.00</span></div>
+      </div>
+      <div style="font-size:15px;font-weight:600;margin-top:8px">纸板 12.5kg、塑料瓶 3kg</div>
+      <div style="font-size:12px;color:var(--pine);margin-top:3px;display:flex;align-items:center;gap:4px">${icon("clock", 13)} 今天 14:00–17:00 上门</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line-soft);margin-top:9px;padding-top:8px;font-size:12px;color:var(--ink-3)"><span class="num">单号 CX20261223008</span><span class="pine strong" style="display:inline-flex;align-items:center;gap:2px">详情${icon("chevronR", 14, 2.2)}</span></div>
+    </div>
+
+    <div class="m-card" style="padding:12px 14px">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div style="display:flex;gap:6px;align-items:center"><span class="badge badge-ochre">待接单</span><span class="badge badge-gray">送到站</span></div>
+        <div class="serif" style="font-size:19px;font-weight:700;color:var(--ink)">¥150.00</div>
+      </div>
+      <div style="font-size:15px;font-weight:600;margin-top:8px">旧空调挂机 × 1台</div>
+      <div style="font-size:12px;color:var(--ink-2);margin-top:3px">今天送到站　到站报核销码或手机尾号</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line-soft);margin-top:9px;padding-top:8px;font-size:12px;color:var(--ink-3)"><span class="num">单号 CX20261223015</span><span class="soft">取消订单</span></div>
+    </div>
+
+    <div class="m-card" style="padding:12px 14px">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div style="display:flex;gap:6px;align-items:center"><span class="badge badge-gray" style="background:var(--pine-tint);color:var(--pine)">已完成</span><span class="badge badge-gray">上门收</span></div>
+        <div class="serif strong" style="font-size:19px;color:var(--ink)">¥16.00</div>
+      </div>
+      <div style="font-size:14px;color:var(--ink-2);margin-top:8px">纸板 12.4kg、塑料瓶 3.2kg</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:7px;font-size:12px;color:var(--ink-3)"><span>12月22日结算　抹零 ¥0.32</span><span class="pine strong" style="display:inline-flex;align-items:center;gap:2px">结算单${icon("chevronR", 14, 2.2)}</span></div>
+    </div>
+
+    <div class="m-card" style="padding:11px 14px;background:#f6f6f3;box-shadow:none">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div style="display:flex;gap:6px;align-items:center"><span class="badge badge-gray">已取消</span><span class="muted" style="font-size:13px">废铜 2kg</span></div>
+        <span class="muted" style="font-size:12px">12月18日取消</span>
+      </div>
+    </div>
+  </div>
+`, { title: "我的订单", back: false, tab: "orders" }));
+
+/* m7 订单详情　待上门：核销码大卡 + 一键拨号 + 真实时间轴 */
+html.push(mpSlot("m7", "订单详情　核销与时间轴", "场景④① 核销码核对+一键电话", `
+  <div class="p-scroll" style="padding-top:12px">
+    <div style="background:linear-gradient(135deg,#edf4ee,#e2eee3);border-radius:16px;padding:13px 15px;border:1px solid rgba(47,93,58,0.14)">
+      <div style="display:flex;align-items:center;justify-content:space-between"><span style="font-size:17px;font-weight:600;color:var(--pine-deep)">已接单　师傅按时上门</span><span class="badge badge-p">上门收</span></div>
+      <div style="font-size:14px;font-weight:500;color:var(--ink);margin-top:5px">预约今天 12月23日 14:00–17:00 上门</div><div class="num" style="font-size:12px;color:var(--ink-3);margin-top:2px">单号 CX20261223008</div>
+    </div>
+
+    <div class="m-card" style="margin-top:11px;padding:13px 14px;text-align:center">
+      <div style="font-size:13px;font-weight:600;color:var(--ink-2)">核对码　师傅上门核对或送到站报码</div>
+      <div style="display:flex;justify-content:center;gap:8px;margin:10px 0 8px">${[8,2,6,4,1,9].map(d=>`<div class="vcode-box">${d}</div>`).join("")}</div>
+      <div style="font-size:12px;color:var(--ink-3)">也可直接报手机尾号 <b class="num" style="color:var(--ink-2)">8890</b></div>
+    </div>
+
+    <div class="m-card" style="margin-top:11px;padding:11px 13px;display:flex;align-items:center;gap:10px">
+      <div style="width:40px;height:40px;border-radius:50%;background:var(--pine-tint);color:var(--pine);font-weight:600;display:flex;align-items:center;justify-content:center;font-size:15px">王</div>
+      <div style="flex:1"><div style="font-size:14px;font-weight:600">王师傅　仓笑站长</div><div class="num" style="font-size:13px;color:var(--ink-2)">138 1234 5678</div></div>
+      <button class="btn btn-s" style="height:38px;padding:0 13px;font-size:13px;border-radius:10px">${icon("phone", 15)} 拨打</button>
+    </div>
+
+    <div class="m-card" style="margin-top:11px;padding:12px 14px">
+      <div style="font-size:14px;font-weight:600;margin-bottom:8px">服务进度</div>
+      ${[["提交订单","12-23 09:48",1],["站长已接单","12-23 09:51",1],["上门称重结算","预计 14:00–17:00",0]].map(([t,tm,done],i,arr)=>`
+        <div style="display:flex;gap:10px;position:relative;padding-bottom:${i<arr.length-1?'11px':'0'}">
+          ${i<arr.length-1?`<div style="position:absolute;left:5.5px;top:16px;bottom:0;width:1.5px;background:${done?'var(--pine-tint-2)':'var(--line)'}"></div>`:""}
+          <div class="tl-dot" style="background:${done?'var(--pine)':'#fff'};border:${done?'none':'2px solid rgba(26,26,24,0.22)'}"></div>
+          <div style="flex:1;display:flex;justify-content:space-between;font-size:13px"><span style="font-weight:${done?600:400};color:${done?'var(--ink)':'var(--ink-3)'}">${t}</span><span class="num muted" style="font-size:12px">${tm}</span></div>
+        </div>`).join("")}
+    </div>
+
+    <div class="m-card" style="margin-top:11px;padding:11px 14px">
+      <div style="display:flex;justify-content:space-between;font-size:13px;padding:2px 0"><span>纸板 <span class="muted">12.5kg × ¥0.80/kg</span></span><span class="serif">¥10.00</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;padding:2px 0"><span>塑料瓶 <span class="muted">3kg × ¥2.00/kg</span></span><span class="serif">¥6.00</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line-soft);margin-top:7px;padding-top:8px"><span style="font-size:13px;font-weight:600">预估合计</span><span class="serif pine" style="font-size:20px;font-weight:700">¥16.00</span></div>
+    </div>
+  </div>
+  <div style="padding:9px 16px 18px;background:var(--paper);border-top:1px solid var(--line-soft);display:flex;gap:10px">
+    <button class="btn btn-s" style="flex:1;height:46px;font-size:14px;border-radius:12px">${icon("phone", 16)} 联系站长</button>
+    <button class="btn btn-o" style="flex:1;height:46px;font-size:14px;border-radius:12px">取消订单</button>
+  </div>
+`, { title: "订单详情", tab: null }));
+
+/* m8 订单详情　已完成：抹零留痕 + 保存结算单图片 */
+html.push(mpSlot("m8", "订单详情　结算与图片", "场景⑥⑩ 抹零留痕+结算单图", `
+  <div class="p-scroll" style="padding-top:12px">
+    <div class="m-card" style="padding:14px 15px;background:linear-gradient(135deg,#2f5d3a,#244b2d);color:#fff;border:none">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:14px;opacity:0.92">已完成　货款已结清</span><span style="font-size:12px;background:rgba(255,255,255,0.16);padding:2px 8px;border-radius:99px">微信转账</span></div>
+      <div style="display:flex;align-items:baseline;justify-content:space-between;margin-top:8px"><span style="font-size:13px;opacity:0.85">实收金额</span><span class="serif" style="font-size:34px;font-weight:700">¥16.00</span></div>
+      <div style="font-size:12px;color:#eef5ef;margin-top:4px">结算时间 2026-12-22 16:05</div>
+      <div style="font-size:12px;color:#eef5ef;margin-top:2px">按称重当日价目结算</div>
+    </div>
+
+    <div class="m-card" style="margin-top:11px;padding:12px 14px">
+      <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-bottom:8px"><span>称重明细</span><span style="font-size:12px;color:var(--ink-3);font-weight:400">单号 CX12221502</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:14px;padding:4px 0"><span>纸板 <span class="muted num" style="font-size:13px">12.4kg × ¥0.80/kg</span></span><span class="serif">¥9.92</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:14px;padding:4px 0"><span>塑料瓶 <span class="muted num" style="font-size:13px">3.2kg × ¥2.00/kg</span></span><span class="serif">¥6.40</span></div>
+      <div style="border-top:1px solid var(--line-soft);margin-top:8px;padding-top:9px">
+        <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--ink-2)"><span>明细原价</span><span class="serif">¥16.32</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--ochre);margin-top:4px"><span>现场抹零 <span class="badge badge-ochre" style="font-size:12px;padding:0 6px;margin-left:4px">抹到整元</span></span><span class="serif strong">-¥0.32</span></div>
+      </div>
+    </div>
+
+    <div style="margin-top:11px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;padding:0 2px"><span style="font-size:13px;font-weight:600">电子结算单预览</span><span style="font-size:12px;color:var(--ink-3)">保存为清晰大图</span></div>
+      <div class="receipt" style="padding:14px 16px;font-size:12px;line-height:1.55;box-shadow:var(--shadow-card);border:1px solid var(--line)">
+        <div style="text-align:center;font-size:17px;font-weight:700;letter-spacing:3px">仓 笑</div>
+        <div style="text-align:center;font-size:12px;color:#444;margin-top:2px">电子结算单（CX12221502）</div>
+        <div style="border-top:1px dashed #999;margin:9px 0"></div>
+        <div style="display:flex;justify-content:space-between"><span>纸板  12.4kg × 0.80</span><span class="serif">9.92</span></div>
+        <div style="display:flex;justify-content:space-between"><span>塑料瓶  3.2kg × 2.00</span><span class="serif">6.40</span></div>
+        <div style="border-top:1px dashed #999;margin:8px 0"></div>
+        <div style="display:flex;justify-content:space-between;color:#666"><span>原价 ¥16.32　抹零优惠</span><span class="serif">-0.32</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:3px;font-weight:700;font-size:15px"><span>实付金额（微信转账）</span><span class="serif" style="font-size:22px">¥16.00</span></div>
+        <div style="border-top:1px dashed #999;margin:9px 0 6px"></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:#666"><span>2026-12-22 16:05</span><span>青山区建设一路128号</span></div>
+      </div>
+    </div>
+  </div>
+  <div style="padding:9px 16px 18px;background:var(--paper);border-top:1px solid var(--line-soft);display:flex;gap:10px">
+    <button class="btn btn-o" style="width:104px;height:48px;font-size:14px;border-radius:12px">${icon("chat", 17)} 分享</button>
+    <button class="btn btn-p" style="flex:1;height:48px;font-size:15px;border-radius:12px">${icon("image", 18)} 保存结算单图片</button>
+  </div>
+`, { title: "订单详情", tab: null }));
+
+/* m9 我的：昵称手机号编辑、欠款余额、一键拨号导航、退出登录、44px 删除热区 */
+html.push(mpSlot("m9", "我的　欠款与服务", "场景⑤① 欠款余额+一键拨号", `
+  <div class="p-scroll" style="padding-top:12px">
+    <div class="m-card" style="padding:13px 14px;display:flex;align-items:center;gap:12px">
+      <div style="width:48px;height:48px;border-radius:16px;background:var(--pine-grad);color:#fff;font-size:22px;font-weight:600;display:flex;align-items:center;justify-content:center">王</div>
+      <div style="flex:1"><div style="font-size:17px;font-weight:600">王女士</div><div class="num" style="font-size:13px;color:var(--ink-2);margin-top:1px">138 5712 8890</div></div>
+      <div style="display:flex;align-items:center;gap:4px;color:var(--ink-3);font-size:12px;background:var(--surface-soft);padding:6px 9px;border-radius:9px">${icon("edit", 13)} 编辑</div>
+    </div>
+
+    <div class="m-card" style="margin-top:11px;padding:12px 14px;border-color:rgba(134,101,29,0.2)">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div style="display:flex;align-items:center;gap:7px"><span style="font-size:14px;font-weight:600">我的欠款</span><span class="badge badge-ochre">待结清</span></div>
+        <span class="serif" style="font-size:23px;font-weight:700;color:var(--ochre)">¥35.50</span>
+      </div>
+      <div style="font-size:12px;color:var(--ink-2);margin-top:5px">最近一笔：12月20日 纸板 38kg　现场挂账</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line-soft);margin-top:9px;padding-top:8px;font-size:12px;color:var(--ink-3)"><span>线下结清后站长记还款</span><span class="pine strong">查看明细 ›</span></div>
+    </div>
+
+    <div class="m-card" style="margin-top:11px;padding:12px 14px">
+      <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:600"><span>联系仓笑站点</span><span style="font-size:12px;color:var(--ink-3);font-weight:400">8:30–19:30</span></div>
+      <div style="font-size:13px;color:var(--ink-2);margin-top:4px">青山区建设一路128号</div>
+      <div style="display:flex;gap:9px;margin-top:10px">
+        <button class="btn btn-s" style="flex:1;height:40px;font-size:13px;border-radius:10px">${icon("phone", 15)} 一键拨打</button>
+        <button class="btn btn-o" style="flex:1;height:40px;font-size:13px;border-radius:10px">${icon("pin", 15)} 地图导航</button>
+      </div>
+    </div>
+
+    <div class="m-card" style="margin-top:11px;padding:12px 14px 6px">
+      <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-bottom:4px"><span>收货地址</span><span class="pine" style="font-size:13px">+ 新增地址</span></div>
+      ${[["家","阳光花园 3 栋 502 室"],["父母家","青山镇和平大道 12 号"]].map(([tag,txt])=>`
+        <div style="display:flex;align-items:center;padding:9px 0;border-top:1px solid var(--line-soft)">
+          <div style="flex:1"><div style="font-size:13px;font-weight:500"><span class="badge badge-gray" style="margin-right:6px;padding:0 6px">${tag}</span>${txt}</div><div class="muted" style="font-size:12px;margin-top:3px">王女士　138 5712 8890</div></div>
+          <div style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--ink-3)">${icon("edit", 18)}</div>
+          <div style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--danger);margin-right:-10px">${icon("trash", 18)}</div>
+        </div>`).join("")}
+    </div>
+
+    <button class="btn btn-o" style="width:100%;height:44px;margin-top:11px;font-size:14px;color:var(--ink-2);border-radius:12px">退出登录</button>
+  </div>
+`, { title: "我的", back: false, tab: "mine" }));
+
+/* m10 登录页：品牌感 + 一键登录 */
+html.push(mpSlot("m10", "登录页　品牌与准入", "体验修复 微信报错不再闪现", `
+  ${statusbar()}
+  <div class="p-body">
+    <div style="padding:26px 24px 0;display:flex;flex-direction:column;align-items:flex-start">
+      <div style="width:64px;height:64px;border-radius:20px;background:var(--pine-grad);color:#fff;font-size:34px;font-weight:600;display:flex;align-items:center;justify-content:center;box-shadow:var(--pine-shadow)">仓</div>
+      <div style="font-family:var(--serif);font-size:32px;font-weight:700;margin-top:16px;letter-spacing:0.06em">仓笑</div>
+      <div style="font-size:15px;color:var(--ink-2);margin-top:4px">明码实价　家门口的放心回收站</div>
+    </div>
+    <div style="margin:24px 20px 0;height:206px;border-radius:20px;background:url('assets/hero.jpg') center 46%/cover;position:relative;overflow:hidden;box-shadow:var(--shadow-card)">
+      <div style="position:absolute;left:14px;bottom:14px;background:rgba(250,250,247,0.95);border-radius:12px;padding:8px 12px"><div style="font-size:12px;color:var(--ink-2)">今日纸板参考价</div><div class="serif pine" style="font-size:20px;font-weight:700">¥0.80<span style="font-size:12px;font-weight:400;color:var(--ink-3)"> /kg</span></div></div>
+    </div>
+    <div style="margin:18px 24px 0;background:#fff;border-radius:16px;padding:13px 15px;box-shadow:var(--shadow-card);border:1px solid var(--line-soft)">
+      ${[["yuan","价目每日公示，卖前心里有数"],["scale","现场称重当面算清，抹零有凭据"],["shield","送货上门约时段，核对码更安心"]].map(([ic,txt])=>`<div style="display:flex;align-items:center;gap:10px;padding:5px 0;font-size:13px;color:var(--ink-2)"><span style="color:var(--pine)">${icon(ic,17)}</span>${txt}</div>`).join("")}
+    </div>
+    <div style="margin-top:auto;padding:0 24px 32px">
+      <button class="btn btn-p" style="width:100%;height:52px;font-size:16px;border-radius:14px">微信一键登录</button>
+      <div style="text-align:center;font-size:12px;color:var(--ink-3);margin-top:14px;line-height:1.7">登录即同意站点服务说明<br/>仓笑　青山区建设一路128号</div>
+    </div>
+  </div>
+`, { raw: true, tab: null }));
+
+grid.innerHTML = html.join("");
+</script>
+</body>
+</html>

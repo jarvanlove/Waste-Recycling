@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>仓笑 polish-v1 高保真设计稿总览（候选 Golden：待用户拍板）</title>
+<style>
+:root{--paper:#fafaf7;--board:#f2f2ee;--ink:#1a1a18;--ink2:#4a4842;--ink3:#6b6962;--pine:#2f5d3a;--pine-tint:#edf3ee;--line:rgba(26,26,24,.1);--ochre:#86651d}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Noto Sans SC",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--paper);color:var(--ink);line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1560px;margin:0 auto;padding:32px 32px 64px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:20px}
+h1{font-size:28px;font-weight:700;letter-spacing:-.5px}
+.sub{font-size:14px;color:var(--ink2);margin-top:6px}
+.nav{display:flex;gap:10px;flex-wrap:wrap}
+.nav a{padding:9px 16px;border-radius:10px;background:#fff;border:1px solid var(--line);font-size:14px;font-weight:500}
+.nav a.on{background:var(--pine);color:#fff;border-color:var(--pine)}
+.h2{font-size:20px;font-weight:700;margin:32px 0 14px}
+.h2 span{font-size:14px;font-weight:400;color:var(--ink3);margin-left:10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:24px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 2px 10px rgba(26,26,24,.04)}
+.card h3{font-size:17px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tag{font-size:12px;font-weight:500;padding:3px 10px;border-radius:999px;background:var(--pine-tint);color:var(--pine);white-space:nowrap}
+.desc{font-size:14px;color:var(--ink2);margin:6px 0 12px;min-height:44px}
+.shot-wrap{border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--board);display:flex;justify-content:center;padding:14px}
+.shot-wrap img{display:block;max-width:100%;height:auto;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.1)}
+.btns{display:flex;gap:10px;margin-top:14px}
+.btns a{flex:1;text-align:center;padding:9px 10px;border-radius:10px;font-size:14px;font-weight:500;background:var(--board);color:var(--ink)}
+.btns a.p{background:var(--pine);color:#fff}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:20px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:24px}
+.pair h3{font-size:16px;margin-bottom:4px}
+.pair .col-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.pair .bad{font-size:13px;color:var(--ochre);font-weight:500}
+.pair .good{font-size:13px;color:var(--pine);font-weight:600}
+@media(max-width:900px){.pair{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<div class="top">
+<div><h1>仓笑：双端高保真设计稿 polish-v1</h1>
+<div class="sub">3A 留白信任纸感精修：纸白 #FAFAF7 ＋ 松绿 #2F5D3A ＋ 墨黑 #1A1A18 ＋ 衬线金额　｜　当前状态：<b style="color:var(--ochre)">候选 Golden，等你拍板</b>（未批准前不改 admin/src 与 miniprogram 视觉代码）</div></div>
+<div class="nav">
+<a href="index.html" class="on">25 屏总览画廊</a>
+<a href="compare.html" class="">改前 / 改后对比</a>
+<a href="mp.html" target="_blank">小程序展示板原文件</a>
+<a href="admin.html" target="_blank">管理端展示板原文件</a>
+</div>
+</div>
+<div class="sub" style="margin-top:16px;font-size:15px;color:var(--ink)">覆盖已拍板 12 个业务场景的全部新界面。点击任意卡片「打开可点原尺寸稿」可全屏细看；两组展示板支持 <code>?only=屏号</code> 单屏模式。全部 25 屏已通过零溢出检查与字号/对比度体检（0 红灯、0 模板黄灯）。</div>
+<h2 class="h2">小程序（10 屏）<span>375×812 原生视口：对应刀 3（0.23.0）</span></h2><div class="cards"><div class="card">
+<h3><span>m1　首页：价格首屏</span><span class="tag">375×812</span></h3>
+<div class="desc">今日价目直接占据首屏主体，真实「M月D日 已更新」徽标，主/次大按钮梯度与手写图标 tabBar。</div>
+<div class="shot-wrap"><a href="mp.html?only=m1" target="_blank"><img src="shots/final/m1.png" alt="首页：价格首屏"/></a></div>
+<div class="btns"><a class="p" href="mp.html?only=m1" target="_blank">打开可点原尺寸稿</a><a href="shots/final/m1.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>m2　卖废品：选品类</span><span class="tag">375×812</span></h3>
+<div class="desc">分类胶囊筛选、勾选即展开重量步进、底部已选汇总与预估金额；附估重参考。</div>
+<div class="shot-wrap"><a href="mp.html?only=m2" target="_blank"><img src="shots/final/m2.png" alt="卖废品：选品类"/></a></div>
+<div class="btns"><a class="p" href="mp.html?only=m2" target="_blank">打开可点原尺寸稿</a><a href="shots/final/m2.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>m3　卖废品：预约与联系</span><span class="tag">375×812</span></h3>
+<div class="desc">拆分联系人/手机号自动带出，今/明/后三档真实日期，已过时段置灰不可选。</div>
+<div class="shot-wrap"><a href="mp.html?only=m3" target="_blank"><img src="shots/final/m3.png" alt="卖废品：预约与联系"/></a></div>
+<div class="btns"><a class="p" href="mp.html?only=m3" target="_blank">打开可点原尺寸稿</a><a href="shots/final/m3.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>m4　下单校验报错态</span><span class="tag">375×812</span></h3>
+<div class="desc">顶部醒目红卡 + 出错字段红框定位 + 底部固定栏上方摘要，不再一闪而过。</div>
+<div class="shot-wrap"><a href="mp.html?only=m4" target="_blank"><img src="shots/final/m4.png" alt="下单校验报错态"/></a></div>
+<div class="btns"><a class="p" href="mp.html?only=m4" target="_blank">打开可点原尺寸稿</a><a href="shots/final/m4.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>m5　问一问</span><span class="tag">375×812</span></h3>
+<div class="desc">统一标题、欢迎语与推荐问题胶囊、松绿/纸白不对称圆角气泡、可点查单卡与估价清单。</div>
+<div class="shot-wrap"><a href="mp.html?only=m5" target="_blank"><img src="shots/final/m5.png" alt="问一问"/></a></div>
+<div class="btns"><a class="p" href="mp.html?only=m5" target="_blank">打开可点原尺寸稿</a><a href="shots/final/m5.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>m6　订单列表</span><span class="tag">375×812</span></h3>
+<div class="desc">全部/进行中/已完成/已取消筛选，已取消单保留可查，已完成单直接露「结算单」。</div>
+<div class="shot-wrap"><a href="mp.html?only=m6" target="_blank"><img src="shots/final/m6.png" alt="订单列表"/></a></div>
+<div class="btns"><a class="p" href="mp.html?only=m6" target="_blank">打开可点原尺寸稿</a><a href="shots/final/m6.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>m7　订单详情：待上门</span><span class="tag">375×812</span></h3>
+<div class="desc">状态头、6 位大字核销码与手机尾号、一键拨打站长、真实时间戳时间轴。</div>
+<div class="shot-wrap"><a href="mp.html?only=m7" target="_blank"><img src="shots/final/m7.png" alt="订单详情：待上门"/></a></div>
+<div class="btns"><a class="p" href="mp.html?only=m7" target="_blank">打开可点原尺寸稿</a><a href="shots/final/m7.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>m8　订单详情：已完成</span><span class="tag">375×812</span></h3>
+<div class="desc">实收大字、明细原价与抹零留痕（抹到整元标签）、全宽电子结算单与保存图片。</div>
+<div class="shot-wrap"><a href="mp.html?only=m8" target="_blank"><img src="shots/final/m8.png" alt="订单详情：已完成"/></a></div>
+<div class="btns"><a class="p" href="mp.html?only=m8" target="_blank">打开可点原尺寸稿</a><a href="shots/final/m8.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>m9　我的</span><span class="tag">375×812</span></h3>
+<div class="desc">手机号资料编辑、我的欠款余额卡、一键拨号与地图导航、大触区地址编辑/删除、退出登录。</div>
+<div class="shot-wrap"><a href="mp.html?only=m9" target="_blank"><img src="shots/final/m9.png" alt="我的"/></a></div>
+<div class="btns"><a class="p" href="mp.html?only=m9" target="_blank">打开可点原尺寸稿</a><a href="shots/final/m9.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>m10　登录页</span><span class="tag">375×812</span></h3>
+<div class="desc">仓笑品牌主视觉与实拍图卡、服务保障说明、微信一键登录主按钮。</div>
+<div class="shot-wrap"><a href="mp.html?only=m10" target="_blank"><img src="shots/final/m10.png" alt="登录页"/></a></div>
+<div class="btns"><a class="p" href="mp.html?only=m10" target="_blank">打开可点原尺寸稿</a><a href="shots/final/m10.png" target="_blank">查看原图 PNG</a></div>
+</div></div><h2 class="h2">管理端桌面（12 屏）<span>1440×900 原生视口：对应刀 4 / 刀 5（0.24.0–0.25.0）</span></h2><div class="cards"><div class="card">
+<h3><span>a1　密码登录页</span><span class="tag">1440×900</span></h3>
+<div class="desc">管理端不再靠硬编码 token，真密码登录卡与品牌区，明确站长专用。</div>
+<div class="shot-wrap"><a href="admin.html?only=a1" target="_blank"><img src="shots/final/a1.png" alt="密码登录页"/></a></div>
+<div class="btns"><a class="p" href="admin.html?only=a1" target="_blank">打开可点原尺寸稿</a><a href="shots/final/a1.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>a2　订单看板（1440 满宽）</span><span class="tag">1440×900</span></h3>
+<div class="desc">3 列看板满宽利用，卡片含类型标、电话大字+复制/拨打、核对码、备注块、逾期红标，按钮零裁切。</div>
+<div class="shot-wrap"><a href="admin.html?only=a2" target="_blank"><img src="shots/final/a2.png" alt="订单看板（1440 满宽）"/></a></div>
+<div class="btns"><a class="p" href="admin.html?only=a2" target="_blank">打开可点原尺寸稿</a><a href="shots/final/a2.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>a3　改期自绘弹窗</span><span class="tag">1440×900</span></h3>
+<div class="desc">废除循环跳档：今/明/后快捷 + 其他日期 + 自绘时段 listbox（已过禁用、键盘可达）。</div>
+<div class="shot-wrap"><a href="admin.html?only=a3" target="_blank"><img src="shots/final/a3.png" alt="改期自绘弹窗"/></a></div>
+<div class="btns"><a class="p" href="admin.html?only=a3" target="_blank">打开可点原尺寸稿</a><a href="shots/final/a3.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>a4　历史订单全量查询</span><span class="tag">1440×900</span></h3>
+<div class="desc">状态分段、电话/单号/地址搜索、起止日期与分页表格，已取消单高对比保留。</div>
+<div class="shot-wrap"><a href="admin.html?only=a4" target="_blank"><img src="shots/final/a4.png" alt="历史订单全量查询"/></a></div>
+<div class="btns"><a class="p" href="admin.html?only=a4" target="_blank">打开可点原尺寸稿</a><a href="shots/final/a4.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>a5　称重结算台：按品类</span><span class="tag">1440×900</span></h3>
+<div class="desc">无原生 spinner 称重步进、单价即改、客户信息卡、抹零快捷与议价留痕、自绘支付方式与「确认付款」。</div>
+<div class="shot-wrap"><a href="admin.html?only=a5" target="_blank"><img src="shots/final/a5.png" alt="称重结算台：按品类"/></a></div>
+<div class="btns"><a class="p" href="admin.html?only=a5" target="_blank">打开可点原尺寸稿</a><a href="shots/final/a5.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>a5m　称重结算台：混装一口价</span><span class="tag">1440×900</span></h3>
+<div class="desc">总重与一口价两大输入、参考均价仅展示不反算、入账与拆包 3 步说明。</div>
+<div class="shot-wrap"><a href="admin.html?only=a5m" target="_blank"><img src="shots/final/a5m.png" alt="称重结算台：混装一口价"/></a></div>
+<div class="btns"><a class="p" href="admin.html?only=a5m" target="_blank">打开可点原尺寸稿</a><a href="shots/final/a5m.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>a6　今日价目：改哪调哪</span><span class="tag">1440×900</span></h3>
+<div class="desc">行内直接改价、变更行绿框高亮、底部「保存全部修改（3）」一次生效，彻底取消发布按钮。</div>
+<div class="shot-wrap"><a href="admin.html?only=a6" target="_blank"><img src="shots/final/a6.png" alt="今日价目：改哪调哪"/></a></div>
+<div class="btns"><a class="p" href="admin.html?only=a6" target="_blank">打开可点原尺寸稿</a><a href="shots/final/a6.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>a7　欠款管理</span><span class="tag">1440×900</span></h3>
+<div class="desc">挂账总额/客户数/本月还款统计，左客户列表右往来账本，记还款与全部结清。</div>
+<div class="shot-wrap"><a href="admin.html?only=a7" target="_blank"><img src="shots/final/a7.png" alt="欠款管理"/></a></div>
+<div class="btns"><a class="p" href="admin.html?only=a7" target="_blank">打开可点原尺寸稿</a><a href="shots/final/a7.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>a8　库存与混装拆包抽屉</span><span class="tag">1440×900</span></h3>
+<div class="desc">批次进度与剩余可拆重量实时联动，逐行选品类填重量拆包入库，防超拆。</div>
+<div class="shot-wrap"><a href="admin.html?only=a8" target="_blank"><img src="shots/final/a8.png" alt="库存与混装拆包抽屉"/></a></div>
+<div class="btns"><a class="p" href="admin.html?only=a8" target="_blank">打开可点原尺寸稿</a><a href="shots/final/a8.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>a9　结算回执与 80mm 小票</span><span class="tag">1440×900</span></h3>
+<div class="desc">「已付款给居民」方向正确，订单/库存/台账/客户端四格同步状态，右侧 80mm 小票预览。</div>
+<div class="shot-wrap"><a href="admin.html?only=a9" target="_blank"><img src="shots/final/a9.png" alt="结算回执与 80mm 小票"/></a></div>
+<div class="btns"><a class="p" href="admin.html?only=a9" target="_blank">打开可点原尺寸稿</a><a href="shots/final/a9.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>a10　流水账</span><span class="tag">1440×900</span></h3>
+<div class="desc">收入/收购/赊账挂账/还款销账分列，赊账不冒充现金支出、还款不重复计支出。</div>
+<div class="shot-wrap"><a href="admin.html?only=a10" target="_blank"><img src="shots/final/a10.png" alt="流水账"/></a></div>
+<div class="btns"><a class="p" href="admin.html?only=a10" target="_blank">打开可点原尺寸稿</a><a href="shots/final/a10.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>a11　设置：单位与自绘控件</span><span class="tag">1440×900</span></h3>
+<div class="desc">统一 h32 编辑/删除按钮规格、按件单位自绘 listbox、模型 placeholder 简化与说明。</div>
+<div class="shot-wrap"><a href="admin.html?only=a11" target="_blank"><img src="shots/final/a11.png" alt="设置：单位与自绘控件"/></a></div>
+<div class="btns"><a class="p" href="admin.html?only=a11" target="_blank">打开可点原尺寸稿</a><a href="shots/final/a11.png" target="_blank">查看原图 PNG</a></div>
+</div></div><h2 class="h2">管理端手机端（3 屏）<span>390×844 原生视口：对应第 12 场景与手机称重</span></h2><div class="cards"><div class="card">
+<h3><span>am1　手机订单看板</span><span class="tag">390×844</span></h3>
+<div class="desc">站长在外接单：侧栏抽屉化、单列完整信息卡、一键电话与改期/结算直达。</div>
+<div class="shot-wrap"><a href="admin.html?only=am1" target="_blank"><img src="shots/final/am1.png" alt="手机订单看板"/></a></div>
+<div class="btns"><a class="p" href="admin.html?only=am1" target="_blank">打开可点原尺寸稿</a><a href="shots/final/am1.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>am2　手机专用称重结算台</span><span class="tag">390×844</span></h3>
+<div class="desc">品类横滑 + 大称重量与 46px 步进圆钮、明细可见、底部固定确认付款栏。</div>
+<div class="shot-wrap"><a href="admin.html?only=am2" target="_blank"><img src="shots/final/am2.png" alt="手机专用称重结算台"/></a></div>
+<div class="btns"><a class="p" href="admin.html?only=am2" target="_blank">打开可点原尺寸稿</a><a href="shots/final/am2.png" target="_blank">查看原图 PNG</a></div>
+</div><div class="card">
+<h3><span>am3　手机今日价目</span><span class="tag">390×844</span></h3>
+<div class="desc">卡片式行内改价、绿框标记待存项、底部固定保存全部修改，立即生效。</div>
+<div class="shot-wrap"><a href="admin.html?only=am3" target="_blank"><img src="shots/final/am3.png" alt="手机今日价目"/></a></div>
+<div class="btns"><a class="p" href="admin.html?only=am3" target="_blank">打开可点原尺寸稿</a><a href="shots/final/am3.png" target="_blank">查看原图 PNG</a></div>
+</div></div>
+</div></body></html>
