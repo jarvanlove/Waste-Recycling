@@ -93,7 +93,7 @@ const NAV_ITEMS = [
 
 function adminSlot(id, title, tag, activeNav, topbar, content, opts = {}) {
   const nav = NAV_ITEMS.map(([k, label, ic]) =>
-    `<div class="d-nav-i ${activeNav === k ? "on" : ""}">${icon(ic, 18, 1.8)}<span>${label}</span>${k === "orders" ? `<span class="d-nav-badge">4</span>` : ""}${k === "credits" ? `<span class="d-nav-badge" style="background:var(--ochre-bg);color:var(--ochre)">3</span>` : ""}</div>`
+    `<div class="d-nav-i ${activeNav === k ? "on" : ""}">${icon(ic, 18, 1.8)}<span>${label}</span>${k === "orders" ? `<span class="d-nav-badge">4</span>` : ""}${k === "credits" ? `<span class="d-nav-badge" title="当前欠款客户数" style="background:var(--ochre-bg);color:var(--ochre)">8</span>` : ""}</div>`
   ).join("");
   const overlay = opts.overlay || "";
   return `<div class="slot" id="slot-${id}"><div class="slot-cap">${id}　${title.replace(/ · /g, "：")}<span class="slot-tag">${tag}</span></div>
