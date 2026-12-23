@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "query": "Read TASKS.md and select the next actionable task.",
+  "task_id": "20261223T140541-read-tasks-md-and-a5f4f5a7",
+  "contract": {
+    "task_id": "20261223T140541-read-tasks-md-and-a5f4f5a7",
+    "required_kinds": [
+      "current_control",
+      "active_decision",
+      "open_risk"
+    ],
+    "max_age_days": {
+      "active_decision": 180,
+      "open_risk": 30
+    },
+    "max_cards": 6,
+    "token_budget": 6000,
+    "missing_policy": "block_for_p1_p0"
+  },
+  "l0": {
+    "git_head": "6d3537cc20859ec0738ee62424db00c16d46ea0a"
+  },
+  "l1_files": [
+    {
+      "path": "PRODUCT_SPEC.md",
+      "hash": "05f2cc135959ce50e18776fe34ab1b2aa32b6a82ceb3a580417c5d15485426b2",
+      "authority": "L1"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "hash": "cf0c65dfe27a752f471bca4fe8c88b9fa8a11139ed8eec462e4d503471420ea8",
+      "authority": "L1"
+    },
+    {
+      "path": "TASKS.md",
+      "hash": "da400caf86ced713b95db5dbe48c824c6bbc4f5107cbb7b8c22961b1783b75a0",
+      "authority": "L1"
+    }
+  ],
+  "project_memory": {
+    "path": "20_projects/active/waste-recycling/project.memory.md",
+    "hash": "b2a126f08b9ba0c8be9b65ff2661e64c892bdef7408bf109a651672a4e377583",
+    "trust_state": "trusted"
+  },
+  "cards": [],
+  "missing": [
+    "active_decision",
+    "open_risk"
+  ],
+  "conflicts": [],
+  "status": "missing",
+  "context": "# OTW Context Pack\n- query: Read TASKS.md and select the next actionable task.\n- status: missing\n- token_budget: 6000\n- L1 controls: PRODUCT_SPEC.md@05f2cc135959, ARCHITECTURE.md@cf0c65dfe27a, TASKS.md@da400caf86ce\n- project_memory: 20_projects/active/waste-recycling/project.memory.md@b2a126f08b9b [trusted]\n- PRODUCT_SPEC.md: Explicitly not doing unless added to `TASKS.md`:\n- ARCHITECTURE.md: - TODO: document project runtime and framework shape.\n- TASKS.md: - A task starts, changes scope, becomes blocked, or is completed.\n- project_memory excerpt: -\n",
+  "budget": {
+    "limit": 6000,
+    "used": 139,
+    "max_cards": 6
+  },
+  "excluded": [],
+  "dropped": [],
+  "degradation": "missing",
+  "generated_at": "2026-12-23T06:05:50.991834+00:00",
+  "content_hash": "39d6c87f5e2e5a7c2a8b571e47e779fbb36f7774cf991126caaba9bf80de3acf"
+}

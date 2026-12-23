@@ -1,5 +1,4 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import ElementPlus from "element-plus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const LEDGER = vi.hoisted(() => ({
@@ -45,7 +44,7 @@ import { fetchCategoryList } from "../../api/categories";
 import LedgerView from "../LedgerView.vue";
 
 function mountView() {
-  return mount(LedgerView, { global: { plugins: [ElementPlus] } });
+  return mount(LedgerView);
 }
 
 describe("LedgerView 原型结构", () => {
@@ -502,7 +501,7 @@ describe("LedgerView 原型结构", () => {
         { id: 2, name: "旧空调", parent_id: 12, pricing_type: "unit", sort: 1, has_refs: true, child_count: 0 },
       ],
     });
-    const wrapper = mount(LedgerView, { attachTo: document.body, global: { plugins: [ElementPlus] } });
+    const wrapper = mount(LedgerView, { attachTo: document.body });
     await flushPromises();
     await wrapper.findAll("button").find((b) => b.text().includes("记一笔卖货"))!.trigger("click");
     await flushPromises();

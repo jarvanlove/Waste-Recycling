@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## [0.24.0-admin-golden] - 2026-12-23
+
+### 功能
+- **真密码登录页与前端会话准入**：新增自绘 `admin/src/views/LoginView.vue`（对齐批准 Golden a1：左侧纸箱主图+品牌动态站点名与地址营业时间、右侧密码卡、密码眼睛切换、401 错误常驻 `.login-error[role="alert"]` 透传后端中文 detail、「登录状态保持 12 小时 / 连续输错将临时锁定」）；路由 `/login` 与全局 `beforeEach` 守卫（未登录跳 `/login?redirect=...`，拒绝 `//` 开放重定向）；axios 请求拦截器从 `sessionStorage("admin_session")` 读取会话写入 `X-Admin-Token`，非登录接口 401 清会话跳登录页（带防循环回调）；侧栏底部「退出登录」二次确认弹窗后调 `/logout` 并回 `/login`；**彻底移除构建期 `VITE_ADMIN_TOKEN`** 并卸载 `element-plus`（主 bundle 降至约 168.7 kB / gzip 64.7 kB）
+- **侧栏 ≤960px 抽屉与自绘图标**：平板/手机收为汉堡按钮触发的抽屉侧栏，支持遮罩点击关闭、Esc 关闭、路由跳转自动收起与动态 `aria-label`；品牌名动态取 `/api/site` 站点名，图标全部手写内联 SVG（零第三方图标库）；侧栏底部不伪造站长姓名（显示「站长 / 站点名」）
+- **订单看板与历史查询（`OrdersView.vue`）**：类型徽标、明细摘要、3-4-4 格式化大字手机号 + 复制（clipboard 拒绝自动降级 `execCommand` 并给真实反馈）+ `tel:` 拨打、备注高亮块、6 位核销码、结构化预约时段与逾期红标置顶；缺失时段显示「未约时段 / 设时间」；改期改为自绘 `ReslotModal`（今天/明天/后天快捷 + 日期输入 + 键盘可达 listbox 跳过已过时段，`aria-activedescendant` 同步，Esc 关闭），废除 `SLOT_CYCLE` 循环跳档；顶部「看板视图 / 历史订单」tab 支持状态 chips、关键字、起止日期、分页、详情就地展开、去称重结算与 CSV 导出（axios blob 带鉴权头下载）；取消弹窗明示「站长取消不会自动发送微信通知给客户」；完成卡显示「抹零 ¥X」
+- **称重结算台（`DeskView.vue`）**：桌面三栏对齐 Golden a5——左选品搜索与列表、中称重浅底圆角输入盒（`type="text" inputmode="decimal"` 无原生 spinner、`-0.5/+0.5` 或 `-1/+1` 步进、可改单价、实时本行金额、「加入明细」）+ 客户信息卡（关联预约单自绘 listbox 直接换单、称呼、电话复制、核销码、地址、备注）、右本单明细 + 抹零胶囊 chips（抹到整元/¥0.5/¥1，覆盖不叠加）+ 手填优惠 + 议价说明 chips 与文本（提交 `discount_amount` 与 `remark`）+ 实时原价/抹零/实付 + 自绘支付方式圆点 + 主按钮「确认付款」；入账回执展示「已付款给居民 / 已入账」及原价、抹零优惠、议价说明、实付与「再开一单」；保留幂等键一单一键、`billLocked` 结果未明锁单、预载订单失败禁止降级散客结算、4xx 不锁单等账本安全不变量；**手机 ≤768px 专用单流布局**（顶部搜索+大类胶囊+常用品横滑+品类网格 → 大号输入+44px 步进按钮 → 客户卡 → 可展开明细抹零抽屉 → 底部固定「明细(N)·实付」与「确认付款」栏）；刀 4 不放「赊账挂账」按钮（留刀 5）
+- **今日价目（`PricesView.vue`）**：取消逐行弹窗与「发布今日价目」按钮，改单表行内 `type="text" inputmode="decimal"` 直接改价、变更行浅绿底 `.row-mod` 与「● 已修改待保存」状态，底部吸底浮动栏「已修改 N 项 + 放弃修改 + 保存全部修改（N）」一次提交变更项至 `PUT /api/prices/today`；顶栏「当前执行 M月D日 价目」（读 `effective_date`）与「按昨日价填入」（只填草稿不调接口）；成功/失败改内联 `role="status"`/`role="alert"` 状态条替代 `ElMessage`；手机 390 改卡片列表编辑 + 吸底保存栏
+- **设置精准修改（`SettingsView.vue`）**：大类与子品类行操作统一 `.cat-op-btn`（36px/64px）与红字描边 `.cat-del-btn`；品类 `unit` 编辑（按重只读 kg，按件自绘 listbox 选台/个/件/只/捆或自填 ≤4 字，支持键盘展开/选择/Esc）；LLM 主/备模型 placeholder「默认（自动选择）」+ 下方常驻说明、「自动跟随最新」nowrap、「刷新可选模型」与「保存引擎配置」严格同高 44px 主次分明；站点电话下提示「填后小程序端可一键拨打」；清除 `ElMessage` 与 `v-loading`
+- **后端配套小接口**：`BoardOrderOut` 增加 `settle_method`、`settled_at` 并允许 `settled_amount` 为 null（修掉旧 `"None"` 字符串隐患）；新增 `GET /api/admin/orders/export.csv`（需管理鉴权、上限 5000 行、UTF-8 BOM 中文表头、`=+-@` 开头单元格加 `'` 前缀防公式注入），历史筛选条件抽取 `_history_conditions` 复用
+- **长期维护实拍托架 `qa/admin-harness/`**：`run_admin_qa.py`（venv 运行，进程内建 `waste_recycling_verify_*` 临时库，持令牌/OID 所有权并在 `finally` 回收自起 uvicorn 与销毁临时库）+ `capture.py`（系统 Python Playwright 实拍 1440×900 与 390×844 共 27 张截图与 `admin-harness-result.json` 实测指标，并核对开发库四张业务表行数前后零变化）
+
+### 设计原理
+- 视觉严格对齐已批准 `polish-v1` Golden（管理端 a1/a2/a3/a4/a5/a6 与 am 原则），同时保持「诚实数据与边界」：不放假姓名、不写刀 5 才实现的欠款/混装/微信通知/小票假入口；有意差异（手机明细抽屉替代平铺、价目页单位用只读标签、改期文案只承诺同步看板不承诺微信推送）全部写入 `visual-qa.md` 登记
+- 两轮「看图 → 修 → 再拍」打磨闭环：修掉 `--r-pill` CSS 变量未定义导致胶囊 chip 变直角的隐藏问题、看板月份 `getMonth()` 漏 `+1`、改期弹窗在傍晚仅剩一档可约时键盘测试假失败、保存栏沉底需长滚、`.mini-btn` 后写覆盖 44px 高度、Ledger 固定列宽导致手机 458px 横向溢出、Inventory 汇总标签折字与 11px 小字
+
+### 注意事项
+- 管理端登录态存于 `sessionStorage`（关闭标签页即失效，不落 localStorage）；会话过期或服务端轮换 `SESSION_SECRET` 后任意接口 401 会自动清态回登录页
+- 局域网 `http://<IP>` 非安全上下文下浏览器可能拒绝 `navigator.clipboard`：称重台与看板均已内置 `execCommand` 降级，若仍被拒绝会显示「请长按或选中复制」而不虚报已复制
+- 本刀验证：管理端 `vitest` **103 passed**（12 文件，新增剪贴板降级与月份回归用例）、`npm run build` 通过且 `dist` 产物 grep 不含 `VITE_ADMIN_TOKEN`/`dev-admin-token`；后端 `pytest` **261 passed**（基线 `pytest-test-baseline.txt` 同步至 261）；小程序 18 个 `.mjs` 全 PASS；隔离 `verify-orders.sh` 输出 `ORDERS SLICE VERIFICATION PASSED`；5 个 U1 任务（`admin-login-u1`、`admin-desk-u1`、`prices-admin-u1`、`settings-u1`、`settings-llm-u1`）`ui check --phase close` 全部 `passed=True` 并置 `closed`
+
 ## [0.23.0-miniprogram-golden] - 2026-12-23
 
 ### 功能

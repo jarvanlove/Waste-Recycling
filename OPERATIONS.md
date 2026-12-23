@@ -15,7 +15,8 @@
 
 | 症状 | 检查 | Likely fix |
 |---|---|---|
-| 管理端所有写操作 401「未授权的管理端请求」 | 浏览器请求头 `X-Admin-Token` vs 服务端 `.env` 的 `ADMIN_TOKEN`；admin 构建时的 `VITE_ADMIN_TOKEN` | 三处保持一致；改了令牌要重建 admin 构建产物 |
+| 管理端页面反复跳回 `/login` 或提示会话失效 | 会话是否满 12h 过期；服务端 `.env` 的 `SESSION_SECRET` 是否被轮换；浏览器请求头 `X-Admin-Token` 是否带会话 token | 在登录页重新输入 `ADMIN_PASSWORD`（未配回退 `ADMIN_TOKEN`）登录即可；前端无需重建（0.24.0 已无 `VITE_ADMIN_TOKEN`） |
+| 管理端登录接口 503 | `.env` 是否缺 `SESSION_SECRET` 或未配置任何管理口令 | 补强随机 `SESSION_SECRET`（`python -c "import secrets;print(secrets.token_hex(32))"`）与 `ADMIN_PASSWORD` 后重启 uvicorn |
 | 管理端写操作 503「服务端未配置 ADMIN_TOKEN」 | `.env` 是否存在、变量名拼写 | 补 `ADMIN_TOKEN` 后重启 uvicorn |
 | 小程序价目/下单页一直加载失败 | `config.js BASE_URL` 是否指向机器 IP；防火墙入站 8000；`curl http://<IP>:8000/health` 从手机同网段试 | 放行 TCP 8000；BASE_URL 改 `http://<机器IP>:8000` 重新编译预览 |
 | 管理端报 CORS 拒绝 | 响应头 `access-control-allow-origin` 缺失；`.env` 的 `CORS_ORIGINS` | `CORS_ORIGINS` 加管理端来源（逗号分隔）后重启 |

@@ -95,13 +95,13 @@ flowchart TD
 cd server && ./.venv/Scripts/python.exe -m uvicorn app.main:app --reload --port 8000
 
 # 3. 管理端（admin/，新终端）
-cd admin && npm run dev          # http://localhost:5173，/api 代理到 8000
+cd admin && npm run dev          # http://localhost:5173，/api 代理到 8000；进入后输站长密码登录（.env 的 ADMIN_PASSWORD，未设回退 ADMIN_TOKEN，需配 SESSION_SECRET）
 
 # 4. 小程序：微信开发者工具导入 miniprogram/（appid: touristappid，已关 urlCheck）
 
 # 5. 测试与验收
-cd server && ./.venv/Scripts/python.exe -m pytest -q    # 244 例，自动建删隔离临时库
-cd admin && npm test                                    # 79 例
+cd server && ./.venv/Scripts/python.exe -m pytest -q    # 261 例，自动建删隔离临时库
+cd admin && npm test                                    # 103 例
 bash scripts/verify-orders.sh                           # 全链路验收（前置 PG 在线，动态空闲端口）
 
 # 数据库迁移（改模型后）

@@ -34,11 +34,10 @@ copy ..\.env.example ..\.env   # 然后编辑 .env（见下表；ADMIN_TOKEN 必
 .\.venv\Scripts\alembic.exe upgrade head
 .\.venv\Scripts\python.exe scripts\seed_categories.py --with-demo-prices
 
-# 4. 管理端构建（VITE_ADMIN_TOKEN 须与服务端 .env 的 ADMIN_TOKEN 一致）
+# 4. 管理端构建（0.24.0 起纯静态构建，不注入任何令牌；站长在页面输入 ADMIN_PASSWORD 登录）
 cd ..\admin
 npm install
-# PowerShell 临时注入令牌构建；也可以建 admin/.env.production 写 VITE_ADMIN_TOKEN=xxx
-$env:VITE_ADMIN_TOKEN="<强随机令牌>"; npm run build
+npm run build
 
 # 5. 管理端静态托管（二选一）
 #    a) nginx for Windows：root 指向 admin/dist，反代 /api → 127.0.0.1:8000
@@ -63,7 +62,7 @@ $env:VITE_ADMIN_TOKEN="<强随机令牌>"; npm run build
 cd C:\Work\Waste-Recycling
 git pull
 cd server; .\.venv\Scripts\alembic.exe upgrade head          # 迁移先行
-cd ..\admin; npm run build                                   # 令牌未变则无需重设环境变量
+cd ..\admin; npm run build                                   # 前端无内置令牌，改密码无需重设前端环境变量
 # 重启 uvicorn（任务计划程序里结束任务再运行，或 nssm restart waste-recycling）
 ```
 
@@ -75,7 +74,7 @@ cd ..\admin; npm run build                                   # 令牌未变则�
 |---|---|---|---|
 | `DATABASE_URL` | 是 | 无（缺失即报错） | `postgresql+psycopg://waste:waste@localhost:5432/waste_recycling` |
 | `ADMIN_TOKEN` | 是 | 空（→ 管理接口 503） | 管理端静态兼容令牌（`X-Admin-Token` 头），**生产必须强随机**；`dev-admin-token` 仅限本机；0.22.0 起密码未单设时也作密码回退 |
-| `ADMIN_PASSWORD` | 建议单设 | 空（回退 `ADMIN_TOKEN`） | 0.22.0 管理端密码登录 `POST /api/admin/auth/login` 校验口令；生产应单设为强口令，不与静态 `ADMIN_TOKEN` 混用 |
+| `ADMIN_PASSWORD` | 生产必填（开发可回退） | 空（回退 `ADMIN_TOKEN`） | 管理端登录页口令（0.24.0 起登录页正式启用），登录后换 12h 会话 token；生产应单设为强口令，不与供脚本兼容的静态 `ADMIN_TOKEN` 混用 |
 | `ADMIN_SESSION_TTL_SECONDS` | 否 | `43200`（12h） | 管理端密码登录签发的会话 token 有效期 |
 | `CORS_ORIGINS` | 生产是 | `http://localhost:5173` | 逗号分隔；生产至少含管理端来源（如 `http://192.168.1.10`） |
 | `WECHAT_APPID` / `WECHAT_SECRET` | 否（真登录必填） | 空 | 小程序真实登录 code2session 凭据；不配则 `POST /api/auth/login` 返回 503（0.13.0） |
@@ -93,15 +92,17 @@ cd ..\admin; npm run build                                   # 令牌未变则�
 > - 升级顺序：先发小程序新版（仍带旧缓存 openid，请求会 401 自动跳登录页），**再切服务端 0.14.0**；用户重登一次即可。
 > - **回滚必须两端一起回退到 0.13 包**：只回服务端时，新客户端只发 `Authorization` 而 V1 服务端只认 `X-Openid`（401）；只回客户端时，V1 客户端重登拿到的 `{openid}` 回执会被新客户端判为「缺 token」拒绝。**仅切 `MOCK_LOGIN_ENABLED=true` 无法救任一向**（新客户端不发 X-Openid 头）。
 
-管理端构建期变量：`VITE_ADMIN_TOKEN`（必须与 `ADMIN_TOKEN` 一致，构建时注入 `admin/src/api/http.ts`）。
-
-> **0.22.0 过渡说明**：后端已上线 `POST /api/admin/auth/login`（密码 → 12h 会话 token，支持 `X-Admin-Token` 或 `Authorization: Bearer`）与双通道 `require_admin`。刀 4 将把管理端前端改为密码登录页 + `sessionStorage` 会话并移除构建期 `VITE_ADMIN_TOKEN`；在刀 4 发布前，管理端前端仍按 `VITE_ADMIN_TOKEN` 构建使用。回滚 0.22.0 数据库迁移前先停 uvicorn 并执行 `alembic downgrade a1b2c3d4e5f6`（会删除 0.22.0 新增列与新表，赊账/核销/时段数据一并清除，务必先备份）。
+管理端前端**没有任何构建期令牌变量**（0.24.0 起 `VITE_ADMIN_TOKEN` 已彻底废弃并移除代码支持，无需配置 `admin/.env`）：
+- 管理员打开管理端自动跳转 `/login`（`/login?redirect=/原路径`），输入 `.env` 的 `ADMIN_PASSWORD`（未配则回退 `ADMIN_TOKEN`）换取 12h 会话 token，存于当前标签页 `sessionStorage`（键 `admin_session`，关闭标签页即清除）。
+- 每次请求由 axios 拦截器附带 `X-Admin-Token: <会话 token>`；收到非登录接口 401（会话过期或密钥轮换）自动清态并跳回 `/login`。侧栏「退出登录」二次确认后清除本地会话回 `/login`。
+- `ADMIN_TOKEN` 静态头通道仅保留给 `scripts/verify-orders.sh` 等服务器侧验收脚本与兼容调用，不再打进前端 JS；`SESSION_SECRET` 必须与 `ADMIN_PASSWORD` 同时配置强随机值（`SESSION_SECRET` 为空时密码登录返回 503）。
+- 部署来源注意：管理端静态站点需同源反代 `/api`（nginx）或在 `.env` `CORS_ORIGINS` 加入管理端完整来源。局域网纯 `http://192.168.x.x` 非安全上下文下浏览器剪贴板 API 可能受限，前端已自动降级 `execCommand` 并在失败时给出复制提示；有条件建议局域网内也配置内网域名 + HTTPS。
 
 ## Rollback
 
 1. 应用回退：`git checkout <上一个 tag/commit>` → 按升级步骤重跑（alembic 只 downgrade 有防护的迁移）。
 2. 迁移回退：**先停 uvicorn（停止一切写入）**，再 `cd server && .\.venv\Scripts\alembic.exe downgrade -1`——0.15.0 起 downgrade 会先锁 `sales`/`inventory_flows` 再检查，但停写是回滚前置步骤，不在服务运行中降级。**注意**：`2f3002b828c2`（inventory_flows 加列）downgrade 有防护——存在 `weight IS NULL` 行时拒绝执行，不静默破坏按件入库数据；遇到拒绝先导出/清理再降级。
-3. 配置回退：改 `.env` 前先 `copy .env .env.bak`；令牌轮换 = 改 `.env` + 重建 admin 构建产物。
+3. 配置回退：改 `.env` 前先 `copy .env .env.bak`；管理口令轮换 = 改 `.env` 的 `ADMIN_PASSWORD`（若同时换 `SESSION_SECRET` 则所有已登录会话立即失效需重登）+ 重启 uvicorn，前端无需重建。
 4. 数据回退：见 `OPERATIONS.md` 的备份恢复（`pg_restore`）。
 
 ## Known Deployment Files

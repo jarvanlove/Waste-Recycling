@@ -1,5 +1,4 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import ElementPlus from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const TODAY = vi.hoisted(() => ({
@@ -17,6 +16,8 @@ const PRELOAD_ORDER = vi.hoisted(() => ({
   created_at: "2026-12-03T08:00:00", summary: "旧空调 ×1", total_estimated: "140.00",
   settled_amount: null,
   // 下单时快照价 140.00，今日价目已调到 150.00 —— 结算必须按称重日价
+  contact_name: "赵师傅", contact_phone: "13912345678", verify_code: "668899",
+  remark: "冰箱后面还有一台旧风扇一起带走",
   items: [{ category_id: 2, category_name: "旧空调", pricing_type: "unit", weight: null, quantity: 1, unit_price: "140.00", amount: "140.00", unit: "台" }],
 }));
 
@@ -31,15 +32,30 @@ vi.mock("../../api/settlements", () => ({
   fetchTodaySummary: vi.fn().mockResolvedValue({ count: 3, total: "261.00" }),
 }));
 
+const BOARD_MOCK = vi.hoisted(() => ({
+  pending: [
+    { id: 31, order_no: "R20261203-0031", type: "pickup", status: "pending", summary: "纸板 12kg", contact_phone: "13711112222" },
+  ],
+  accepted: [PRELOAD_ORDER],
+  done_today: [],
+  today_settled_count: 0,
+  today_settled_total: "0",
+}));
+
 vi.mock("../../api/orders", () => ({
   fetchAdminOrder: vi.fn().mockResolvedValue(PRELOAD_ORDER),
+  fetchBoard: vi.fn().mockResolvedValue(BOARD_MOCK),
 }));
 
 const routeState = vi.hoisted(() => ({ obj: null as unknown as { query: Record<string, string> } }));
+const pushSpy = vi.hoisted(() => vi.fn());
 vi.mock("vue-router", async () => {
   const { reactive } = await import("vue");
   routeState.obj = reactive({ query: {} as Record<string, string> });
-  return { useRoute: () => routeState.obj };
+  return {
+    useRoute: () => routeState.obj,
+    useRouter: () => ({ push: pushSpy }),
+  };
 });
 
 import { fetchAdminOrder } from "../../api/orders";
@@ -47,7 +63,7 @@ import { createSettlement, fetchTodaySummary } from "../../api/settlements";
 import DeskView from "../DeskView.vue";
 
 function mountView() {
-  return mount(DeskView, { global: { plugins: [ElementPlus] } });
+  return mount(DeskView);
 }
 
 describe("DeskView 原型结构", () => {
@@ -74,7 +90,7 @@ describe("DeskView 原型结构", () => {
     expect(text).toContain("结算方式");
     expect(text).toContain("微信转账");
     expect(text).toContain("现金");
-    expect(text).toContain("已收");
+    expect(text).toContain("已付");
     expect(text).toContain("261.00");
   });
 
@@ -89,7 +105,7 @@ describe("DeskView 原型结构", () => {
     expect(wrapper.text()).toContain("纸板");
     expect(wrapper.text()).toContain("合计");
 
-    const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
+    const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认付款");
     await payBtn!.trigger("click");
     await flushPromises();
     expect(createSettlement).toHaveBeenCalledWith(
@@ -133,7 +149,7 @@ describe("DeskView 原型结构", () => {
     expect(wrapper.text()).toContain("3.00");
     const addBtn = wrapper.findAll("button").find((b) => b.text() === "加入明细");
     await addBtn!.trigger("click");
-    const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
+    const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认付款");
     await payBtn!.trigger("click");
     await flushPromises();
     expect(createSettlement).toHaveBeenCalledWith(
@@ -156,7 +172,7 @@ describe("DeskView 原型结构", () => {
     expect(text).not.toContain("140.00"); // 快照昨价不得入账（称重日价）
     expect(text).toContain("150.00");
 
-    const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
+    const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认付款");
     await payBtn!.trigger("click");
     await flushPromises();
     expect(createSettlement).toHaveBeenCalledWith(
@@ -179,7 +195,7 @@ describe("DeskView 原型结构", () => {
     await wrapper.find(".big-input").setValue("2");
     const addBtn = wrapper.findAll("button").find((b) => b.text() === "加入明细");
     await addBtn!.trigger("click");
-    const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
+    const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认付款");
     await payBtn!.trigger("click");
     await flushPromises();
     expect(createSettlement).not.toHaveBeenCalled();
@@ -214,7 +230,7 @@ describe("DeskView 原型结构", () => {
     expect(wrapper.findAll(".bill-row").length).toBe(1);
     expect(wrapper.text()).toContain("1.60"); // 0.80×2 覆盖旧行
 
-    const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
+    const payBtn = wrapper.findAll("button").find((b) => b.text() === "确认付款");
     await payBtn!.trigger("click");
     await flushPromises();
     expect(createSettlement).toHaveBeenCalledWith(
@@ -233,7 +249,7 @@ describe("DeskView 原型结构", () => {
     await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
 
     (createSettlement as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("network"));
-    let payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
+    let payBtn = wrapper.findAll("button").find((b) => b.text() === "确认付款");
     await payBtn!.trigger("click");
     await flushPromises();
     expect(wrapper.text()).toContain("结算结果未明");
@@ -242,7 +258,7 @@ describe("DeskView 原型结构", () => {
     (createSettlement as ReturnType<typeof vi.fn>).mockResolvedValue({
       order_id: 99, order_no: "R20261203-0099", amount: "1.60", method: "wechat_transfer",
     });
-    payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
+    payBtn = wrapper.findAll("button").find((b) => b.text() === "确认付款");
     await payBtn!.trigger("click");
     await flushPromises();
     const calls = (createSettlement as ReturnType<typeof vi.fn>).mock.calls;
@@ -252,7 +268,7 @@ describe("DeskView 原型结构", () => {
     await wrapper.findAll("button").find((b) => b.text() === "再开一单")!.trigger("click");
     await wrapper.find(".big-input").setValue("1");
     await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
-    payBtn = wrapper.findAll("button").find((b) => b.text() === "确认收款");
+    payBtn = wrapper.findAll("button").find((b) => b.text() === "确认付款");
     await payBtn!.trigger("click");
     await flushPromises();
     const calls2 = (createSettlement as ReturnType<typeof vi.fn>).mock.calls;
@@ -267,7 +283,7 @@ describe("DeskView 原型结构", () => {
     expect(wrapper.findAll(".bill-row").length).toBe(1);
 
     (createSettlement as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("network"));
-    await wrapper.findAll("button").find((b) => b.text() === "确认收款")!.trigger("click");
+    await wrapper.findAll("button").find((b) => b.text() === "确认付款")!.trigger("click");
     await flushPromises();
     expect(wrapper.text()).toContain("账单已锁定");
 
@@ -284,7 +300,7 @@ describe("DeskView 原型结构", () => {
     (createSettlement as ReturnType<typeof vi.fn>).mockResolvedValue({
       order_id: 99, order_no: "R20261203-0099", amount: "1.60", method: "wechat_transfer",
     });
-    await wrapper.findAll("button").find((b) => b.text() === "确认收款")!.trigger("click");
+    await wrapper.findAll("button").find((b) => b.text() === "确认付款")!.trigger("click");
     await flushPromises();
     const calls = (createSettlement as ReturnType<typeof vi.fn>).mock.calls;
     expect(calls[1][0]).toEqual(calls[0][0]);
@@ -306,7 +322,7 @@ describe("DeskView 原型结构", () => {
     (createSettlement as ReturnType<typeof vi.fn>).mockRejectedValueOnce({
       response: { data: { detail: "合计金额超出可受理范围" } },
     });
-    await wrapper.findAll("button").find((b) => b.text() === "确认收款")!.trigger("click");
+    await wrapper.findAll("button").find((b) => b.text() === "确认付款")!.trigger("click");
     await flushPromises();
     expect(wrapper.text()).toContain("合计金额超出可受理范围");
     expect(wrapper.text()).not.toContain("账单已锁定"); // 服务端已有结论，允许改单
@@ -342,7 +358,7 @@ describe("DeskView 原型结构", () => {
     (createSettlement as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("network"));
     await wrapper.find(".big-input").setValue("2");
     await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
-    await wrapper.findAll("button").find((b) => b.text() === "确认收款")!.trigger("click");
+    await wrapper.findAll("button").find((b) => b.text() === "确认付款")!.trigger("click");
     await flushPromises();
     await search.setValue("纸板");
     expect(wrapper.findAll(".cat-item").length).toBe(1);
@@ -350,7 +366,7 @@ describe("DeskView 原型结构", () => {
   });
 
   it("focuses weight input on category pick and adds line via Enter", async () => {
-    const wrapper = mount(DeskView, { attachTo: document.body, global: { plugins: [ElementPlus] } });
+    const wrapper = mount(DeskView, { attachTo: document.body });
     await flushPromises();
     const acBtn = wrapper.findAll(".cat-item").find((b) => b.text().includes("旧空调"))!;
     await acBtn.trigger("click");
@@ -385,7 +401,7 @@ describe("DeskView 原型结构", () => {
 
     // 锁单后点明细行不回填
     (createSettlement as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("network"));
-    await wrapper.findAll("button").find((b) => b.text() === "确认收款")!.trigger("click");
+    await wrapper.findAll("button").find((b) => b.text() === "确认付款")!.trigger("click");
     await flushPromises();
     await wrapper.find(".big-input").setValue("1");
     await wrapper.find(".bill-edit").trigger("click");
@@ -402,7 +418,7 @@ describe("DeskView 原型结构", () => {
     await wrapper.find(".big-input").setValue("2");
     await wrapper.find(".big-input").trigger("keydown.enter");
 
-    await wrapper.findAll("button").find((b) => b.text() === "确认收款")!.trigger("click");
+    await wrapper.findAll("button").find((b) => b.text() === "确认付款")!.trigger("click");
     // 慢请求在途：明细回填、删行、切品类、改结算方式均须冻结
     await wrapper.find(".bill-edit").trigger("click");
     await wrapper.findAll(".cat-item").find((b) => b.text().includes("旧空调"))!.trigger("click");
@@ -417,7 +433,7 @@ describe("DeskView 原型结构", () => {
     rejectPay(new Error("network"));
     await flushPromises();
     expect(wrapper.text()).toContain("账单已锁定");
-    await wrapper.findAll("button").find((b) => b.text() === "确认收款")!.trigger("click");
+    await wrapper.findAll("button").find((b) => b.text() === "确认付款")!.trigger("click");
     await flushPromises();
     const calls = (createSettlement as ReturnType<typeof vi.fn>).mock.calls;
     expect(calls[1][0]).toEqual(calls[0][0]);
@@ -431,7 +447,7 @@ describe("DeskView 原型结构", () => {
     (createSettlement as ReturnType<typeof vi.fn>).mockRejectedValueOnce({
       response: { status: 422, data: { detail: [{ msg: "Input should be less than or equal to 10000" }] } },
     });
-    await wrapper.findAll("button").find((b) => b.text() === "确认收款")!.trigger("click");
+    await wrapper.findAll("button").find((b) => b.text() === "确认付款")!.trigger("click");
     await flushPromises();
     expect(wrapper.text()).toContain("输入校验未通过");
     expect(wrapper.text()).not.toContain("账单已锁定");
@@ -456,7 +472,7 @@ describe("DeskView 原型结构", () => {
     // 入行后 priceEdit 被清空，再次直接改重量入行仍须携带快照单价
     await wrapper.find(".big-input").setValue("5");
     await wrapper.find(".big-input").trigger("keydown.enter");
-    await wrapper.findAll("button").find((b) => b.text() === "确认收款")!.trigger("click");
+    await wrapper.findAll("button").find((b) => b.text() === "确认付款")!.trigger("click");
     await flushPromises();
     expect(createSettlement).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -464,5 +480,115 @@ describe("DeskView 原型结构", () => {
         items: [{ category_id: 9, weight: "5", unit_price: "3.50" }],
       }),
     );
+  });
+
+  it("uses text inputs with inputmode=decimal (no native number/search spinners) and unit label from category", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.find('input[type="number"]').exists()).toBe(false);
+    expect(wrapper.find('input[type="search"]').exists()).toBe(false);
+    expect(wrapper.find('select').exists()).toBe(false);
+    expect((wrapper.find(".big-input").element as HTMLInputElement).type).toBe("text");
+    expect(wrapper.find(".big-input").attributes("inputmode")).toBe("decimal");
+    expect((wrapper.find(".price-input").element as HTMLInputElement).type).toBe("text");
+
+    await wrapper.findAll(".cat-item").find((b) => b.text().includes("旧空调"))!.trigger("click");
+    expect(wrapper.find(".big-unit").text()).toBe("台");
+  });
+
+  it("stepper buttons ±0.5 / ±1 adjust quantity without native spinner", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.findAll("button").find((b) => b.text() === "+0.5")!.trigger("click");
+    expect((wrapper.find(".big-input").element as HTMLInputElement).value).toBe("0.50");
+    await wrapper.findAll("button").find((b) => b.text() === "+0.5")!.trigger("click");
+    expect((wrapper.find(".big-input").element as HTMLInputElement).value).toBe("1.00");
+
+    await wrapper.findAll(".cat-item").find((b) => b.text().includes("旧空调"))!.trigger("click");
+    await wrapper.findAll("button").find((b) => b.text() === "+1")!.trigger("click");
+    expect((wrapper.find(".big-input").element as HTMLInputElement).value).toBe("1");
+  });
+
+  it("applies 抹零 quick chips and custom discount + remark, shows 原价/优惠/实付 and sends discount_amount", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    // 16.32 = 0.80 * 20.40
+    await wrapper.find(".big-input").setValue("20.4");
+    await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
+    expect(wrapper.text()).toContain("16.32");
+
+    await wrapper.findAll("button").find((b) => b.text() === "抹到整元")!.trigger("click");
+    expect((wrapper.find(".discount-input").element as HTMLInputElement).value).toBe("0.32");
+    expect(wrapper.text()).toContain("16.00"); // 实付抹零后
+
+    await wrapper.find(".discount-input").setValue("abc");
+    await wrapper.findAll("button").find((b) => b.text() === "确认付款")!.trigger("click");
+    await flushPromises();
+    expect(createSettlement).not.toHaveBeenCalled(); // 非法抹零拦截
+    expect(wrapper.text()).toContain("优惠金额");
+
+    await wrapper.find(".discount-input").setValue("0.32");
+    await wrapper.find(".remark-input").setValue("老顾客抹零");
+    await wrapper.findAll("button").find((b) => b.text() === "确认付款")!.trigger("click");
+    await flushPromises();
+    expect(createSettlement).toHaveBeenCalledWith(
+      expect.objectContaining({
+        discount_amount: "0.32",
+        remark: "老顾客抹零",
+      }),
+    );
+    expect(wrapper.text()).toContain("已付款给居民");
+    // 再开一单清空抹零与备注
+    await wrapper.findAll("button").find((b) => b.text() === "再开一单")!.trigger("click");
+    expect((wrapper.find(".discount-input").element as HTMLInputElement).value).toBe("");
+  });
+
+  it("shows preloaded customer phone/code/remark/address with copy and links pending orders via custom dropdown", async () => {
+    routeState.obj.query = { order: "12" };
+    const wrapper = mountView();
+    await flushPromises();
+    const text = wrapper.text();
+    expect(text).toContain("赵师傅");
+    expect(text).toContain("139 1234 5678");
+    expect(text).toContain("668899");
+    expect(text).toContain("冰箱后面还有一台旧风扇一起带走");
+    expect(text).toContain("梧桐里 12 号 301");
+    expect(text).not.toContain("赊账"); // 赊账放刀 5
+
+    // 台内自绘下拉选关联待办单
+    await wrapper.find(".order-pick-btn").trigger("click");
+    const opts = wrapper.findAll('[role="option"]');
+    expect(opts.length).toBeGreaterThanOrEqual(1);
+    await opts.find((o) => o.text().includes("R20261203-0031") || o.text().includes("…0031"))!.trigger("click");
+    expect(pushSpy).toHaveBeenCalledWith({ path: "/desk", query: { order: "31" } });
+  });
+
+  it("renders mobile single-flow layout with collapsible bill drawer and single pay button", async () => {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes("max-width: 768px"), media: q, onchange: null,
+      addListener: () => {}, removeListener: () => {},
+      addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const wrapper = mountView();
+      await flushPromises();
+      expect(wrapper.find(".desk-mobile").exists()).toBe(true);
+      expect(wrapper.find(".cat-col").exists()).toBe(false);
+      await wrapper.find(".big-input").setValue("2");
+      await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
+
+      // 明细抽屉展开
+      await wrapper.find(".mob-bill-toggle").trigger("click");
+      expect(wrapper.find(".mob-bill-sheet").exists()).toBe(true);
+      const payBtns = wrapper.findAll("button").filter((b) => b.text() === "确认付款");
+      expect(payBtns.length).toBe(1);
+      await payBtns[0].trigger("click");
+      await flushPromises();
+      expect(createSettlement).toHaveBeenCalledTimes(1);
+      wrapper.unmount();
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
   });
 });

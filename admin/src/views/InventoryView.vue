@@ -452,7 +452,7 @@ const groups = computed(() => {
 
 .flow-sale {
   margin-left: 6px;
-  font-size: 11px;
+  font-size: 12px;
   opacity: 0.6;
 }
 .tr-recent {
@@ -466,7 +466,7 @@ const groups = computed(() => {
 .flow-dir {
   display: inline-block;
   margin-right: 8px;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.15em;
   color: var(--ink-soft);
   border: 1px solid var(--hairline);
@@ -615,5 +615,12 @@ const groups = computed(() => {
 .pager-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .inventory-page { padding-left: 16px; padding-right: 16px; }
+  .sum-cell { padding: 14px 12px 16px; min-width: 0; }
+  .sum-label { white-space: nowrap; letter-spacing: 0.06em; }
+  .sum-num { font-size: 22px; }
 }
 </style>

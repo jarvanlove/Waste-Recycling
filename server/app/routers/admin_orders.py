@@ -1,7 +1,9 @@
-from datetime import date, datetime, time
+import csv
+import io
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
@@ -40,6 +42,8 @@ def _board_order(db: Session, order: Order) -> BoardOrderOut:
         summary=_summary(out.items),
         total_estimated=out.total_estimated,
         settled_amount=out.settled_amount,
+        settle_method=out.settle_method,
+        settled_at=out.settled_at,
         items=out.items,
         slot_date=out.slot_date,
         verify_code=out.verify_code,
@@ -83,17 +87,7 @@ def board(db: Session = Depends(get_db)) -> BoardOut:
     )
 
 
-@router.get("")
-def list_history_orders(
-    status: str | None = None,
-    q: str | None = None,
-    date_from: date | None = None,
-    date_to: date | None = None,
-    page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=20, ge=1, le=100),
-    db: Session = Depends(get_db),
-) -> AdminOrdersOut:
-    """历史订单全量查询：状态/关键字（电话、单号、地址）/起止日期筛选 + SQL 分页下推。"""
+def _history_conditions(status: str | None, q: str | None, date_from: date | None, date_to: date | None) -> list:
     if date_from is not None and date_to is not None and date_from > date_to:
         raise HTTPException(status_code=422, detail="开始日期不能晚于结束日期")
     conds = []
@@ -110,9 +104,22 @@ def list_history_orders(
     if date_from is not None:
         conds.append(Order.created_at >= datetime.combine(date_from, time.min))
     if date_to is not None and date_to != date.max:
-        from datetime import timedelta
         conds.append(Order.created_at < datetime.combine(date_to + timedelta(days=1), time.min))
+    return conds
 
+
+@router.get("")
+def list_history_orders(
+    status: str | None = None,
+    q: str | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+) -> AdminOrdersOut:
+    """历史订单全量查询：状态/关键字（电话、单号、地址）/起止日期筛选 + SQL 分页下推。"""
+    conds = _history_conditions(status, q, date_from, date_to)
     total = db.scalar(select(func.count(Order.id)).where(*conds)) or 0
     rows = db.scalars(
         select(Order).where(*conds)
@@ -120,6 +127,64 @@ def list_history_orders(
         .offset((page - 1) * page_size).limit(page_size)
     ).all()
     return AdminOrdersOut(items=[_board_order(db, o) for o in rows], total=total, page=page, page_size=page_size)
+
+
+_CSV_MAX_ROWS = 5000
+_STATUS_CN = {"pending": "待接单", "accepted": "已接单", "done": "已完成", "cancelled": "已取消"}
+_METHOD_CN = {"cash": "现金", "wechat_transfer": "微信转账", "credit": "赊账挂账"}
+
+
+def _csv_cell(value) -> str:
+    text = "" if value is None else str(value)
+    # 防 Excel/表格软件把用户输入当公式执行（= / + / - / @ 开头）
+    if text.lstrip()[:1] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
+
+
+@router.get("/export.csv")
+def export_history_csv(
+    status: str | None = None,
+    q: str | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    db: Session = Depends(get_db),
+) -> Response:
+    """历史订单导出 CSV（UTF-8 BOM，Excel 双击不乱码）；与列表同筛选口径，上限 5000 行防内存放大。
+    必须声明在 /{order_id} 之前，避免被路径参数当 int 解析成 422。"""
+    conds = _history_conditions(status, q, date_from, date_to)
+    rows = db.scalars(
+        select(Order).where(*conds)
+        .order_by(Order.created_at.desc(), Order.id.desc())
+        .limit(_CSV_MAX_ROWS)
+    ).all()
+    buf = io.StringIO(newline="")
+    writer = csv.writer(buf, lineterminator="\r\n")
+    writer.writerow([
+        "单号", "创建时间", "方式", "状态", "客户姓名", "联系电话", "地址",
+        "预约日期", "预约时段", "明细摘要", "预估金额", "实付金额", "抹零优惠",
+        "结算方式", "备注", "核销码",
+    ])
+    for order in rows:
+        out = _board_order(db, order)
+        writer.writerow([_csv_cell(v) for v in (
+            out.order_no,
+            out.created_at.strftime("%Y-%m-%d %H:%M:%S"),
+            "上门收" if out.type == "pickup" else "送到站",
+            _STATUS_CN.get(out.status, out.status),
+            out.contact_name, out.contact_phone, out.address,
+            out.slot_date, out.time_slot, out.summary,
+            f"{out.total_estimated:.2f}",
+            f"{out.settled_amount:.2f}" if out.settled_amount is not None else "",
+            f"{Decimal(out.discount_amount):.2f}" if out.discount_amount else "",
+            _METHOD_CN.get(out.settle_method or "", out.settle_method or ""),
+            out.remark, out.verify_code,
+        )])
+    return Response(
+        content="\ufeff" + buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="orders-export.csv"'},
+    )
 
 
 @router.get("/{order_id}")

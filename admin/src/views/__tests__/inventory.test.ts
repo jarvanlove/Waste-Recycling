@@ -1,5 +1,4 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import ElementPlus from "element-plus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const INV = vi.hoisted(() => ({
@@ -38,7 +37,7 @@ import { fetchInventory } from "../../api/inventory";
 import InventoryView from "../InventoryView.vue";
 
 function mountView() {
-  return mount(InventoryView, { global: { plugins: [ElementPlus] } });
+  return mount(InventoryView);
 }
 
 describe("InventoryView 库存页（无原型基线，dir-1 语言推导）", () => {
@@ -216,7 +215,7 @@ describe("InventoryView 库存页（无原型基线，dir-1 语言推导）", ()
 
   it("builds category options from inventory items and steps arrows from focused option", async () => {
     const { fetchCategoryList } = await import("../../api/categories");
-    const wrapper = mount(InventoryView, { attachTo: document.body, global: { plugins: [ElementPlus] } });
+    const wrapper = mount(InventoryView, { attachTo: document.body });
     await flushPromises();
     expect(fetchCategoryList).not.toHaveBeenCalled();
     await wrapper.find(".flow-cat-btn").trigger("click");

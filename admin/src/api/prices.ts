@@ -12,7 +12,8 @@ export interface CategoryPriceRow {
 
 export interface CategoriesResponse {
   date: string;
-  published: boolean;
+  published: boolean; // 今日是否已改过价（保留字段兼容；前端不再展示「发布」概念）
+  effective_date?: string | null;
   items: CategoryPriceRow[];
 }
 
@@ -32,11 +33,6 @@ export async function saveTodayPrices(
   items: { category_id: number; unit_price: string }[],
 ): Promise<CategoriesResponse> {
   const resp = await http.put<CategoriesResponse>("/prices/today", { items });
-  return resp.data;
-}
-
-export async function publishToday(): Promise<CategoriesResponse> {
-  const resp = await http.post<CategoriesResponse>("/prices/today/publish");
   return resp.data;
 }
 

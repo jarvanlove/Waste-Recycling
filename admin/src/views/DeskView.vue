@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { fetchTodayPrices, type TodayPriceItem } from "../api/prices";
-import { fetchAdminOrder } from "../api/orders";
+import { fetchAdminOrder, fetchBoard, type BoardOrder } from "../api/orders";
 import {
   createSettlement,
   fetchTodaySummary,
+  type SettlementPayload,
   type SettleItemIn,
   type TodaySummary,
 } from "../api/settlements";
+import UiIcon from "../components/UiIcon.vue";
+import { computeBillAmounts, roundDiscountChip, stepQty } from "../utils/desk-calc";
+import { fmt2, fmtPhone, shortOrderNo } from "../utils/format";
+import { useIsMobile } from "../utils/useMedia";
 
 interface BillLine {
   key: number;
@@ -18,14 +23,26 @@ interface BillLine {
   unit: string;
   pricingType: string;
   price: string;
-  amount: string; // 行级 half-up 后两位
-  edited: boolean; // 站长手改过单价才作为 override 发送（否则服务端取称重日价）
+  amount: string;
+  edited: boolean; // 站长手改过单价（或品类无今日价）才作为 override 发送
+}
+
+interface LinkedOrderInfo {
+  id: number;
+  orderNo: string;
+  type: string;
+  contactName: string;
+  contactPhone: string;
+  address: string;
+  remark: string;
+  verifyCode: string;
 }
 
 const route = useRoute();
+const router = useRouter();
+const isMobile = useIsMobile(768);
 
-// 幂等键生成：randomUUID 仅安全上下文（HTTPS/localhost）可用，LAN HTTP 管理端
-//（如 http://192.168.1.10）会抛错 → getRandomValues 兜底（非安全上下文亦可用）
+// 幂等键：randomUUID 仅安全上下文可用，LAN HTTP 管理端用 getRandomValues 兜底
 function newIdemKey(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
@@ -41,27 +58,38 @@ function newIdemKey(): string {
 const priceItems = ref<TodayPriceItem[]>([]);
 const selected = ref<TodayPriceItem | null>(null);
 const qty = ref("");
-const priceEdit = ref(""); // 手改单价；空 = 用今日价
+const priceEdit = ref("");
 const bill = ref<BillLine[]>([]);
 const payMethod = ref<"wechat_transfer" | "cash">("wechat_transfer");
-const paid = ref<{ orderNo: string; amount: string; methodText: string } | null>(null);
+const discountText = ref("");
+const remarkText = ref("");
+const walkinPhone = ref("");
+const walkinName = ref("");
+const paid = ref<{
+  orderNo: string;
+  amount: string;
+  grossText: string;
+  discountText: string;
+  remark: string;
+  methodText: string;
+} | null>(null);
 const paying = ref(false);
 const msg = ref("");
+const msgKind = ref<"err" | "ok">("err");
 const summary = ref<TodaySummary | null>(null);
-const completingOrder = ref<{ id: number; orderNo: string } | null>(null);
-// 幂等键不变量：一张账单一个键。只在账单清空（resetOrder：再开一单/路由切换）时重新生成；
-// 入账失败账单保留，重试用同键 → 服务端重放原结算而非重复入账
+const completingOrder = ref<LinkedOrderInfo | null>(null);
 const idempotencyKey = ref(newIdemKey());
 let lineKey = 0;
-// 结算结果未明（请求无响应/网络错误，服务端可能已入账）时锁定账单：禁止改单，
-// 只允许原样重试（同键安全重放）或再开一单。防止「改单后同键重试拿到旧回执」（对抗审查 0.11.0）
+// 结果未明（网络/5xx）时锁单：只允许同键重试或再开一单，禁止改明细/抹零/备注/支付方式的任何变动
 const billLocked = ref(false);
-// 入账请求在途（paying）、结果未明锁单（billLocked）或已入账（paid）时禁止改单：
-// 防止慢请求期间改重量后同键重试，拿到与界面不一致的旧回执（0.18.0 三镜 high）
 const editLocked = computed(() => paying.value || billLocked.value || paid.value !== null);
-// 0.18.0 称重台体验：品类搜索 + 选品/入行自动聚焦称重框 + 点击明细行回填修正
 const catQuery = ref("");
 const qtyInput = ref<HTMLInputElement | null>(null);
+const activeGroup = ref("全部");
+const mobileBillOpen = ref(false);
+const boardOrders = ref<BoardOrder[]>([]);
+const orderPickerOpen = ref(false);
+const noticeCopied = ref(false);
 
 function focusQty(selectAll = false) {
   void nextTick(() => {
@@ -73,7 +101,6 @@ function focusQty(selectAll = false) {
 const now = new Date();
 const dateNote = `${now.getMonth() + 1}月${now.getDate()}日`;
 
-// 与服务端一致：单价(分)×数量(百分位)整数运算，行级 half-up 到分
 function lineCents(price: number, quantity: number): number {
   const priceCents = Math.round(price * 100);
   const qtyH = Math.round(quantity * 100);
@@ -97,14 +124,16 @@ const groups = computed(() => {
 
 const filteredGroups = computed(() => {
   const q = catQuery.value.trim();
-  if (!q) return groups.value;
   return groups.value
+    .filter((g) => activeGroup.value === "全部" || g.name === activeGroup.value || q !== "")
     .map((g) => ({
       name: g.name,
-      items: g.items.filter((it) => it.category_name.includes(q) || g.name.includes(q)),
+      items: g.items.filter((it) => !q || it.category_name.includes(q) || g.name.includes(q)),
     }))
     .filter((g) => g.items.length > 0);
 });
+
+const quickChips = computed(() => priceItems.value.slice(0, 6));
 
 const unitPrice = computed(() => {
   if (!selected.value) return 0;
@@ -118,9 +147,10 @@ const isPiece = computed(() => selected.value?.pricing_type === "unit");
 const lineAmount = computed(() =>
   qtyValid.value ? (lineCents(unitPrice.value, qtyNum.value) / 100).toFixed(2) : "0.00",
 );
-const total = computed(() =>
-  (bill.value.reduce((s, l) => s + Math.round(Number(l.amount) * 100), 0) / 100).toFixed(2),
-);
+const amounts = computed(() => computeBillAmounts(bill.value, discountText.value));
+const total = computed(() => amounts.value.grossText);
+
+const pendingLinkOptions = computed(() => boardOrders.value);
 
 function pick(item: TodayPriceItem) {
   if (editLocked.value) return;
@@ -131,10 +161,14 @@ function pick(item: TodayPriceItem) {
   focusQty(true);
 }
 
+function applyStep(delta: number) {
+  if (editLocked.value || !selected.value) return;
+  qty.value = stepQty(qty.value, delta, isPiece.value ? "unit" : "weight");
+}
+
 function editLine(line: BillLine) {
   if (editLocked.value) return;
   const found = priceItems.value.find((it) => it.category_id === line.category_id);
-  // 预载订单中「今日未定价」的品类不在 priceItems 里，用行快照兜底回填，不丢原预估单价
   selected.value = found ?? {
     category_id: line.category_id,
     category_name: line.name,
@@ -153,34 +187,41 @@ function editLine(line: BillLine) {
 function addLine() {
   msg.value = "";
   if (editLocked.value) {
-    if (billLocked.value) msg.value = "结算结果未明，账单已锁定：请原样重试或再开一单";
+    if (billLocked.value) {
+      msgKind.value = "err";
+      msg.value = "结算结果未明，账单已锁定：请原样重试或再开一单";
+    }
     return;
   }
   if (!selected.value) return;
   if (!qtyValid.value) {
+    msgKind.value = "err";
     msg.value = isPiece.value ? "请填写数量" : "请填写称重";
     return;
   }
   if (isPiece.value && !Number.isInteger(qtyNum.value)) {
+    msgKind.value = "err";
     msg.value = "「" + selected.value.category_name + "」按件计价，数量需为整数";
     return;
   }
   if (!isPiece.value && !/^\d+(\.\d{1,2})?$/.test(String(qty.value).trim())) {
+    msgKind.value = "err";
     msg.value = "称重最多两位小数";
     return;
   }
   const priceText = String(priceEdit.value).trim();
   if (priceText !== "") {
     if (!/^\d+(\.\d{1,2})?$/.test(priceText)) {
+      msgKind.value = "err";
       msg.value = "单价最多两位小数";
       return;
     }
     if (Number(priceText) <= 0) {
+      msgKind.value = "err";
       msg.value = "单价需大于 0";
       return;
     }
   }
-  // 同品类加入即替换旧行（修正预载称重的自然操作），避免结算时重复品类 422
   const hasTodayPrice = priceItems.value.some((p) => p.category_id === selected.value!.category_id);
   bill.value = bill.value.filter((l) => l.category_id !== selected.value!.category_id);
   bill.value.push({
@@ -192,7 +233,6 @@ function addLine() {
     pricingType: selected.value.pricing_type,
     price: unitPrice.value.toFixed(2),
     amount: lineAmount.value,
-    // 今日未定价品类即使清空改价框，也必须携带快照/手填单价，否则服务端 422（0.18.0 审查修复）
     edited: priceText !== "" || !hasTodayPrice,
   });
   qty.value = "";
@@ -205,11 +245,16 @@ function removeLine(key: number) {
   bill.value = bill.value.filter((l) => l.key !== key);
 }
 
+function setDiscountChip(kind: "integer" | "0.5" | "1") {
+  if (editLocked.value) return;
+  discountText.value = roundDiscountChip(amounts.value.grossText, kind);
+  msg.value = "";
+}
+
 async function reloadSummary() {
   summary.value = await fetchTodaySummary();
 }
 
-// ?order= 模式：预载未成功前禁止收款，绝不静默降级为散客开单
 const routeOrderId = computed(() => {
   const n = Number(route.query.order);
   return Number.isInteger(n) && n > 0 ? n : null;
@@ -221,8 +266,26 @@ const preloadReady = computed(
 async function confirmPay() {
   if (bill.value.length === 0 || paying.value || paid.value) return;
   if (!preloadReady.value) {
+    msgKind.value = "err";
     msg.value = "订单尚未加载成功，无法结算该单";
     return;
+  }
+  if (!amounts.value.valid) {
+    msgKind.value = "err";
+    msg.value = amounts.value.error || "优惠金额有误";
+    return;
+  }
+  let payloadPhone: string | undefined;
+  if (!completingOrder.value) {
+    const wp = walkinPhone.value.trim();
+    if (wp) {
+      if (!/^1\d{10}$/.test(wp)) {
+        msgKind.value = "err";
+        msg.value = "散客手机号需为 11 位手机号";
+        return;
+      }
+      payloadPhone = wp;
+    }
   }
   paying.value = true;
   msg.value = "";
@@ -231,35 +294,45 @@ async function confirmPay() {
       l.pricingType === "unit"
         ? { category_id: l.category_id, quantity: l.qty }
         : { category_id: l.category_id, weight: String(l.qty) };
-    if (l.edited) base.unit_price = l.price; // 仅手改单价才发 override
+    if (l.edited) base.unit_price = l.price;
     return base;
   });
+  const payload: SettlementPayload = {
+    order_id: completingOrder.value ? completingOrder.value.id : null,
+    items,
+    method: payMethod.value,
+    idempotency_key: idempotencyKey.value,
+  };
+  if (amounts.value.discountCents > 0) payload.discount_amount = amounts.value.discountText;
+  if (remarkText.value.trim()) payload.remark = remarkText.value.trim();
+  if (payloadPhone) {
+    payload.contact_phone = payloadPhone;
+    if (walkinName.value.trim()) payload.contact_name = walkinName.value.trim();
+  }
   try {
-    const result = await createSettlement({
-      order_id: completingOrder.value ? completingOrder.value.id : null,
-      items,
-      method: payMethod.value,
-      idempotency_key: idempotencyKey.value,
-    });
+    const result = await createSettlement(payload);
     paid.value = {
       orderNo: result.order_no,
       amount: result.amount,
+      grossText: result.gross_amount ?? amounts.value.grossText,
+      discountText: result.discount_amount ?? amounts.value.discountText,
+      remark: remarkText.value.trim(),
       methodText: result.method === "cash" ? "现金" : "微信转账",
     };
-    await reloadSummary();
+    mobileBillOpen.value = false;
+    await reloadSummary().catch(() => {});
   } catch (err: unknown) {
     const resp = (err as { response?: { status?: number; data?: { detail?: unknown } } })?.response;
     const detail = resp?.data?.detail;
+    msgKind.value = "err";
     if (typeof detail === "string") {
-      msg.value = detail; // 服务端已给出明确结论（4xx），账单可继续编辑
+      msg.value = detail;
     } else if (Array.isArray(detail)) {
-      // FastAPI Pydantic 422 的 detail 为数组：属可修正的输入校验错误，绝不能误判锁单（0.18.0 审查修复）
       const first = detail[0] as { msg?: string } | undefined;
       msg.value = first?.msg ? `输入校验未通过：${first.msg}` : "输入校验未通过，请检查明细数值";
     } else if (resp?.status !== undefined && resp.status >= 400 && resp.status < 500) {
       msg.value = `结算请求被拒绝（${resp.status}），请检查账单后重试`;
     } else {
-      // 结果未明（无响应 / 5xx）：请求可能已到达服务端 → 锁定账单，原样重试（同键重放）或再开一单
       billLocked.value = true;
       msg.value = "结算结果未明，账单已锁定：请原样重试或再开一单";
     }
@@ -273,37 +346,72 @@ function resetOrder() {
   paid.value = null;
   qty.value = "";
   priceEdit.value = "";
+  discountText.value = "";
+  remarkText.value = "";
+  walkinPhone.value = "";
+  walkinName.value = "";
   msg.value = "";
   completingOrder.value = null;
   billLocked.value = false;
-  idempotencyKey.value = newIdemKey(); // 新账单换新键（见上方幂等键不变量注释）
+  mobileBillOpen.value = false;
+  idempotencyKey.value = newIdemKey();
+}
+
+function clearLinkedOrder() {
+  orderPickerOpen.value = false;
+  resetOrder();
+  void router.push({ path: "/desk" });
+}
+
+function linkOrder(id: number) {
+  orderPickerOpen.value = false;
+  void router.push({ path: "/desk", query: { order: String(id) } });
+}
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard?.writeText(text);
+    noticeCopied.value = true;
+    setTimeout(() => { noticeCopied.value = false; }, 2200);
+  } catch {
+    /* 剪贴板不可用时不报错 */
+  }
 }
 
 async function loadOrder(orderId: number) {
   try {
     const order = await fetchAdminOrder(orderId);
-    if (routeOrderId.value !== orderId) return; // 路由已切换，丢弃过期预载
-    completingOrder.value = { id: order.id, orderNo: order.order_no };
-    // 预载品类与数量，价格取今日价目（称重日价）；无今日价的品类才回退快照价作 override
+    if (routeOrderId.value !== orderId) return;
+    completingOrder.value = {
+      id: order.id,
+      orderNo: order.order_no,
+      type: order.type,
+      contactName: order.contact_name || "",
+      contactPhone: order.contact_phone || "",
+      address: order.address || "",
+      remark: order.remark || "",
+      verifyCode: order.verify_code || "",
+    };
     bill.value = order.items.map((it) => {
       const listItem = priceItems.value.find((p) => p.category_id === it.category_id);
-      const qty = it.pricing_type === "unit" ? (it.quantity ?? 0) : Number(it.weight);
+      const q = it.pricing_type === "unit" ? (it.quantity ?? 0) : Number(it.weight);
       const price = listItem ? Number(listItem.unit_price) : Number(it.unit_price);
       return {
         key: ++lineKey,
         category_id: it.category_id,
         name: it.category_name,
-        qty,
+        qty: q,
         unit: it.unit,
         pricingType: it.pricing_type,
         price: price.toFixed(2),
-        amount: (lineCents(price, qty) / 100).toFixed(2),
+        amount: (lineCents(price, q) / 100).toFixed(2),
         edited: !listItem,
       };
     });
   } catch {
     completingOrder.value = null;
     bill.value = [];
+    msgKind.value = "err";
     msg.value = "订单加载失败，无法完成该单，请刷新重试";
   }
 }
@@ -318,15 +426,18 @@ watch(
 );
 
 onMounted(async () => {
+  fetchBoard()
+    .then((b) => { boardOrders.value = [...(b.pending ?? []), ...(b.accepted ?? [])]; })
+    .catch(() => {});
   try {
     const today = await fetchTodayPrices();
     priceItems.value = today.items;
     if (today.items.length > 0) selected.value = today.items[0];
   } catch {
+    msgKind.value = "err";
     msg.value = "加载失败，请刷新重试";
     return;
   }
-  // 今日摘要独立加载：失败不阻塞开单
   reloadSummary().catch(() => {});
   if (routeOrderId.value !== null) await loadOrder(routeOrderId.value);
 });
@@ -339,630 +450,528 @@ const fmtPrice = (v: string | number) => {
 </script>
 
 <template>
-  <div class="desk-page">
-    <div class="head-row">
-      <span class="head-title">称重结算台</span>
-      <span class="head-note">今日价 · {{ dateNote }}，报价以实际称重日为准</span>
-    </div>
-
-    <div class="cols">
-      <!-- 左：品类 -->
-      <div class="cat-col">
-        <div class="col-label">品类</div>
-        <input v-model="catQuery" class="cat-search" type="search" placeholder="搜索品类或大类" aria-label="搜索品类或大类" />
-        <div v-if="filteredGroups.length === 0" class="cat-empty">无匹配品类</div>
-        <div v-for="g in filteredGroups" :key="g.name">
-          <div class="cat-group-label">{{ g.name }}</div>
-          <button
-            v-for="it in g.items"
-            :key="it.category_id"
-            type="button"
-            class="cat-item"
-            :class="{ 'cat-item-on': selected?.category_id === it.category_id }"
-            :disabled="editLocked"
-            @click="pick(it)"
-          >
-            <span>{{ it.category_name }}</span>
-            <span class="cat-item-price">¥{{ fmtPrice(it.unit_price) }}/{{ it.unit }}</span>
-          </button>
+  <div class="desk-root">
+    <!-- 桌面三栏（≥769px） -->
+    <div v-if="!isMobile" class="desk-page desk-desktop">
+      <div class="d-topbar desk-topbar">
+        <div>
+          <div class="d-title">称重结算台</div>
+          <div class="d-sub">今日价 · {{ dateNote }}，结算按称重当日价目，称重后点「确认付款」付款给居民</div>
+        </div>
+        <div class="desk-summary-chip">
+          今日已付 <strong>{{ summary?.count ?? 0 }}</strong> 单 · <strong>¥{{ fmt(summary?.total ?? "0") }}</strong>
         </div>
       </div>
 
-      <!-- 中：称重 -->
-      <div class="weigh-col">
-        <div class="sel-name">
-          {{ selected?.category_name ?? "—" }}（{{ isPiece ? "按件计" : "按重计" }}）
+      <div class="cols">
+        <!-- 左：品类 -->
+        <div class="cat-col d-card">
+          <div class="col-head">选品分类</div>
+          <div class="cat-search-wrap u-input">
+            <input v-model="catQuery" class="cat-search" type="text" placeholder="搜索品类或大类" aria-label="搜索品类或大类" />
+          </div>
+          <div v-if="filteredGroups.length === 0" class="cat-empty">无匹配品类</div>
+          <div v-for="g in filteredGroups" :key="g.name">
+            <div class="cat-group-label">{{ g.name }}</div>
+            <button
+              v-for="it in g.items"
+              :key="it.category_id"
+              type="button"
+              class="cat-item"
+              :class="{ 'cat-item-on': selected?.category_id === it.category_id }"
+              :disabled="editLocked"
+              @click="pick(it)"
+            >
+              <span>{{ it.category_name }}</span>
+              <span class="cat-item-price">¥{{ fmt(it.unit_price) }}/{{ it.unit }}</span>
+            </button>
+          </div>
         </div>
+
+        <!-- 中：称重 + 关联预约单客户卡 -->
+        <div class="weigh-stack">
+        <!-- 中：称重 -->
+          <div class="weigh-col d-card">
+          <div class="sel-name">
+            {{ selected?.category_name ?? "—" }}（{{ isPiece ? "按件计" : "按重计" }}）
+          </div>
+          <div class="big-input-row">
+            <input
+              ref="qtyInput"
+              v-model="qty"
+              class="big-input"
+              type="text"
+              inputmode="decimal"
+              placeholder="0"
+              aria-label="称重重量"
+              :disabled="editLocked"
+              @keydown.enter="addLine"
+            />
+            <span class="big-unit">{{ selected?.unit ?? "kg" }}</span>
+          </div>
+          <div class="step-row">
+            <template v-if="isPiece">
+              <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="applyStep(-1)">-1</button>
+              <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="applyStep(1)">+1</button>
+            </template>
+            <template v-else>
+              <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="applyStep(-0.5)">-0.5</button>
+              <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="applyStep(0.5)">+0.5</button>
+            </template>
+            <span class="step-hint">{{ isPiece ? "按件整数步进" : "公斤步进微调" }}</span>
+          </div>
+          <div class="price-row">
+            <span>今日单价 ¥</span>
+            <input v-model="priceEdit" class="price-input" type="text" inputmode="decimal" :placeholder="selected ? fmt(selected.unit_price) : ''" aria-label="手改单价" :disabled="editLocked" @keydown.enter="addLine" />
+            <span>/ {{ selected?.unit ?? "" }}（可手改）</span>
+          </div>
+          <div class="amount-label">本行金额</div>
+          <span class="amount">¥{{ lineAmount }}</span>
+          <button class="add-btn d-btn d-btn-p" :disabled="editLocked || !selected" @click="addLine">加入明细</button>
+          <div v-if="msg" class="desk-msg u-banner-err" role="alert">{{ msg }}</div>
+        </div>
+
+          <div class="cust-card d-card">
+            <div class="cust-head">
+              <span class="col-head-sm">客户信息</span>
+              <button type="button" class="order-pick-btn d-btn d-btn-o" aria-haspopup="listbox" :aria-expanded="orderPickerOpen" :disabled="editLocked" @click="orderPickerOpen = !orderPickerOpen">
+                {{ completingOrder ? "换关联单" : "关联待办单" }}
+              </button>
+            </div>
+            <ul v-if="orderPickerOpen" class="order-listbox" role="listbox" aria-label="关联待办订单">
+              <li role="option" aria-selected="false" @click="clearLinkedOrder">
+                <button type="button" class="opt-btn" tabindex="-1">不关联预约单（散客直接称重）</button>
+              </li>
+              <li v-for="o in pendingLinkOptions" :key="o.id" role="option" :aria-selected="completingOrder?.id === o.id" @click="linkOrder(o.id)">
+                <button type="button" class="opt-btn" tabindex="-1">
+                  <span>{{ o.order_no }}</span>
+                  <span class="opt-sub">{{ o.summary }}</span>
+                </button>
+              </li>
+              <li v-if="pendingLinkOptions.length === 0" class="opt-empty">当前没有待处理预约单</li>
+            </ul>
+
+            <template v-if="completingOrder">
+              <div class="cust-line1">
+                <strong>{{ completingOrder.contactName || "未留称呼" }}</strong>
+                <span class="u-badge u-badge-pine">{{ completingOrder.type === "pickup" ? "上门收" : "送到站" }}</span>
+              </div>
+              <div v-if="completingOrder.contactPhone" class="cust-phone-row">
+                <span class="cust-phone">{{ fmtPhone(completingOrder.contactPhone) }}</span>
+                <button type="button" class="mini-copy" aria-label="复制客户电话" @click="copyText(completingOrder!.contactPhone)">复制</button>
+              </div>
+              <div v-if="completingOrder.verifyCode" class="cust-code">核销码 <b>{{ completingOrder.verifyCode }}</b></div>
+              <div v-if="completingOrder.address" class="cust-addr">{{ completingOrder.address }}</div>
+              <div v-if="completingOrder.remark" class="u-remind cust-remark">备注：{{ completingOrder.remark }}</div>
+              <div class="cust-order-no">关联单号 {{ completingOrder.orderNo }}（明细已预载，请按实际称重修正）</div>
+            </template>
+            <template v-else>
+              <div class="walkin-hint">散客现场称重（不关联预约单）</div>
+              <div class="walkin-inputs">
+                <input v-model="walkinName" class="walkin-name u-plain-input" type="text" placeholder="客户称呼（选填）" aria-label="散客称呼" :disabled="editLocked" />
+                <input v-model="walkinPhone" class="walkin-phone u-plain-input" type="text" inputmode="numeric" placeholder="手机号（选填，11 位）" aria-label="散客手机号" :disabled="editLocked" />
+              </div>
+            </template>
+          </div>
+          <div v-if="noticeCopied" class="copy-tip" role="status">已复制手机号</div>
+
+        </div>
+
+        <!-- 右：本单明细与抹零 -->
+        <div class="bill-col">
+          <div class="bill-card d-card">
+            <div class="col-head">本单明细</div>
+
+            <div v-if="paid" class="paid-box">
+              <div class="paid-head">
+                <span class="paid-title">已付款给居民</span>
+                <span class="u-badge u-badge-solid">已入账</span>
+              </div>
+              <div class="paid-detail">
+                单号 {{ paid.orderNo }}<br />
+                原价 ¥{{ fmt2(paid.grossText) }}<br />
+                <template v-if="Number(paid.discountText) > 0">抹零优惠 -¥{{ fmt2(paid.discountText) }}<br /></template>
+                <template v-if="paid.remark">议价说明：{{ paid.remark }}<br /></template>
+                实付 <span class="paid-amt">¥ {{ fmt(paid.amount) }}</span>（{{ paid.methodText }}）
+              </div>
+              <button class="again-btn d-btn d-btn-o" @click="resetOrder">再开一单</button>
+            </div>
+
+            <template v-else>
+              <div v-if="bill.length === 0" class="bill-empty">还没有明细 — 称重后点「加入明细」</div>
+              <div v-if="billLocked" class="locked-note">
+                结算结果未明，账单已锁定 — 请勿改单。点「确认付款」原样重试（安全，不会重复入账），或「再开一单」放弃本单。
+              </div>
+              <div v-for="l in bill" :key="l.key" class="bill-row">
+                <button type="button" class="bill-edit" :disabled="editLocked" title="点击回填称重栏修正" @click="editLine(l)">
+                  <span class="bill-name">{{ l.name }}</span>
+                  <span class="bill-qty">{{ l.qty }}{{ l.unit }} × ¥{{ fmtPrice(l.price) }}</span>
+                  <span class="bill-amt">¥{{ fmt(l.amount) }}</span>
+                </button>
+                <button class="bill-del" type="button" title="删除此行" :disabled="editLocked" @click="removeLine(l.key)">×</button>
+              </div>
+
+              <div class="disc-box">
+                <div class="field-label">抹零 / 优惠</div>
+                <div class="disc-chips">
+                  <button type="button" class="d-chip u-chip" :disabled="editLocked || bill.length === 0" @click="setDiscountChip('integer')">抹到整元</button>
+                  <button type="button" class="d-chip u-chip" :disabled="editLocked || bill.length === 0" @click="setDiscountChip('0.5')">抹零 ¥0.5</button>
+                  <button type="button" class="d-chip u-chip" :disabled="editLocked || bill.length === 0" @click="setDiscountChip('1')">抹零 ¥1</button>
+                </div>
+                <div class="disc-input-row">
+                  <span>优惠 ¥</span>
+                  <input v-model="discountText" class="discount-input u-plain-input" type="text" inputmode="decimal" placeholder="0.00" aria-label="抹零优惠金额" :disabled="editLocked" />
+                </div>
+                <div class="remark-chips">
+                  <button v-for="rc in ['凑整抹零', '杂质偏多', '老主顾价']" :key="rc" type="button" class="u-chip remark-chip" :disabled="editLocked || bill.length === 0" @click="remarkText = rc">{{ rc }}</button>
+                </div>
+                <input v-model="remarkText" class="remark-input u-plain-input" type="text" maxlength="200" placeholder="议价说明（选填，随结算单记录）" aria-label="议价说明" :disabled="editLocked" />
+              </div>
+
+              <div class="total-break">
+                <div class="tb-row"><span>原价合计</span><span>¥ {{ total }}</span></div>
+                <div class="tb-row disc"><span>抹零优惠</span><span>-¥{{ amounts.discountText }}</span></div>
+              </div>
+              <div class="total-row">
+                <span class="total-label">实付</span>
+                <span class="total-num">¥ {{ amounts.netText }}</span>
+              </div>
+
+              <div class="field-label">结算方式</div>
+              <div class="radio-row" :class="{ 'radio-row-locked': editLocked }">
+                <button type="button" class="radio-item" :disabled="editLocked" @click="!editLocked && (payMethod = 'wechat_transfer')">
+                  <span class="rdot" :class="{ on: payMethod === 'wechat_transfer' }"></span>
+                  微信转账
+                </button>
+                <button type="button" class="radio-item" :disabled="editLocked" @click="!editLocked && (payMethod = 'cash')">
+                  <span class="rdot" :class="{ on: payMethod === 'cash' }"></span>
+                  现金
+                </button>
+              </div>
+
+              <button class="pay-btn d-btn d-btn-p" :disabled="bill.length === 0 || paying" @click="confirmPay">
+                {{ paying ? "入账中…" : "确认付款" }}
+              </button>
+              <div v-if="paying" class="pay-progress"><div class="pay-progress-bar"></div></div>
+            </template>
+
+            <div class="summary">
+              <span>今日摘要：已付 <span class="summary-num">{{ summary?.count ?? 0 }}</span> 单</span>
+              <span>已付 <span class="summary-num">¥ {{ fmt(summary?.total ?? "0") }}</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 手机专用单流布局（≤768px） -->
+    <div v-else class="desk-mobile">
+      <div class="mob-head">
+        <div class="d-title">称重结算台</div>
+        <div class="d-sub">今日已付 {{ summary?.count ?? 0 }} 单 · ¥{{ fmt(summary?.total ?? "0") }}</div>
+      </div>
+
+      <div class="mob-cat-panel d-card">
+        <div class="u-input mob-search">
+          <input v-model="catQuery" class="cat-search" type="text" placeholder="搜索品类或大类" aria-label="搜索品类或大类" />
+        </div>
+        <div class="mob-group-chips" role="group" aria-label="品类大类">
+          <button type="button" class="u-chip" :class="{ on: activeGroup === '全部' }" @click="activeGroup = '全部'">全部</button>
+          <button v-for="g in groups" :key="g.name" type="button" class="u-chip" :class="{ on: activeGroup === g.name }" @click="activeGroup = g.name">{{ g.name }}</button>
+        </div>
+        <div class="mob-cat-scroll">
+          <button
+            v-for="it in (catQuery.trim() ? filteredGroups.flatMap(g => g.items) : quickChips.filter(c => activeGroup === '全部' || c.parent_name === activeGroup))"
+            :key="it.category_id"
+            type="button"
+            class="u-chip mob-cat-chip"
+            :class="{ on: selected?.category_id === it.category_id }"
+            :disabled="editLocked"
+            @click="pick(it)"
+          >
+            {{ it.category_name }} ¥{{ fmtPrice(it.unit_price) }}
+          </button>
+        </div>
+        <div class="mob-all-cats">
+          <button
+            v-for="it in filteredGroups.flatMap(g => g.items).slice(0, 12)"
+            :key="it.category_id"
+            type="button"
+            class="mob-cat-mini"
+            :class="{ on: selected?.category_id === it.category_id }"
+            :disabled="editLocked"
+            @click="pick(it)"
+          >
+            {{ it.category_name }}
+          </button>
+        </div>
+        <div v-if="filteredGroups.length === 0" class="cat-empty">无匹配品类</div>
+      </div>
+
+      <div class="mob-weigh d-card">
+        <div class="sel-name">{{ selected?.category_name ?? "—" }}（{{ isPiece ? "按件计" : "按重计" }}）</div>
         <div class="big-input-row">
           <input
             ref="qtyInput"
             v-model="qty"
             class="big-input"
-            type="number"
-            min="0"
-            :step="isPiece ? '1' : '0.1'"
+            type="text"
+            inputmode="decimal"
             placeholder="0"
+            aria-label="称重重量"
             :disabled="editLocked"
             @keydown.enter="addLine"
           />
-          <span class="big-unit">{{ isPiece ? "台" : "kg" }}</span>
+          <span class="big-unit">{{ selected?.unit ?? "kg" }}</span>
+        </div>
+        <div class="step-row">
+          <button v-if="isPiece" type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="applyStep(1)">+1</button>
+          <template v-else>
+            <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="applyStep(-0.5)">-0.5</button>
+            <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="applyStep(0.5)">+0.5</button>
+          </template>
+          <span class="mob-line-amt">本行 ¥{{ lineAmount }}</span>
         </div>
         <div class="price-row">
-          <span>今日单价 ¥</span>
-          <input v-model="priceEdit" class="price-input" type="number" min="0" step="0.1" :placeholder="selected ? String(selected.unit_price) : ''" :disabled="editLocked" @keydown.enter="addLine" />
-          <span>/ {{ selected?.unit ?? "" }}（可手改）</span>
+          <span>单价 ¥</span>
+          <input v-model="priceEdit" class="price-input" type="text" inputmode="decimal" :placeholder="selected ? fmt(selected.unit_price) : ''" aria-label="手改单价" :disabled="editLocked" />
         </div>
-        <div class="amount-label">本行金额</div>
-        <span class="amount">¥ {{ lineAmount }}</span>
-        <button class="add-btn" :class="{ 'add-btn-disabled': !qtyValid || editLocked }" @click="addLine">加入明细</button>
-        <div v-if="msg" class="desk-msg">{{ msg }}</div>
+        <button class="add-btn d-btn d-btn-o" :disabled="editLocked || !selected" @click="addLine">加入明细</button>
+        <div v-if="msg" class="desk-msg u-banner-err" role="alert">{{ msg }}</div>
       </div>
 
-      <!-- 右：本单 -->
-      <div class="bill-col">
-        <div class="col-label">本单明细</div>
+      <div v-if="completingOrder" class="mob-cust d-card">
+        <div class="cust-line1"><strong>{{ completingOrder.contactName || "未留称呼" }}</strong><span v-if="completingOrder.verifyCode" class="u-badge u-badge-pine">码 {{ completingOrder.verifyCode }}</span></div>
+        <div v-if="completingOrder.contactPhone" class="cust-phone">{{ fmtPhone(completingOrder.contactPhone) }}</div>
+        <div v-if="completingOrder.address" class="cust-addr">{{ completingOrder.address }}</div>
+        <div v-if="completingOrder.remark" class="u-remind cust-remark">备注：{{ completingOrder.remark }}</div>
+      </div>
 
-        <div v-if="paid" class="paid-box">
-          <div class="paid-head">
-            <svg width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0">
-              <circle cx="8" cy="8" r="7" fill="none" stroke="#2F5D3A" stroke-width="1.2" />
-              <path d="M4.8 8.2 L7.2 10.5 L11.4 5.8" fill="none" stroke="#2F5D3A" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <span class="paid-title">已入账</span>
-          </div>
-          <div class="paid-detail">
-            单号 {{ paid.orderNo }}<br />
-            实付 <span class="paid-amt">¥ {{ fmt(paid.amount) }}</span>（{{ paid.methodText }}）
-          </div>
-          <button class="again-btn" @click="resetOrder">再开一单</button>
-        </div>
+      <div v-if="paid" class="mob-cust d-card paid-box">
+        <div class="paid-head"><span class="paid-title">已付款给居民</span><span class="u-badge u-badge-solid">已入账</span></div>
+        <div class="paid-detail">单号 {{ paid.orderNo }} · 实付 ¥{{ fmt(paid.amount) }}（{{ paid.methodText }}）</div>
+      </div>
 
-        <div v-else>
-          <div v-if="completingOrder" class="completing-note">
-            完成订单 {{ completingOrder.orderNo }} — 明细已按预估预载，请按实际称重修正
-          </div>
-          <div v-if="bill.length === 0" class="bill-empty">还没有明细 — 称重后点「加入明细」</div>
-          <div v-if="billLocked" class="locked-note">
-            结算结果未明，账单已锁定 — 请勿改单。点「确认收款」原样重试（安全，不会重复入账），或「再开一单」放弃本单。
-          </div>
-          <div v-for="l in bill" :key="l.key" class="bill-row">
-            <button type="button" class="bill-edit" :disabled="editLocked" title="点击回填称重栏修正" @click="editLine(l)">
-              <span class="bill-name">{{ l.name }}</span>
-              <span class="bill-qty">{{ l.qty }}{{ l.unit }} × ¥{{ fmtPrice(l.price) }}</span>
-              <span class="bill-amt">¥{{ fmt(l.amount) }}</span>
-            </button>
-            <button class="bill-del" title="删除此行" :disabled="editLocked" @click="removeLine(l.key)">×</button>
-          </div>
-          <div class="total-row">
-            <span class="total-label">合计</span>
-            <span class="total-num">¥ {{ total }}</span>
-          </div>
-
-          <div class="field-label">结算方式</div>
-          <div class="radio-row" :class="{ 'radio-row-locked': editLocked }">
-            <label class="radio-item" @click="!editLocked && (payMethod = 'wechat_transfer')">
-              <span class="radio-dot" :class="{ 'radio-dot-on': payMethod === 'wechat_transfer' }">
-                <span v-if="payMethod === 'wechat_transfer'" class="radio-inner"></span>
-              </span>
-              微信转账
-            </label>
-            <label class="radio-item" @click="!editLocked && (payMethod = 'cash')">
-              <span class="radio-dot" :class="{ 'radio-dot-on': payMethod === 'cash' }">
-                <span v-if="payMethod === 'cash'" class="radio-inner"></span>
-              </span>
-              现金
-            </label>
-          </div>
-
-          <button
-            class="pay-btn"
-            :class="{ 'pay-btn-disabled': bill.length === 0 || paying }"
-            @click="confirmPay"
-          >
-            {{ paying ? "入账中…" : "确认收款" }}
+      <div v-if="mobileBillOpen" class="mob-bill-sheet d-card">
+        <div class="col-head">本单明细与抹零</div>
+        <div v-if="bill.length === 0" class="bill-empty">还没有明细</div>
+        <div v-if="billLocked" class="locked-note">账单已锁定，请原样重试或再开一单</div>
+        <div v-for="l in bill" :key="l.key" class="bill-row">
+          <button type="button" class="bill-edit" :disabled="editLocked" @click="editLine(l)">
+            <span class="bill-name">{{ l.name }}</span>
+            <span class="bill-qty">{{ l.qty }}{{ l.unit }} × ¥{{ fmtPrice(l.price) }}</span>
+            <span class="bill-amt">¥{{ fmt(l.amount) }}</span>
           </button>
-          <div v-if="paying" class="pay-progress"><div class="pay-progress-bar"></div></div>
+          <button class="bill-del" type="button" title="删除此行" :disabled="editLocked" @click="removeLine(l.key)">×</button>
         </div>
-
-        <div class="summary">
-          <span>今日摘要：已收 <span class="summary-num">{{ summary?.count ?? 0 }}</span> 单</span>
-          <span>已付 <span class="summary-num">¥ {{ fmt(summary?.total ?? "0") }}</span></span>
+        <div class="disc-box">
+          <div class="disc-chips">
+            <button type="button" class="d-chip u-chip" :disabled="editLocked || bill.length === 0" @click="setDiscountChip('integer')">抹到整元</button>
+            <button type="button" class="d-chip u-chip" :disabled="editLocked || bill.length === 0" @click="setDiscountChip('0.5')">抹零 ¥0.5</button>
+            <button type="button" class="d-chip u-chip" :disabled="editLocked || bill.length === 0" @click="setDiscountChip('1')">抹零 ¥1</button>
+          </div>
+          <div class="disc-input-row">
+            <span>优惠 ¥</span>
+            <input v-model="discountText" class="discount-input u-plain-input" type="text" inputmode="decimal" placeholder="0.00" aria-label="抹零优惠金额" :disabled="editLocked" />
+          </div>
+          <input v-model="remarkText" class="remark-input u-plain-input" type="text" maxlength="200" placeholder="议价说明（选填）" aria-label="议价说明" :disabled="editLocked" />
         </div>
+        <div class="field-label">结算方式</div>
+        <div class="radio-row">
+          <button type="button" class="radio-item" :disabled="editLocked" @click="!editLocked && (payMethod = 'wechat_transfer')"><span class="rdot" :class="{ on: payMethod === 'wechat_transfer' }"></span>微信转账</button>
+          <button type="button" class="radio-item" :disabled="editLocked" @click="!editLocked && (payMethod = 'cash')"><span class="rdot" :class="{ on: payMethod === 'cash' }"></span>现金</button>
+        </div>
+        <div v-if="Number(amounts.discountText) > 0" class="d-sub">原价 ¥{{ amounts.grossText }}，抹零优惠 -¥{{ amounts.discountText }}</div>
       </div>
+
+      <div class="mob-pay-bar">
+        <button type="button" class="mob-bill-toggle" :aria-expanded="mobileBillOpen" @click="mobileBillOpen = !mobileBillOpen">
+          明细（{{ bill.length }}）· 实付 <strong>¥{{ amounts.netText }}</strong>
+        </button>
+        <button v-if="paid" type="button" class="d-btn d-btn-p mob-pay-btn" @click="resetOrder">再开一单</button>
+        <button v-else type="button" class="d-btn d-btn-p mob-pay-btn" :disabled="bill.length === 0 || paying" @click="confirmPay">
+          {{ paying ? "入账中…" : "确认付款" }}
+        </button>
+      </div>
+      <div class="mob-spacer"></div>
     </div>
   </div>
 </template>
 
 <style scoped>
-/* 与原型 dir-1-admin deskStyles 一致 */
-.desk-page {
-  background: #fafaf7;
-  min-height: 100%;
-  padding: 28px 32px 32px;
-  color: #1a1a18;
-}
-
-.head-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding-bottom: 16px;
-  border-bottom: 1px solid #1a1a18;
-}
-
-.head-title {
-  font-size: 18px;
-  letter-spacing: 0.1em;
-}
-
-.head-note {
-  font-size: 14px;
-  color: #55534c;
-  letter-spacing: 0.05em;
-}
+.desk-root { background: var(--board); min-height: calc(100vh - 1px); }
+.desk-page { padding-bottom: 28px; }
+.desk-topbar { margin-bottom: 20px; }
+.desk-summary-chip { font-size: 13px; color: var(--ink-2); background: var(--surface); padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); }
 
 .cols {
-  display: flex;
-  gap: 28px;
-  margin-top: 24px;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr) 380px;
+  gap: 18px;
+  padding: 0 24px;
+  align-items: start;
 }
-
-.col-label {
-  font-size: 12px;
-  color: #55534c;
-  letter-spacing: 0.2em;
-  margin-bottom: 10px;
-}
-
-.cat-col {
-  width: 250px;
-  flex-shrink: 0;
-}
-
-.cat-group-label {
-  font-size: 12px;
-  color: #55534c;
-  letter-spacing: 0.25em;
-  padding: 14px 0 4px;
-}
-
-.cat-search {
-  width: 100%;
-  box-sizing: border-box;
-  border: none;
-  border-bottom: 1px solid var(--hairline, rgba(26, 26, 24, 0.16));
-  background: transparent;
-  color: var(--ink, #1a1a18);
-  font-family: inherit;
-  font-size: 13px;
-  padding: 6px 0;
-}
-
-.cat-empty {
-  padding: 16px 0;
-  font-size: 13px;
-  color: var(--ink-soft, #55534c);
-}
+.cat-col, .weigh-col, .bill-card, .cust-card { padding: 16px; box-sizing: border-box; }
+.bill-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.weigh-stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.col-head { font-size: 15px; font-weight: 700; margin-bottom: 12px; color: var(--ink); }
+.col-head-sm { font-size: 14px; font-weight: 700; color: var(--ink); }
+.cat-search-wrap { width: 100%; box-sizing: border-box; }
+.cat-search { font-size: 13px; }
+.cat-empty { padding: 16px 0; font-size: 13px; color: var(--ink-3); }
+.cat-group-label { font-size: 12px; color: var(--ink-3); font-weight: 600; padding: 12px 0 6px; }
 
 .cat-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 0 8px 12px;
-  cursor: pointer;
-  border-top: none;
-  border-right: none;
-  border-left: 2px solid transparent;
-  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
-  background: transparent;
-  color: inherit;
-  font-family: inherit;
-  text-align: left;
-  font-size: 14px;
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%; min-height: 42px; padding: 6px 10px; margin-bottom: 4px;
+  border: 1px solid transparent; border-radius: 9px; background: transparent;
+  color: var(--ink); font-size: 14px; cursor: pointer; text-align: left;
 }
+.cat-item:hover:not(:disabled) { background: var(--surface-soft); }
+.cat-item-on { background: var(--pine-tint) !important; border-color: rgba(47, 93, 58, 0.28); color: var(--pine); font-weight: 600; }
+.cat-item:disabled { opacity: 0.55; cursor: not-allowed; }
+.cat-item-price { font-size: 13px; font-variant-numeric: tabular-nums; color: inherit; }
 
-.cat-item:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.cat-item:focus-visible,
-.bill-edit:focus-visible,
-.cat-search:focus-visible {
-  outline: 2px solid var(--pine, #2f5d3a);
-  outline-offset: 2px;
-}
-
-.cat-item-on {
-  border-left: 2px solid #2f5d3a;
-  color: #2f5d3a;
-}
-
-.cat-item-price {
-  font-family: "Noto Serif SC", serif;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-
-.weigh-col {
-  flex: 1;
-  min-width: 0;
-  border-left: 1px solid rgba(26, 26, 24, 0.16);
-  padding-left: 28px;
-}
-
-.sel-name {
-  font-size: 14px;
-  color: #55534c;
-  letter-spacing: 0.1em;
-}
-
+.sel-name { font-size: 15px; font-weight: 600; color: var(--ink-2); }
 .big-input-row {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  margin-top: 14px;
-  border-bottom: 1px solid #1a1a18;
-  padding-bottom: 8px;
+  display: flex; align-items: baseline; gap: 10px;
+  margin-top: 10px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface-soft); padding: 8px 14px;
 }
-
+.big-input-row:focus-within { background: #fff; border-color: var(--pine); box-shadow: 0 0 0 3px rgba(47, 93, 58, 0.12); }
 .big-input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  font-family: "Noto Serif SC", serif;
-  font-size: 56px;
-  color: #1a1a18;
-  text-align: right;
-  outline: none;
+  flex: 1; min-width: 0; border: none; background: transparent;
+  font-family: var(--font-serif, "Noto Serif SC", serif);
+  font-size: 54px; font-weight: 700; color: var(--ink); outline: none;
   font-variant-numeric: tabular-nums;
 }
-
-.big-unit {
-  font-size: 16px;
-  color: #55534c;
-  flex-shrink: 0;
-}
-
-.price-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 18px;
-  font-size: 14px;
-  color: #55534c;
-}
-
+.big-unit { font-size: 18px; color: var(--ink-2); flex-shrink: 0; }
+.step-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.step-btn { min-height: 36px; height: 36px; padding: 0 16px; }
+.step-hint { font-size: 12px; color: var(--ink-3); }
+.price-row { display: flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 14px; color: var(--ink-2); flex-wrap: wrap; }
 .price-input {
-  width: 90px;
-  border: none;
-  border-bottom: 1px solid rgba(26, 26, 24, 0.16);
-  background: transparent;
-  font-family: "Noto Serif SC", serif;
-  font-size: 18px;
-  color: #1a1a18;
-  text-align: center;
-  padding: 2px 0;
-  outline: none;
-  font-variant-numeric: tabular-nums;
+  width: 92px; border: 1px solid var(--line); border-radius: 8px; background: #fff;
+  font-size: 16px; color: var(--ink); text-align: center; padding: 6px 8px; outline: none;
 }
+.price-input:focus { border-color: var(--pine); }
+.amount-label { font-size: 12px; color: var(--ink-3); margin-top: 22px; }
+.amount { display: block; font-family: var(--font-serif, "Noto Serif SC", serif); font-size: 56px; font-weight: 700; color: var(--pine); line-height: 1.15; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.add-btn { margin-top: 18px; width: 100%; }
+.desk-msg { margin-top: 12px; font-size: 13px; }
 
-.amount-label {
-  font-size: 12px;
-  color: #55534c;
-  letter-spacing: 0.2em;
-  margin-top: 34px;
+.cust-card { position: relative; }
+.cust-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.order-pick-btn { min-height: 32px; height: 32px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
+.order-listbox {
+  position: absolute; top: 50px; left: 12px; right: 12px; z-index: 20;
+  background: #fff; border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12); padding: 6px; margin: 0; list-style: none;
+  max-height: 280px; overflow-y: auto;
 }
-
-.amount {
-  display: block;
-  font-family: "Noto Serif SC", serif;
-  font-size: 72px;
-  font-weight: 600;
-  color: #2f5d3a;
-  line-height: 1.15;
-  margin-top: 4px;
-  font-variant-numeric: tabular-nums;
+.order-listbox li { margin: 0; }
+.opt-btn { width: 100%; text-align: left; border: none; background: transparent; padding: 9px 10px; border-radius: 8px; cursor: pointer; font-size: 13px; color: var(--ink); display: flex; flex-direction: column; gap: 2px; }
+.opt-btn:hover { background: var(--surface-soft); }
+.opt-sub { font-size: 12px; color: var(--ink-3); }
+.opt-empty { font-size: 12px; color: var(--ink-3); padding: 8px 10px; }
+.cust-line1 { display: flex; align-items: center; justify-content: space-between; font-size: 15px; }
+.cust-phone-row { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.cust-phone { font-size: 17px; font-weight: 700; letter-spacing: 0.03em; font-variant-numeric: tabular-nums; }
+.mini-copy { border: 1px solid var(--line); background: var(--surface-soft); border-radius: 6px; padding: 3px 9px; font-size: 12px; color: var(--pine); cursor: pointer; }
+.cust-code { margin-top: 6px; font-size: 13px; color: var(--ink-2); }
+.cust-code b { color: var(--pine); font-size: 15px; letter-spacing: 0.08em; }
+.cust-addr { margin-top: 5px; font-size: 13px; color: var(--ink-2); }
+.cust-remark { margin-top: 8px; font-size: 12px; padding: 6px 9px; }
+.cust-order-no { margin-top: 8px; font-size: 12px; color: var(--ink-3); line-height: 1.5; }
+.walkin-hint { font-size: 13px; color: var(--ink-2); margin-bottom: 8px; }
+.walkin-inputs { display: flex; gap: 8px; }
+.u-plain-input {
+  width: 100%; min-width: 0; box-sizing: border-box; height: 38px; padding: 0 10px;
+  border: 1px solid var(--hairline); border-radius: 9px; font-size: 13px; color: var(--ink); outline: none; background: #fff;
 }
+.u-plain-input:focus { border-color: var(--pine); box-shadow: 0 0 0 3px rgba(47, 93, 58, 0.1); }
+.copy-tip { font-size: 12px; color: var(--pine); }
 
-.add-btn {
-  margin-top: 22px;
-  height: 48px;
-  padding: 0 34px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid #1a1a18;
-  color: #1a1a18;
-  font-size: 15px;
-  letter-spacing: 0.2em;
-  background: transparent;
-  border-radius: 3px;
-  cursor: pointer;
-  font-family: inherit;
+.bill-empty { padding: 16px 0; font-size: 13px; color: var(--ink-3); border-bottom: 1px solid var(--line-soft); }
+.locked-note { padding: 10px 0; font-size: 13px; line-height: 1.7; color: var(--danger); }
+.bill-row { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
+.bill-edit { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; border: none; background: transparent; color: inherit; font-size: inherit; padding: 0; cursor: pointer; text-align: left; }
+.bill-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bill-qty { color: var(--ink-3); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bill-amt { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bill-del { width: 36px; height: 36px; color: var(--ink-3); font-size: 16px; cursor: pointer; flex-shrink: 0; border: none; background: transparent; border-radius: 8px; }
+
+.disc-box { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.disc-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.u-chip.on { background: var(--pine); border-color: var(--pine); color: #fff; }
+.disc-input-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+.discount-input { max-width: 140px; }
+.remark-input { margin-top: 8px; }
+.remark-chips { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.remark-chip { min-height: 28px; height: 28px; font-size: 12px; }
+
+.total-break { margin-top: 12px; font-size: 13px; color: var(--ink-2); }
+.tb-row { display: flex; justify-content: space-between; padding: 2px 0; }
+.tb-row.disc span:last-child { color: var(--ochre); font-weight: 600; }
+.total-row { display: flex; align-items: baseline; justify-content: space-between; padding: 6px 0 4px; }
+.total-label { font-size: 15px; font-weight: 700; }
+.total-num { font-family: var(--font-serif, "Noto Serif SC", serif); font-size: 34px; font-weight: 700; color: var(--pine); font-variant-numeric: tabular-nums; }
+
+.field-label { font-size: 12px; color: var(--ink-3); margin-top: 12px; }
+.radio-row { display: flex; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
+.radio-item { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: #fff; font-size: 14px; color: var(--ink); cursor: pointer; }
+.radio-item:disabled { opacity: 0.55; cursor: not-allowed; }
+.rdot { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--ink-3); display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.rdot.on { border-color: var(--pine); }
+.rdot.on::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--pine); }
+.pay-btn { margin-top: 16px; width: 100%; min-height: 50px; font-size: 16px; }
+.pay-progress { margin-top: 8px; height: 3px; background: var(--line-soft); overflow: hidden; border-radius: 3px; }
+.pay-progress-bar { height: 100%; width: 40%; background: var(--pine); animation: pay-progress 650ms ease-out infinite; }
+@keyframes pay-progress { from { transform: translateX(-100%); } to { transform: translateX(350%); } }
+
+.summary { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line-soft); font-size: 12px; color: var(--ink-3); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
+.summary-num { color: var(--ink); font-weight: 600; }
+
+.paid-box { padding: 8px 0; }
+.paid-head { display: flex; align-items: center; justify-content: space-between; }
+.paid-title { font-size: 16px; font-weight: 700; color: var(--pine); }
+.paid-detail { font-size: 13px; color: var(--ink-2); margin-top: 10px; line-height: 1.9; }
+.paid-amt { font-size: 20px; font-weight: 700; color: var(--pine); }
+.again-btn { margin-top: 14px; width: 100%; }
+
+/* 手机专用 */
+.desk-mobile { padding: 12px 12px 0; }
+.mob-head { padding: 6px 2px 12px; }
+.mob-cat-panel { padding: 12px; margin-bottom: 10px; }
+.mob-search { width: 100%; box-sizing: border-box; }
+.mob-group-chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 6px; }
+.mob-group-chips .u-chip { flex-shrink: 0; height: 32px; font-size: 12px; }
+.mob-cat-scroll { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px; }
+.mob-cat-chip { flex-shrink: 0; }
+.mob-all-cats { display: flex; flex-wrap: wrap; gap: 6px; border-top: 1px dashed var(--line-soft); padding-top: 8px; }
+.mob-cat-mini { border: 1px solid var(--line); background: var(--surface-soft); color: var(--ink-2); border-radius: 8px; font-size: 12px; min-height: 32px; padding: 0 10px; cursor: pointer; }
+.mob-cat-mini.on { border-color: var(--pine); color: var(--pine); background: var(--pine-tint); font-weight: 600; }
+.mob-weigh { padding: 14px; margin-bottom: 10px; }
+.mob-weigh .amount { font-size: 44px; }
+.mob-line-amt { margin-left: auto; font-size: 15px; font-weight: 700; color: var(--pine); }
+.mob-weigh .step-btn { min-height: 44px; height: 44px; min-width: 56px; }
+.mob-weigh .add-btn { margin-top: 12px; }
+.mob-cust { padding: 12px 14px; margin-bottom: 10px; }
+.mob-bill-sheet { padding: 14px; margin-bottom: 10px; }
+.mob-pay-bar {
+  position: sticky; bottom: 0; z-index: 15; margin: 0 -12px;
+  background: rgba(250, 250, 247, 0.98); border-top: 1px solid var(--line);
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.06);
 }
+.mob-bill-toggle { border: none; background: transparent; text-align: left; font-size: 13px; color: var(--ink-2); padding: 8px 0; cursor: pointer; }
+.mob-bill-toggle strong { color: var(--pine); font-size: 18px; }
+.mob-pay-btn { min-width: 136px; min-height: 48px; }
+.mob-spacer { height: 12px; }
 
-.add-btn-disabled {
-  border: 1px solid rgba(26, 26, 24, 0.16);
-  color: #6e6c64;
-}
-
-.desk-msg {
-  margin-top: 14px;
-  font-size: 14px;
-  color: #8a3b2e;
-}
-
-.bill-col {
-  width: 330px;
-  flex-shrink: 0;
-  border-left: 1px solid rgba(26, 26, 24, 0.16);
-  padding-left: 28px;
-  display: flex;
-  flex-direction: column;
-}
-
-.completing-note {
-  font-size: 12px;
-  color: #55534c;
-  padding: 8px 0;
-  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
-}
-
-.bill-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 0;
-  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
-  font-size: 14px;
-}
-
-.bill-edit {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border: none;
-  background: transparent;
-  color: inherit;
-  font-family: inherit;
-  font-size: inherit;
-  padding: 0;
-  cursor: pointer;
-  text-align: left;
-}
-
-.bill-edit:disabled {
-  cursor: not-allowed;
-}
-
-.bill-name {
-  flex: 1;
-  min-width: 0;
-}
-
-.bill-qty {
-  color: #55534c;
-  font-size: 12px;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.bill-amt {
-  font-family: "Noto Serif SC", serif;
-  font-weight: 600;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.bill-del {
-  width: 44px;
-  height: 44px;
-  margin: -10px -12px -10px 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #55534c;
-  font-size: 16px;
-  cursor: pointer;
-  flex-shrink: 0;
-  border: none;
-  background: transparent;
-}
-
-.bill-empty {
-  padding: 22px 0;
-  font-size: 14px;
-  color: #55534c;
-  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
-}
-
-.locked-note {
-  padding: 12px 0;
-  font-size: 13px;
-  line-height: 1.8;
-  color: #8a3b2e;
-  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
-}
-
-.radio-row-locked {
-  opacity: 0.5;
-  pointer-events: none;
-}
-
-.total-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 14px 0 4px;
-}
-
-.total-label {
-  font-size: 14px;
-}
-
-.total-num {
-  font-family: "Noto Serif SC", serif;
-  font-size: 34px;
-  font-weight: 600;
-  color: #2f5d3a;
-  font-variant-numeric: tabular-nums;
-}
-
-.field-label {
-  font-size: 12px;
-  color: #55534c;
-  letter-spacing: 0.2em;
-  margin-top: 20px;
-}
-
-.radio-row {
-  display: flex;
-  gap: 20px;
-  margin-top: 8px;
-}
-
-.radio-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.radio-dot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 1px solid #1a1a18;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.radio-dot-on {
-  border: 1px solid #2f5d3a;
-}
-
-.radio-inner {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #2f5d3a;
-}
-
-.pay-btn {
-  margin-top: 22px;
-  height: 52px;
-  width: 100%;
-  background: #2f5d3a;
-  color: #fafaf7;
-  font-size: 16px;
-  letter-spacing: 0.3em;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: 3px;
-  cursor: pointer;
-  font-family: inherit;
-}
-
-.pay-btn-disabled {
-  background: #fafaf7;
-  color: #6e6c64;
-  border: 1px solid rgba(26, 26, 24, 0.16);
-  cursor: default;
-}
-
-.pay-progress {
-  margin-top: 8px;
-  height: 2px;
-  background: rgba(26, 26, 24, 0.1);
-  overflow: hidden;
-}
-
-.pay-progress-bar {
-  height: 100%;
-  width: 40%;
-  background: #2f5d3a;
-  animation: pay-progress 650ms ease-out infinite;
-}
-
-@keyframes pay-progress {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(350%);
-  }
-}
-
-.summary {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid rgba(26, 26, 24, 0.16);
-  font-size: 14px;
-  color: #55534c;
-  display: flex;
-  justify-content: space-between;
-}
-
-.summary-num {
-  font-family: "Noto Serif SC", serif;
-  color: #1a1a18;
-  font-variant-numeric: tabular-nums;
-}
-
-.paid-box {
-  padding: 26px 0 8px;
-  border-bottom: 1px solid rgba(26, 26, 24, 0.1);
-}
-
-.paid-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.paid-title {
-  font-size: 15px;
-  color: #2f5d3a;
-  letter-spacing: 0.15em;
-}
-
-.paid-detail {
-  font-size: 14px;
-  color: #55534c;
-  margin-top: 10px;
-  line-height: 1.9;
-}
-
-.paid-amt {
-  font-family: "Noto Serif SC", serif;
-  font-weight: 600;
-  color: #2f5d3a;
-  font-variant-numeric: tabular-nums;
-}
-
-.again-btn {
-  margin-top: 16px;
-  font-size: 14px;
-  color: #1a1a18;
-  border: none;
-  border-bottom: 1px solid #1a1a18;
-  padding: 0 0 2px;
-  cursor: pointer;
-  display: inline-block;
-  background: transparent;
-  font-family: inherit;
+@media (max-width: 1180px) and (min-width: 769px) {
+  .cols { grid-template-columns: 220px minmax(0, 1fr) 330px; gap: 12px; padding: 0 14px; }
+  .big-input { font-size: 44px; }
 }
 </style>

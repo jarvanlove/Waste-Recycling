@@ -8,6 +8,7 @@ export interface CategoryItem {
   sort: number;
   has_refs: boolean;
   child_count: number;
+  unit: string;
 }
 
 export interface CategoriesList {
@@ -23,6 +24,7 @@ export async function createCategory(payload: {
   name: string;
   parent_id?: number | null;
   pricing_type?: "weight" | "unit";
+  unit?: string;
 }): Promise<CategoryItem> {
   const resp = await http.post<CategoryItem>("/categories", payload);
   return resp.data;
@@ -30,7 +32,7 @@ export async function createCategory(payload: {
 
 export async function updateCategory(
   id: number,
-  payload: { name?: string; pricing_type?: "weight" | "unit" },
+  payload: { name?: string; pricing_type?: "weight" | "unit"; unit?: string },
 ): Promise<CategoryItem> {
   const resp = await http.put<CategoryItem>(`/categories/${id}`, payload);
   return resp.data;

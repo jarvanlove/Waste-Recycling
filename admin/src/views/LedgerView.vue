@@ -1199,4 +1199,83 @@ async function submitSale() {
   border: 1px solid #1a1a18;
   color: #1a1a18;
 }
+@media (max-width: 768px) {
+  .ledger-page {
+    padding: 20px 16px 28px;
+  }
+  .module-head {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+  .head-right {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .sum-row {
+    flex-wrap: wrap;
+  }
+  .sum-cell,
+  .sum-cell-first {
+    flex: 1 1 100%;
+    padding: 14px 12px;
+    border-left: none;
+    border-top: 1px solid rgba(26, 26, 24, 0.12);
+  }
+  .sum-cell-first {
+    border-top: none;
+  }
+  .sum-num {
+    font-size: 24px;
+  }
+  .date-inputs {
+    max-width: 100%;
+  }
+  .tr-head {
+    letter-spacing: 0;
+    font-size: 12px;
+  }
+  .tr {
+    align-items: flex-start;
+    padding: 10px 0;
+  }
+  .c-time,
+  .c-type,
+  .c-amt,
+  .c-method {
+    box-sizing: border-box;
+    padding-right: 6px;
+  }
+  .c-time {
+    width: 76px;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .c-type {
+    width: 60px;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .c-memo {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+  .c-amt {
+    width: 90px;
+    font-size: 14px;
+  }
+  .c-method {
+    width: 62px;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .pager {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .modal {
+    width: min(380px, calc(100vw - 32px));
+    box-sizing: border-box;
+  }
+}
 </style>

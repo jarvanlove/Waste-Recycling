@@ -1,5 +1,4 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import ElementPlus from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const SITE = vi.hoisted(() => ({
@@ -12,8 +11,8 @@ const SITE = vi.hoisted(() => ({
 const LIST = vi.hoisted(() => ({
   items: [
     { id: 1, name: "纸类", parent_id: null, pricing_type: "weight", sort: 1, has_refs: false, child_count: 2 },
-    { id: 2, name: "纸板", parent_id: 1, pricing_type: "weight", sort: 1, has_refs: true, child_count: 0 },
-    { id: 3, name: "旧电视", parent_id: 1, pricing_type: "unit", sort: 2, has_refs: false, child_count: 0 },
+    { id: 2, name: "纸板", parent_id: 1, pricing_type: "weight", sort: 1, has_refs: true, child_count: 0, unit: "kg" },
+    { id: 3, name: "旧电视", parent_id: 1, pricing_type: "unit", sort: 2, has_refs: false, child_count: 0, unit: "台" },
     { id: 4, name: "金属", parent_id: null, pricing_type: "weight", sort: 2, has_refs: false, child_count: 0 },
   ],
 }));
@@ -21,6 +20,15 @@ const LIST = vi.hoisted(() => ({
 vi.mock("../../api/settings", () => ({
   fetchSite: vi.fn().mockResolvedValue(SITE),
   saveSite: vi.fn().mockResolvedValue({ ...SITE, name: "验收站" }),
+}));
+
+vi.mock("../../api/llm", () => ({
+  fetchLlmSettings: vi.fn().mockResolvedValue({
+    llm_provider: "minimax", llm_primary_model: "", llm_backup_model: "", llm_auto_refresh: false,
+    minimax_configured: true, deepseek_configured: true,
+  }),
+  saveLlmSettings: vi.fn(),
+  fetchLlmModels: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock("../../api/categories", () => ({
@@ -40,7 +48,7 @@ import { saveSite } from "../../api/settings";
 import SettingsView from "../SettingsView.vue";
 
 function mountView() {
-  return mount(SettingsView, { global: { plugins: [ElementPlus] } });
+  return mount(SettingsView);
 }
 
 describe("SettingsView", () => {
@@ -123,7 +131,7 @@ describe("SettingsView", () => {
     await wrapper.findAll(".modal-box button").find((b) => b.text() === "添加")!.trigger("click");
     await flushPromises();
 
-    expect(createCategory).toHaveBeenCalledWith({ name: "不锈钢", parent_id: 4, pricing_type: "unit" });
+    expect(createCategory).toHaveBeenCalledWith({ name: "不锈钢", parent_id: 4, pricing_type: "unit", unit: "台" });
   });
 
   it("creates a parent when 新建大类 is selected", async () => {
@@ -149,5 +157,50 @@ describe("SettingsView", () => {
 
     expect(deleteCategory).toHaveBeenCalledWith(3);
     expect(wrapper.findAll(".modal-box").length).toBe(0);
+  });
+
+  it("uses uniform cat-op-btn on parent and child rows with red-outlined delete", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.find(".cat-row-ops .cat-op-btn").exists()).toBe(true);
+    expect(wrapper.find(".cat-row-ops .cat-del-btn").exists()).toBe(true);
+    expect(wrapper.find(".c-op .cat-op-btn").exists()).toBe(true);
+    expect(wrapper.find(".c-op .cat-del-btn").exists()).toBe(true);
+  });
+
+  it("locks unit to kg for weight and allows custom listbox unit for unit-priced category", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const rows = wrapper.findAll(".tr");
+    // 按重品类弹窗只读 kg
+    const weightRow = rows.find((r) => r.text().includes("纸板"))!;
+    await weightRow.findAll("button").find((b) => b.text() === "编辑")!.trigger("click");
+    expect(wrapper.find(".unit-readonly").text()).toContain("kg");
+    expect(wrapper.find(".unit-listbox-btn").exists()).toBe(false);
+    await wrapper.findAll(".modal-box button").find((b) => b.text() === "取消")!.trigger("click");
+
+    // 按件品类自绘 listbox 选「个」
+    const unitRow = wrapper.findAll(".tr").find((r) => r.text().includes("旧电视"))!;
+    await unitRow.findAll("button").find((b) => b.text() === "编辑")!.trigger("click");
+    expect(wrapper.find("select").exists()).toBe(false);
+    await wrapper.find(".unit-listbox-btn").trigger("click");
+    const opts = wrapper.findAll('.unit-listbox [role="option"]');
+    expect(opts.length).toBe(5);
+    await opts.find((o) => o.text().includes("个"))!.trigger("click");
+    await wrapper.findAll(".modal-box button").find((b) => b.text() === "保存")!.trigger("click");
+    await flushPromises();
+    expect(updateCategory).toHaveBeenCalledWith(3, { unit: "个" });
+    expect(wrapper.find(".u-banner-ok[role='status']").text()).toContain("品类已更新");
+  });
+
+  it("shows inline error banner (no toast), simplified LLM placeholder and phone dial hint", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find("input[placeholder='仓笑']").setValue("   ");
+    await wrapper.find("button.btn-save").trigger("click");
+    await flushPromises();
+    expect(wrapper.find(".u-banner-err[role='alert']").text()).toContain("站点名称不能为空");
+    expect(wrapper.findAll('input[placeholder="默认（自动选择）"]').length).toBe(2);
+    expect(wrapper.text()).toContain("填后小程序端可一键拨打");
   });
 });

@@ -1,37 +1,42 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { ElMessage } from "element-plus";
-
 import {
   fetchCategories,
   fetchChanges,
-  publishToday,
   saveTodayPrices,
   type CategoriesResponse,
   type CategoryPriceRow,
   type PriceChange,
 } from "../api/prices";
+import { useIsMobile } from "../utils/useMedia";
 
+const isMobile = useIsMobile(768);
 const rows = ref<CategoryPriceRow[]>([]);
-const published = ref(false);
+const drafts = ref<Record<number, string>>({});
 const priceDate = ref("");
+const effectiveDate = ref("");
 const loading = ref(false);
 const loadError = ref(false);
-const publishing = ref(false);
-const records = ref<PriceChange[]>([]);
-
-// 调价弹窗
-const editing = ref<CategoryPriceRow | null>(null);
-const newPrice = ref("");
 const saving = ref(false);
+const records = ref<PriceChange[]>([]);
+const notice = ref<{ kind: "ok" | "err"; text: string } | null>(null);
+const activeGroup = ref("全部");
 
-const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
+function normPriceText(v: string): string {
+  const t = v.trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(t) || Number(t) <= 0) return t;
+  return Number(t).toFixed(2);
+}
 
-const mastDate = computed(() => {
-  if (!priceDate.value) return "";
-  const d = new Date(`${priceDate.value}T00:00:00`);
-  return `${d.getMonth() + 1}月${d.getDate()}日 · 星期${WEEKDAYS[d.getDay()]} · 报价以实际称重日为准`;
-});
+function draftOf(row: CategoryPriceRow): string {
+  return drafts.value[row.category_id] ?? "";
+}
+
+function baseDraft(row: CategoryPriceRow): string {
+  return row.unit_price === null ? "" : Number(row.unit_price).toFixed(2);
+}
+
+const changedRows = computed(() => rows.value.filter((r) => normPriceText(draftOf(r)) !== baseDraft(r)));
 
 const groups = computed(() => {
   const order: string[] = [];
@@ -44,21 +49,42 @@ const groups = computed(() => {
     }
     byParent.get(parent)!.push(row);
   }
-  return order.map((parent_name) => ({ parent_name, items: byParent.get(parent_name)! }));
+  return order
+    .filter((p) => activeGroup.value === "全部" || p === activeGroup.value)
+    .map((parent_name) => ({ parent_name, items: byParent.get(parent_name)! }));
 });
 
-function fmtPrice(p: string | null): string {
-  if (p === null) return "";
-  const n = Number(p);
-  return Number.isInteger(n) ? String(n) : n.toFixed(2);
+const allGroupNames = computed(() => {
+  const set: string[] = [];
+  for (const r of rows.value) {
+    const p = r.parent_name ?? "其他";
+    if (!set.includes(p)) set.push(p);
+  }
+  return set;
+});
+
+function formatMd(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(`${iso}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? iso : `${d.getMonth() + 1}月${d.getDate()}日`;
+}
+
+const effectiveBadge = computed(() => `当前执行 ${formatMd(effectiveDate.value || priceDate.value)} 价目`);
+
+function fmt2(v: string | null | undefined): string {
+  if (v === null || v === undefined || v === "") return "—";
+  const n = Number(v);
+  return Number.isFinite(n) ? n.toFixed(2) : "—";
 }
 
 function deltaOf(row: CategoryPriceRow): { text: string; cls: string } {
-  if (row.unit_price === null || row.prev_price === null) return { text: "—", cls: "delta-flat" };
-  const d = Math.round((Number(row.unit_price) - Number(row.prev_price)) * 100) / 100;
+  const rawDraft = draftOf(row).trim();
+  const cur = rawDraft !== "" && Number.isFinite(Number(rawDraft)) ? Number(rawDraft) : null;
+  if (cur === null || row.prev_price === null || Number(row.prev_price) === 0) return { text: "平", cls: "delta-flat" };
+  const d = Math.round((cur - Number(row.prev_price)) * 100) / 100;
   if (d > 0) return { text: `▲ +${d.toFixed(2)}`, cls: "delta-up" };
   if (d < 0) return { text: `▼ -${Math.abs(d).toFixed(2)}`, cls: "delta-down" };
-  return { text: "— 平", cls: "delta-flat" };
+  return { text: "平", cls: "delta-flat" };
 }
 
 function fmtRecordTime(iso: string): string {
@@ -70,8 +96,11 @@ function fmtRecordTime(iso: string): string {
 
 function applyBody(body: CategoriesResponse) {
   rows.value = body.items;
-  published.value = body.published;
   priceDate.value = body.date;
+  effectiveDate.value = body.effective_date || body.date;
+  const next: Record<number, string> = {};
+  for (const r of body.items) next[r.category_id] = baseDraft(r);
+  drafts.value = next;
 }
 
 async function load() {
@@ -91,55 +120,63 @@ async function loadRecords() {
   try {
     records.value = await fetchChanges();
   } catch {
-    ElMessage.error("调价记录加载失败");
+    notice.value = { kind: "err", text: "调价记录加载失败" };
   }
 }
 
-async function onPublish() {
-  publishing.value = true;
-  try {
-    applyBody(await publishToday());
-    ElMessage.success("今日价目已发布，小程序即时生效");
-  } catch {
-    ElMessage.error("发布失败，请稍后重试");
-  } finally {
-    publishing.value = false;
+function discardChanges() {
+  if (saving.value) return;
+  const next: Record<number, string> = {};
+  for (const r of rows.value) next[r.category_id] = baseDraft(r);
+  drafts.value = next;
+  notice.value = null;
+}
+
+function fillPrevPrices() {
+  if (saving.value) return;
+  const next = { ...drafts.value };
+  let filled = 0;
+  for (const r of rows.value) {
+    if (r.prev_price !== null && r.prev_price !== undefined) {
+      next[r.category_id] = Number(r.prev_price).toFixed(2);
+      filled++;
+    }
   }
+  drafts.value = next;
+  notice.value = {
+    kind: "ok",
+    text: filled > 0
+      ? `已填入昨日价草稿（${filled} 项），确认无误后点「保存全部修改」生效`
+      : "暂无可沿用的昨日价，请手动输入后保存",
+  };
 }
 
-function openEdit(row: CategoryPriceRow) {
-  editing.value = row;
-  newPrice.value = row.unit_price === null ? "" : fmtPrice(row.unit_price);
-}
-
-function closeEdit() {
-  if (!saving.value) editing.value = null;
-}
-
-async function confirmEdit() {
-  if (!editing.value) return;
-  const text = newPrice.value.trim();
-  if (!/^\d+(\.\d{1,2})?$/.test(text) || Number(text) <= 0) {
-    ElMessage.warning("请输入大于 0、最多两位小数的价格");
-    return;
+async function onSaveAll() {
+  if (saving.value || changedRows.value.length === 0) return;
+  for (const r of changedRows.value) {
+    const t = draftOf(r).trim();
+    if (!/^\d+(\.\d{1,2})?$/.test(t) || Number(t) <= 0) {
+      notice.value = { kind: "err", text: `「${r.name}」价格无效：请输入大于 0、最多两位小数的价格` };
+      return;
+    }
   }
   saving.value = true;
+  notice.value = null;
+  const payload = changedRows.value.map((r) => ({
+    category_id: r.category_id,
+    unit_price: Number(draftOf(r).trim()).toFixed(2),
+  }));
   try {
-    const body = await saveTodayPrices([
-      { category_id: editing.value.category_id, unit_price: Number(text).toFixed(2) },
-    ]);
-    applyBody(body);
-    editing.value = null;
-    ElMessage.success("调价已生效");
+    applyBody(await saveTodayPrices(payload));
+    notice.value = { kind: "ok", text: `已保存，小程序端立即生效（本次更新 ${payload.length} 项）` };
     await loadRecords();
-  } catch {
-    ElMessage.error("保存失败，请稍后重试");
+  } catch (err: unknown) {
+    const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+    notice.value = { kind: "err", text: typeof detail === "string" ? detail : "保存失败，请稍后重试" };
   } finally {
     saving.value = false;
   }
 }
-
-defineExpose({ rows, published, records, editing, newPrice, saving });
 
 onMounted(() => {
   load();
@@ -148,96 +185,136 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="prices-page">
-    <!-- 报头式价目头：标题 + 日期 + 徽记一行排开，上下双细线 -->
-    <div class="masthead">
-      <div class="mast-left">
-        <span class="mast-title">今日价目</span>
-        <span class="mast-date">{{ mastDate }}</span>
+  <div class="prices-root">
+    <div class="d-topbar">
+      <div>
+        <div class="d-title">今日价目</div>
+        <div class="d-sub">直接在表格里改价，保存即全员生效（每天自动沿用最近价目，无需再点发布）</div>
       </div>
-      <span class="mast-badge">{{ published ? "已发布" : "待发布" }}</span>
+      <div class="prices-top-ops">
+        <span class="u-badge u-badge-pine effective-badge">{{ effectiveBadge }}</span>
+        <button type="button" class="d-btn d-btn-o prev-btn" :disabled="saving || loading" @click="fillPrevPrices">按昨日价填入</button>
+      </div>
     </div>
 
-    <div class="head-row">
-      <button
-        v-if="!published"
-        class="btn-publish"
-        :disabled="publishing"
-        @click="onPublish"
-      >
-        发布今日价目
-      </button>
-      <button v-else class="btn-publish-done" disabled>已发布</button>
-      <span class="publish-note">
-        {{ published ? "已发布 · 小程序与问一问已生效" : "发布后小程序与问一问即时生效" }}
-      </span>
-    </div>
-
-    <div v-if="loadError" class="state">价目加载失败，请确认后端已启动</div>
-    <div v-else-if="!loading && rows.length === 0" class="state">暂无品类，请先运行种子脚本</div>
-
-    <div v-else class="table" v-loading="loading">
-      <div class="tr-head">
-        <span class="c-name">品类</span>
-        <span class="c-mode">计价方式</span>
-        <span class="c-price">今日价</span>
-        <span class="c-prev">昨日价</span>
-        <span class="c-delta">涨跌 · 较昨日</span>
-        <span class="c-op">操作</span>
+    <div class="prices-body">
+      <div v-if="notice" :class="notice.kind === 'ok' ? 'u-banner-ok' : 'u-banner-err'" :role="notice.kind === 'ok' ? 'status' : 'alert'" class="prices-banner">
+        {{ notice.text }}
       </div>
-      <div v-for="g in groups" :key="g.parent_name">
-        <div class="cat-row">{{ g.parent_name }}</div>
-        <div v-for="row in g.items" :key="row.category_id" class="tr">
-          <span class="c-name">{{ row.name }}</span>
-          <span class="c-mode">{{ row.pricing_type === "unit" ? "按件 / 台" : "按重 / kg" }}</span>
-          <span class="c-price">
-            <span v-if="row.unit_price" class="serif-amt price-now">¥{{ fmtPrice(row.unit_price) }}</span>
-            <span v-else class="unpriced">未定价</span>
-          </span>
-          <span class="c-prev">
-            <span v-if="row.prev_price" class="serif-amt">¥{{ fmtPrice(row.prev_price) }}</span>
-            <span v-else>—</span>
-          </span>
-          <span class="c-delta" :class="deltaOf(row).cls">{{ deltaOf(row).text }}</span>
-          <span class="c-op">
-            <button class="op-btn" :disabled="saving" @click="openEdit(row)">
-              {{ row.unit_price === null ? "定价" : "调价" }}
-            </button>
-          </span>
+
+      <div v-if="isMobile && allGroupNames.length > 1" class="group-chips" role="group" aria-label="品类大类筛选">
+        <button type="button" class="u-chip" :class="{ on: activeGroup === '全部' }" @click="activeGroup = '全部'">全部</button>
+        <button v-for="g in allGroupNames" :key="g" type="button" class="u-chip" :class="{ on: activeGroup === g }" @click="activeGroup = g">{{ g }}</button>
+      </div>
+
+      <div v-if="loadError" class="u-banner-err" role="alert">价目加载失败，请确认后端已启动</div>
+      <div v-else-if="loading" class="loading-hint">正在加载价目…</div>
+      <div v-else-if="rows.length === 0" class="loading-hint">暂无品类，请先到设置页添加品类</div>
+
+      <!-- 桌面表格行内改价 -->
+      <div v-else-if="!isMobile" class="d-card price-table-wrap">
+        <div class="pt-toolbar">
+          <div class="group-chips" role="group" aria-label="品类大类筛选">
+            <button type="button" class="u-chip" :class="{ on: activeGroup === '全部' }" @click="activeGroup = '全部'">全部</button>
+            <button v-for="g in allGroupNames" :key="g" type="button" class="u-chip" :class="{ on: activeGroup === g }" @click="activeGroup = g">{{ g }}</button>
+          </div>
+          <div class="pt-tip">提示：白色框可直接改价，<span class="pt-tip-pine">绿底行</span>为本次待保存修改</div>
+        </div>
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>品类</th>
+              <th>所属大类</th>
+              <th>计价单位</th>
+              <th>今日执行价（元）</th>
+              <th>昨日价</th>
+              <th>涨跌对比</th>
+              <th>状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in groups.flatMap(g => g.items)" :key="row.category_id" :class="{ 'row-mod': normPriceText(draftOf(row)) !== baseDraft(row) }">
+              <td class="td-name">{{ row.name }}</td>
+              <td class="td-muted">{{ row.parent_name || "其他" }}</td>
+              <td><span class="unit-pill">{{ row.unit || (row.pricing_type === "unit" ? "台" : "kg") }}</span><span class="unit-mode">{{ row.pricing_type === "unit" ? "按件" : "称重" }}</span></td>
+              <td class="td-price">
+                <div class="inline-price-box">
+                  <span class="yen">¥</span>
+                  <input
+                    v-model="drafts[row.category_id]"
+                    class="price-inline-input"
+                    type="text"
+                    inputmode="decimal"
+                    placeholder="未定价"
+                    :aria-label="`${row.name} 今日价`"
+                    :disabled="saving"
+                  />
+                </div>
+              </td>
+              <td class="td-prev">{{ row.prev_price === null ? "—" : `¥${fmt2(row.prev_price)}` }}</td>
+              <td><span :class="deltaOf(row).cls">{{ deltaOf(row).text }}</span></td>
+              <td>
+                <span v-if="normPriceText(draftOf(row)) !== baseDraft(row)" class="mod-status">● 已修改待保存</span>
+                <span v-else-if="draftOf(row).trim() === ''" class="td-muted">未定价</span>
+                <span v-else class="unchanged-status">未改动</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 手机卡片行内改价 -->
+      <div v-else class="price-cards">
+        <template v-for="g in groups" :key="g.parent_name">
+          <div class="cat-group-title">{{ g.parent_name }}</div>
+          <div v-for="row in g.items" :key="row.category_id" class="price-card d-card" :class="{ 'row-mod': normPriceText(draftOf(row)) !== baseDraft(row) }">
+            <div class="pc-head">
+              <div>
+                <div class="td-name">{{ row.name }}</div>
+                <div class="d-sub">{{ row.pricing_type === "unit" ? `按件 / ${row.unit || "台"}` : "按重 / kg" }} · 昨日 {{ row.prev_price === null ? "—" : `¥${fmt2(row.prev_price)}` }} <span :class="deltaOf(row).cls">{{ deltaOf(row).text }}</span></div>
+              </div>
+              <span v-if="normPriceText(draftOf(row)) !== baseDraft(row)" class="u-badge u-badge-pine">已修改</span>
+            </div>
+            <div class="inline-price-box pc-box">
+              <span class="yen">¥</span>
+              <input
+                v-model="drafts[row.category_id]"
+                class="price-inline-input"
+                type="text"
+                inputmode="decimal"
+                placeholder="未定价，请输入"
+                :aria-label="`${row.name} 今日价`"
+                :disabled="saving"
+              />
+              <span class="per-unit">/{{ row.unit || "kg" }}</span>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <!-- 底部吸底批量保存条 -->
+      <div v-if="rows.length > 0" class="save-bar">
+        <div class="save-bar-info">
+          <template v-if="changedRows.length > 0">
+            已修改 <b>{{ changedRows.length }}</b> 项：{{ changedRows.slice(0, 4).map(r => r.name).join("、") }}<template v-if="changedRows.length > 4"> 等</template>
+          </template>
+          <template v-else>共 {{ rows.length }} 个品类 · 改价未保存前不会对外生效</template>
+        </div>
+        <div class="save-bar-btns">
+          <button type="button" class="d-btn d-btn-o discard-btn" :disabled="saving || changedRows.length === 0" @click="discardChanges">放弃修改</button>
+          <button type="button" class="d-btn d-btn-p save-all-btn" :disabled="saving || changedRows.length === 0" @click="onSaveAll">
+            {{ saving ? "保存中…" : `保存全部修改（${changedRows.length}）` }}
+          </button>
         </div>
       </div>
-    </div>
 
-    <div class="record-head">调价记录</div>
-    <div v-if="records.length === 0" class="record-empty">暂无调价记录</div>
-    <div v-for="(r, i) in records" :key="i" class="record-row">
-      <span class="record-time">{{ fmtRecordTime(r.changed_at) }}</span>
-      <span>{{ r.category_name }}</span>
-      <span class="serif-amt record-change">¥{{ fmtPrice(r.old_price) }} → ¥{{ fmtPrice(r.new_price) }}</span>
-    </div>
-
-    <!-- 调价弹窗 -->
-    <div v-if="editing" class="modal-overlay" @click="closeEdit">
-      <div class="modal-box" @click.stop>
-        <div class="modal-title">{{ editing.unit_price === null ? "定价" : "调价" }} · {{ editing.name }}</div>
-        <div class="modal-label">当前今日价</div>
-        <div class="modal-current serif-amt">
-          {{ editing.unit_price === null ? "未定价" : `¥ ${fmtPrice(editing.unit_price)} / ${editing.unit}` }}
-        </div>
-        <div class="modal-label">新价格（¥ / {{ editing.pricing_type === "unit" ? "台" : "kg" }}）</div>
-        <input
-          v-model="newPrice"
-          class="price-input serif-amt"
-          type="text"
-          inputmode="decimal"
-          placeholder="0.00"
-          :disabled="saving"
-          @keyup.enter="confirmEdit"
-        />
-        <div class="modal-note">确认后即时生效，小程序与问一问同步更新</div>
-        <div class="modal-btn-row">
-          <button class="modal-btn modal-btn-ok" :disabled="saving" @click="confirmEdit">确认调价</button>
-          <button class="modal-btn modal-btn-cancel" :disabled="saving" @click="closeEdit">取消</button>
+      <div class="record-card d-card">
+        <div class="record-head">调价记录</div>
+        <div v-if="records.length === 0" class="record-empty">暂无调价记录</div>
+        <div v-for="(r, i) in records" :key="i" class="record-row">
+          <span class="record-time">{{ fmtRecordTime(r.changed_at) }}</span>
+          <span class="record-cat">{{ r.category_name }}</span>
+          <span class="record-change">¥{{ fmt2(r.old_price) }} → ¥{{ fmt2(r.new_price) }}</span>
         </div>
       </div>
     </div>
@@ -245,361 +322,82 @@ onMounted(() => {
 </template>
 
 <style scoped>
-/* 与原型 dir-1-admin 价目表模块一致：报头双细线 / 分组细线表 / 衬线金额 */
-.prices-page {
-  background: var(--paper);
-  min-height: 100%;
-  padding: 28px 32px 36px;
-  color: var(--ink);
-}
+.prices-root { background: var(--board); min-height: 100%; }
+.prices-top-ops { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.effective-badge { padding: 7px 12px; font-size: 13px; }
+.prev-btn { min-height: 38px; height: 38px; }
+.prices-body { padding: 18px 24px 28px; }
+.prices-banner { margin-bottom: 14px; }
 
-.masthead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-top: 20px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--ink);
-}
+.group-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.u-chip.on, .u-chip.u-chip-solid { background: var(--pine); color: #fff; border-color: var(--pine); }
+.loading-hint { padding: 28px 0; font-size: 14px; color: var(--ink-3); }
 
-.mast-left {
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-}
+.price-table-wrap { overflow-x: auto; padding-bottom: 4px; }
+.pt-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px 12px; flex-wrap: wrap; }
+.pt-toolbar .group-chips { margin-bottom: 0; }
+.pt-tip { font-size: 12px; color: var(--ink-3); }
+.pt-tip-pine { color: var(--pine); font-weight: 600; }
+.unit-pill { display: inline-block; background: var(--surface-soft); border-radius: 6px; padding: 2px 8px; font-size: 12px; color: var(--ink-2); margin-right: 6px; }
+.unit-mode { font-size: 12px; color: var(--ink-3); }
+.mod-status { color: var(--pine); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.unchanged-status { color: var(--ink-3); font-size: 12px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tbl th { text-align: left; font-size: 12px; font-weight: 600; color: var(--ink-3); padding: 14px 16px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.th-price { text-align: left; }
+.group-tr td { background: var(--surface-soft); font-size: 12px; font-weight: 600; color: var(--ink-3); padding: 7px 16px; }
+.tbl td { padding: 10px 16px; border-bottom: 1px solid var(--line-soft); }
+.tbl tr:last-child td { border-bottom: none; }
+tr.row-mod td { background: var(--pine-tint); }
+.td-name { font-weight: 600; }
+.td-muted { color: var(--ink-3); font-size: 13px; white-space: nowrap; }
+.td-prev { color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-.mast-title {
-  font-size: 20px;
-  font-weight: 400;
-  letter-spacing: 0.12em;
-}
+.inline-price-box { display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid var(--hairline); border-radius: 10px; padding: 0 10px; height: 40px; min-width: 168px; }
+tr.row-mod .inline-price-box { border-color: var(--pine); box-shadow: 0 0 0 2px rgba(47, 93, 58, 0.1); }
+.inline-price-box:focus-within { border-color: var(--pine); box-shadow: 0 0 0 3px rgba(47, 93, 58, 0.12); }
+.yen { color: var(--ink-2); font-weight: 600; }
+.price-inline-input { border: none; outline: none; background: transparent; width: 110px; min-width: 0; font-size: 17px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; height: 100%; }
+.per-unit { font-size: 12px; color: var(--ink-3); }
 
-.mast-date {
-  font-size: 13px;
-  color: var(--ink-soft);
-  letter-spacing: 0.08em;
-}
+.delta-up { color: var(--pine); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.delta-down { color: var(--ochre); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.delta-flat { color: var(--ink-3); font-size: 13px; }
+.price-card .d-sub > span { margin-left: 4px; }
 
-.mast-badge {
-  display: inline-flex;
-  align-items: center;
-  height: 28px;
-  padding: 0 12px;
-  border: 1px solid var(--hairline);
-  font-size: 12px;
-  color: var(--ink-soft);
-  letter-spacing: 0.2em;
-  border-radius: var(--radius-pill);
+.save-bar {
+  position: sticky; bottom: 12px; z-index: 12;
+  margin-top: 12px;
+  background: rgba(255, 255, 255, 0.98); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(26, 26, 24, 0.10);
+  padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
 }
+.save-bar-info { font-size: 13px; color: var(--ink-2); min-width: 0; }
+.save-bar-info b { color: var(--pine); font-size: 16px; }
+.save-bar-btns { display: flex; gap: 10px; flex-wrap: wrap; }
 
-.head-row {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  margin-top: 20px;
-}
+.record-card { margin-top: 22px; padding: 16px 18px; }
+.record-head { font-size: 15px; font-weight: 700; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.record-empty { padding: 12px 0; font-size: 13px; color: var(--ink-3); }
+.record-row { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); font-size: 14px; flex-wrap: wrap; }
+.record-row:last-child { border-bottom: none; }
+.record-time { color: var(--ink-3); font-size: 12px; width: 92px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.record-cat { font-weight: 600; }
+.record-change { color: var(--pine); font-weight: 600; font-variant-numeric: tabular-nums; }
 
-.btn-publish {
-  height: 44px;
-  padding: 0 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--pine);
-  color: var(--paper);
-  border: none;
-  font-size: 14px;
-  letter-spacing: 0.15em;
-  flex-shrink: 0;
-  border-radius: var(--radius-control);
-  cursor: pointer;
-  transition: filter 100ms ease-out;
-}
+.price-cards { display: flex; flex-direction: column; gap: 10px; }
+.cat-group-title { font-size: 12px; font-weight: 700; color: var(--ink-3); margin-top: 4px; }
+.price-card { padding: 12px 14px; }
+.price-card.row-mod { background: var(--pine-tint); border-color: rgba(47, 93, 58, 0.3); }
+.pc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.pc-box { width: 100%; box-sizing: border-box; }
+.pc-box .price-inline-input { flex: 1; }
 
-.btn-publish:active {
-  filter: brightness(0.92);
-}
-
-.btn-publish:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.btn-publish-done {
-  height: 44px;
-  padding: 0 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--hairline);
-  background: transparent;
-  color: var(--ink-soft);
-  font-size: 14px;
-  letter-spacing: 0.15em;
-  flex-shrink: 0;
-  border-radius: var(--radius-control);
-  cursor: default;
-}
-
-.publish-note {
-  font-size: 14px;
-  color: var(--ink-soft);
-}
-
-.state {
-  margin-top: 40px;
-  font-size: 14px;
-  color: var(--ink-soft);
-}
-
-.table {
-  margin-top: 24px;
-}
-
-.tr-head {
-  display: flex;
-  align-items: baseline;
-  padding: 0 0 10px;
-  border-bottom: 1px solid var(--ink);
-  font-size: 12px;
-  color: var(--ink-soft);
-  letter-spacing: 0.15em;
-}
-
-.cat-row {
-  font-size: 12px;
-  color: var(--ink-soft);
-  letter-spacing: 0.25em;
-  padding: 18px 0 6px;
-}
-
-.tr {
-  display: flex;
-  align-items: center;
-  min-height: 56px;
-  border-bottom: 1px solid var(--hairline-soft);
-  font-size: 14px;
-}
-
-.c-name {
-  flex: 2;
-  min-width: 0;
-}
-
-.c-mode {
-  flex: 1;
-  color: var(--ink-soft);
-  font-size: 14px;
-}
-
-.c-price {
-  flex: 1;
-  text-align: right;
-}
-
-.price-now {
-  font-weight: 600;
-  font-size: 16px;
-}
-
-.unpriced {
-  color: var(--ink-soft);
-}
-
-.c-prev {
-  flex: 1;
-  color: var(--ink-soft);
-  text-align: right;
-}
-
-.c-delta {
-  flex: 1;
-  font-size: 14px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.delta-up {
-  color: var(--pine);
-}
-
-.delta-down {
-  color: var(--ink);
-}
-
-.delta-flat {
-  color: var(--ink-soft);
-}
-
-.c-op {
-  width: 96px;
-  flex-shrink: 0;
-  display: flex;
-  justify-content: flex-end;
-}
-
-.op-btn {
-  height: 44px;
-  padding: 0 18px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--ink);
-  color: var(--ink);
-  font-size: 14px;
-  letter-spacing: 0.1em;
-  background: transparent;
-  border-radius: var(--radius-control);
-  cursor: pointer;
-  transition: color 40ms ease-out, background-color 100ms ease-out, border-color 40ms ease-out;
-}
-
-.op-btn:active {
-  background: var(--ink);
-  color: var(--paper);
-}
-
-.op-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.record-head {
-  font-size: 12px;
-  color: var(--ink-soft);
-  letter-spacing: 0.25em;
-  margin-top: 34px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--ink);
-}
-
-.record-empty {
-  padding: 12px 0;
-  font-size: 14px;
-  color: var(--ink-soft);
-}
-
-.record-row {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--hairline-soft);
-  font-size: 14px;
-}
-
-.record-time {
-  color: var(--ink-soft);
-  font-size: 12px;
-  width: 96px;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.record-change {
-  color: var(--ink);
-}
-
-/* 调价弹窗：原型 AdminModal —— 纸白底、墨线框、R2 */
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(26, 26, 24, 0.32);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 200;
-}
-
-.modal-box {
-  width: 400px;
-  background: var(--paper);
-  border: 1px solid var(--ink);
-  padding: 24px 28px 28px;
-  border-radius: var(--radius-panel);
-}
-
-.modal-title {
-  font-size: 16px;
-  font-weight: 400;
-  letter-spacing: 0.12em;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--ink);
-}
-
-.modal-label {
-  font-size: 12px;
-  color: var(--ink-soft);
-  letter-spacing: 0.2em;
-  margin-top: 20px;
-}
-
-.modal-current {
-  font-size: 22px;
-  margin-top: 6px;
-}
-
-.price-input {
-  width: 100%;
-  border: none;
-  border-bottom: 1px solid var(--hairline);
-  background: transparent;
-  font-size: 22px;
-  padding: 6px 0;
-  color: var(--ink);
-  margin-top: 2px;
-  border-radius: var(--radius-control);
-  outline: none;
-  box-sizing: border-box;
-}
-
-.price-input:focus {
-  border-bottom-color: var(--ink);
-}
-
-.modal-note {
-  font-size: 12px;
-  color: var(--ink-soft);
-  margin-top: 10px;
-}
-
-.modal-btn-row {
-  display: flex;
-  gap: 12px;
-  margin-top: 28px;
-}
-
-.modal-btn {
-  flex: 1;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  letter-spacing: 0.2em;
-  background: transparent;
-  border-radius: var(--radius-control);
-  cursor: pointer;
-}
-
-.modal-btn-ok {
-  border: 1px solid var(--pine);
-  background: var(--pine);
-  color: var(--paper);
-  transition: filter 100ms ease-out;
-}
-
-.modal-btn-ok:active {
-  filter: brightness(0.92);
-}
-
-.modal-btn-cancel {
-  border: 1px solid var(--ink);
-  color: var(--ink);
-}
-
-.modal-btn:disabled {
-  opacity: 0.6;
-  cursor: default;
+@media (max-width: 768px) {
+  .prices-body { padding: 12px; }
+  .save-bar { bottom: 6px; padding: 10px 12px; }
+  .save-bar-btns { width: 100%; }
+  .save-bar-btns .discard-btn { flex: 1; }
+  .save-bar-btns .save-all-btn { flex: 2; }
 }
 </style>

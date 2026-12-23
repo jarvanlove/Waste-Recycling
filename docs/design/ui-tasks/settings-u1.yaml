@@ -2,9 +2,9 @@ schema_version: 1
 id: settings-u1
 title: 设置页：品类管理（dir-1-admin 模块五原型）+ 站点信息表单（站长账号改造，三项偏差登记 UI_CONTRACT）
 ui_level: U1
-stage: verification
+stage: closed
 created_at: '2026-12-08T14:36:20+08:00'
-updated_at: '2026-12-08T14:40:54+08:00'
+updated_at: '2026-12-23T14:49:06+08:00'
 scope:
   routes: []
   states:
@@ -16,9 +16,11 @@ scope:
   - 1440x900
   - 390x844
 design_authority:
-  owner: TODO
-  sources: []
-  approved_direction: ''
+  owner: 用户本人
+  sources:
+  - design-demos/polish-v1/admin.html
+  - design-demos/direction-approved.md
+  approved_direction: dir-1-liubai-trust
 visual_direction:
   id: dir-1-liubai-trust
   name: 留白信任
@@ -40,21 +42,19 @@ constraints:
 approvals:
   visual_direction: not_required
   design_rfc: not_required
-  release: pending
+  release: approved
 evidence:
   screenshots:
-  - qa/settings/impl-settings.png
-  - qa/settings/proto-settings.png
-  visual_qa_report: docs/design/qa/settings-u1.md
+  - docs/design/qa/settings-u1/s1-settings-top.png
+  - docs/design/qa/settings-u1/s2-settings-unit-listbox.png
+  - docs/design/qa/settings-u1/s1m-settings-390.png
+  visual_qa_report: docs/design/qa/settings-u1/visual-qa.md
   accessibility_reports:
-  - qa/settings/accessibility.md
+  - docs/design/qa/settings-u1/accessibility.md
   notes:
-  - at: '2026-12-08T14:40:53+08:00'
-    note: 实现截图：uvicorn 8000 + vite 5173 真数据态
-  - at: '2026-12-08T14:40:54+08:00'
-    note: 原型截图：dir-1-admin.html 模块五（Playwright 点导航「设置」）
-  - at: '2026-12-08T14:40:54+08:00'
-    note: visual-qa + accessibility 归档；三项偏差已登记 UI_CONTRACT
+  - at: '2026-12-23T14:49:05+08:00'
+    note: 0.24.0 按批准 Golden（polish-v1 admin.html）落地；隔离临时库+真实后端+Playwright 实拍，vitest
+      103 全绿、build 通过、全部 390 页面 scrollWidth=390
 requirements:
   requires_ui_contract: true
   requires_direction_approval: false

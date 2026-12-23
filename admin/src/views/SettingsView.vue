@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { ElMessage } from "element-plus";
-
+/* 自绘内联状态条替代第三方 Toast（常驻到下一次操作，便于读屏与核对） */
+const notice = ref<{ kind: "ok" | "warn" | "err"; text: string } | null>(null);
+function showNotice(kind: "ok" | "warn" | "err", text: string) {
+  notice.value = { kind, text };
+}
+const ElMessage = {
+  success: (t: string) => showNotice("ok", t),
+  error: (t: string) => showNotice("err", t),
+  warning: (t: string) => showNotice("warn", t),
+};
 import {
   createCategory,
   deleteCategory,
@@ -208,12 +216,47 @@ function errText(e: unknown): string {
 const editing = ref<CategoryItem | null>(null);
 const eName = ref("");
 const eMode = ref<"weight" | "unit">("weight");
+const eUnit = ref("kg");
+const eUnitOpen = ref(false);
 const eSaving = ref(false);
+const UNIT_PRESETS = ["台", "个", "件", "只", "捆"];
+
+function displayUnit(item: CategoryItem): string {
+  return item.unit || (item.pricing_type === "unit" ? "台" : "kg");
+}
 
 function openEdit(item: CategoryItem) {
   editing.value = item;
   eName.value = item.name;
   eMode.value = item.pricing_type;
+  eUnit.value = displayUnit(item);
+  eUnitOpen.value = false;
+}
+
+function onEditModeSwitch(mode: "weight" | "unit") {
+  eMode.value = mode;
+  eUnit.value = mode === "weight" ? "kg" : (eUnit.value === "kg" ? "台" : eUnit.value);
+  eUnitOpen.value = false;
+}
+
+function pickUnitOption(target: "edit" | "add", u: string) {
+  if (target === "edit") {
+    eUnit.value = u;
+    eUnitOpen.value = false;
+  } else {
+    aUnit.value = u;
+    aUnitOpen.value = false;
+  }
+}
+
+function onUnitListboxKey(e: KeyboardEvent, target: "edit" | "add") {
+  const isOpen = target === "edit" ? eUnitOpen : aUnitOpen;
+  if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    isOpen.value = true;
+    return;
+  }
+  if (e.key === "Escape") isOpen.value = false;
 }
 
 function closeEdit() {
@@ -231,10 +274,22 @@ async function confirmEdit() {
     ElMessage.warning("品类名称过长（上限 20 字）");
     return;
   }
-  const payload: { name?: string; pricing_type?: "weight" | "unit" } = {};
+  let unitTrim = "";
+  if (isLeafUnitTarget(editing.value)) {
+    unitTrim = eMode.value === "weight" ? "kg" : eUnit.value.trim();
+    if (!unitTrim || unitTrim.length > 4) {
+      ElMessage.warning("按件计价单位需为 1–4 个字，如 台、个、件、只、捆");
+      return;
+    }
+  }
+  const payload: { name?: string; pricing_type?: "weight" | "unit"; unit?: string } = {};
   if (name !== editing.value.name) payload.name = name;
   const isLeaf = editing.value.parent_id !== null;
-  if (isLeaf && eMode.value !== editing.value.pricing_type) payload.pricing_type = eMode.value;
+  const modeChanged = isLeaf && eMode.value !== editing.value.pricing_type;
+  if (modeChanged) payload.pricing_type = eMode.value;
+  if (isLeaf) {
+    if (eMode.value === "unit" && (unitTrim !== displayUnit(editing.value) || modeChanged)) payload.unit = unitTrim;
+  }
   if (Object.keys(payload).length === 0) {
     editing.value = null;
     return;
@@ -262,13 +317,21 @@ const aName = ref("");
 const aCat = ref<number | "new">("new");
 const aParentName = ref("");
 const aMode = ref<"weight" | "unit">("weight");
+const aUnit = ref("台");
+const aUnitOpen = ref(false);
 const aSaving = ref(false);
+
+function isLeafUnitTarget(item: CategoryItem | null): boolean {
+  return item !== null && item.parent_id !== null;
+}
 
 function openAdd() {
   aName.value = "";
   aCat.value = parents.value.length ? parents.value[0].id : "new";
   aParentName.value = "";
   aMode.value = "weight";
+  aUnit.value = "台";
+  aUnitOpen.value = false;
   adding.value = true;
 }
 
@@ -296,12 +359,24 @@ async function confirmAdd() {
     ElMessage.warning("品类名称过长（上限 20 字）");
     return;
   }
+  if (aCat.value !== "new" && aMode.value === "unit") {
+    const u = aUnit.value.trim();
+    if (!u || u.length > 4) {
+      ElMessage.warning("按件计价单位需为 1–4 个字，如 台、个、件、只、捆");
+      return;
+    }
+  }
   aSaving.value = true;
   try {
     if (aCat.value === "new") {
       await createCategory({ name: parentName });
     } else {
-      await createCategory({ name, parent_id: aCat.value, pricing_type: aMode.value });
+      await createCategory({
+        name,
+        parent_id: aCat.value,
+        pricing_type: aMode.value,
+        unit: aMode.value === "weight" ? "kg" : aUnit.value.trim(),
+      });
     }
     try {
       applyList(await fetchCategoryList());
@@ -370,20 +445,25 @@ onMounted(() => {
   <div class="settings-page">
     <div class="module-head">
       <span class="module-title">设置</span>
-      <span class="module-note">站点信息与品类维护</span>
+      <span class="module-note">站点信息、品类单位与问一问引擎</span>
+    </div>
+
+    <div v-if="notice" :class="notice.kind === 'ok' ? 'u-banner-ok' : 'u-banner-err'" :role="notice.kind === 'ok' ? 'status' : 'alert'" class="settings-banner">
+      {{ notice.text }}
     </div>
 
     <!-- 品类管理（原型模块五：分组细线表 + modeTag + 添加品类） -->
     <div class="section-head">品类管理</div>
     <div v-if="catLoadError" class="state">品类加载失败，请确认后端已启动</div>
-    <div v-else class="cat-table" v-loading="catLoading">
+    <div v-else class="cat-table">
+      <div v-if="catLoading" class="loading-row">品类加载中…</div>
       <template v-for="(g, gi) in groups" :key="g.parent ? g.parent.id : `orphan-${gi}`">
         <div class="cat-row">
           <span>{{ g.parent ? g.parent.name : "未分组" }}</span>
           <span v-if="g.parent" class="cat-row-ops">
-            <button class="mini-btn" @click="openEdit(g.parent)">编辑</button>
+            <button class="cat-op-btn" @click="openEdit(g.parent)">编辑</button>
             <button
-              class="mini-btn mini-btn-danger"
+              class="cat-op-btn cat-del-btn"
               :disabled="g.parent.has_refs"
               :title="delTip(g.parent) || '删除该大类'"
               @click="openDelete(g.parent)"
@@ -393,12 +473,12 @@ onMounted(() => {
         <div v-for="item in g.children" :key="item.id" class="tr">
           <span class="c-name">{{ item.name }}</span>
           <span class="c-mode">
-            <span class="mode-tag">{{ item.pricing_type === "unit" ? "按件" : "按重" }}</span>
+            <span class="mode-tag">{{ item.pricing_type === "unit" ? "按件" : "按重" }} · {{ displayUnit(item) }}</span>
           </span>
           <span class="c-op">
-            <button class="op-btn" @click="openEdit(item)">编辑</button>
+            <button class="cat-op-btn" @click="openEdit(item)">编辑</button>
             <button
-              class="op-btn op-btn-danger"
+              class="cat-op-btn cat-del-btn"
               :disabled="item.has_refs"
               :title="delTip(item) || '删除该品类'"
               @click="openDelete(item)"
@@ -426,10 +506,13 @@ onMounted(() => {
         <span class="site-label">站点地址</span>
         <input v-model="site.addr" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="青山区 建设一路 128 号" />
       </label>
-      <label class="site-row">
-        <span class="site-label">联系电话</span>
-        <input v-model="site.phone" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="选填" />
-      </label>
+      <div class="site-field-block">
+        <label class="site-row">
+          <span class="site-label">联系电话</span>
+          <input v-model="site.phone" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="选填，如 027-86881234 或手机号" />
+        </label>
+        <div class="field-help phone-hint">填后小程序端可一键拨打，请填写有效座机或 11 位手机号</div>
+      </div>
       <div class="site-actions">
         <button class="btn-save" :disabled="!siteLoaded || siteSaving" @click="onSaveSite">
           {{ siteSaving ? "保存中…" : "保存站点信息" }}
@@ -473,9 +556,10 @@ onMounted(() => {
           v-model="llm.llm_primary_model"
           class="site-input"
           :disabled="llm.llm_provider === 'rule' || llmSaving"
-          placeholder="留空 = 主方默认最新"
+          placeholder="默认（自动选择）"
         />
       </label>
+      <div class="field-help model-help">留空则由服务端按供应商自动选择当前默认模型</div>
       <div v-if="(suggestMap[llm.llm_provider] ?? []).length" class="chip-row">
         <button
           v-for="m in suggestMap[llm.llm_provider] ?? []"
@@ -490,9 +574,10 @@ onMounted(() => {
           v-model="llm.llm_backup_model"
           class="site-input"
           :disabled="llm.llm_provider === 'rule' || llmSaving"
-          placeholder="留空 = 备方默认最新"
+          placeholder="默认（自动选择）"
         />
       </label>
+      <div class="field-help model-help">主用模型超时或不可达时自动切换到备用模型</div>
       <div v-if="(suggestMap[otherProvider] ?? []).length" class="chip-row">
         <button
           v-for="m in suggestMap[otherProvider] ?? []"
@@ -502,7 +587,7 @@ onMounted(() => {
         >{{ m }}</button>
       </div>
       <div class="site-row">
-        <span class="site-label">自动跟随最新</span>
+        <span class="site-label label-nowrap">自动跟随最新</span>
         <label class="switch-row">
           <input
             v-model="llm.llm_auto_refresh"
@@ -523,7 +608,7 @@ onMounted(() => {
         </span>
       </div>
       <div class="site-actions">
-        <button class="mini-btn" :disabled="suggestLoading" @click="onRefreshModels">
+        <button class="mini-btn llm-refresh-btn" :disabled="suggestLoading" @click="onRefreshModels">
           {{ suggestLoading ? "获取中…" : "刷新可选模型" }}
         </button>
         <button class="btn-save" :disabled="llmSaving" @click="onSaveLlm">
@@ -544,21 +629,63 @@ onMounted(() => {
           <div class="modal-label">计价方式</div>
           <div class="radio-row">
             <label class="radio-item">
-              <input v-model="eMode" type="radio" class="radio-native" name="edit-mode" value="weight" :disabled="eSaving" />
+              <input :checked="eMode === 'weight'" type="radio" class="radio-native" name="edit-mode" value="weight" :disabled="eSaving" @change="onEditModeSwitch('weight')" />
               <span class="radio-dot" :class="{ 'radio-dot-on': eMode === 'weight' }">
                 <span v-if="eMode === 'weight'" class="radio-inner"></span>
               </span>
               <span>按重（kg）</span>
             </label>
             <label class="radio-item">
-              <input v-model="eMode" type="radio" class="radio-native" name="edit-mode" value="unit" :disabled="eSaving" />
+              <input :checked="eMode === 'unit'" type="radio" class="radio-native" name="edit-mode" value="unit" :disabled="eSaving" @change="onEditModeSwitch('unit')" />
               <span class="radio-dot" :class="{ 'radio-dot-on': eMode === 'unit' }">
                 <span v-if="eMode === 'unit'" class="radio-inner"></span>
               </span>
               <span>按件（台）</span>
             </label>
           </div>
-          <div class="modal-note">修改计价方式会同步更新今日价目的计量单位，历史记录不变</div>
+          <div class="modal-label">计量单位</div>
+          <div v-if="eMode === 'weight'" class="unit-readonly">kg（按重计价固定为公斤）</div>
+          <div v-else class="unit-picker">
+            <div class="unit-listbox-wrap">
+              <button
+                type="button"
+                class="unit-listbox-btn"
+                aria-haspopup="listbox"
+                :aria-expanded="eUnitOpen"
+                aria-label="选择计价单位"
+                :disabled="eSaving"
+                @click="eUnitOpen = !eUnitOpen"
+                @keydown="onUnitListboxKey($event, 'edit')"
+              >
+                <span>当前单位：<b>{{ eUnit }}</b></span>
+                <span class="unit-caret">▾</span>
+              </button>
+              <ul v-if="eUnitOpen" class="unit-listbox" role="listbox" aria-label="计价单位选项">
+                <li
+                  v-for="u in UNIT_PRESETS"
+                  :key="u"
+                  role="option"
+                  :aria-selected="eUnit === u"
+                  class="unit-option"
+                  :class="{ 'unit-option-on': eUnit === u }"
+                  tabindex="0"
+                  @click="pickUnitOption('edit', u)"
+                  @keydown.enter.prevent="pickUnitOption('edit', u)"
+                  @keydown.space.prevent="pickUnitOption('edit', u)"
+                >{{ u }}<span v-if="eUnit === u" class="unit-check">✓</span></li>
+              </ul>
+            </div>
+            <input
+              v-model="eUnit"
+              class="unit-custom-input"
+              type="text"
+              maxlength="4"
+              placeholder="或自填单位（≤4 字）"
+              aria-label="自填计价单位"
+              :disabled="eSaving"
+            />
+          </div>
+          <div class="modal-note">修改计价方式或单位会同步今日价目，历史单据快照不变</div>
         </template>
         <div class="modal-btn-row">
           <button class="modal-btn modal-btn-ok" :disabled="eSaving" @click="confirmEdit">保存</button>
@@ -606,13 +733,47 @@ onMounted(() => {
               <span>按重（kg）</span>
             </label>
             <label class="radio-item">
-              <input v-model="aMode" type="radio" class="radio-native" name="add-mode" value="unit" :disabled="aSaving" />
+              <input v-model="aMode" type="radio" class="radio-native" name="add-mode" value="unit" :disabled="aSaving" @change="aUnitOpen = false" />
               <span class="radio-dot" :class="{ 'radio-dot-on': aMode === 'unit' }">
                 <span v-if="aMode === 'unit'" class="radio-inner"></span>
               </span>
-              <span>按件（台）</span>
+              <span>按件（台/个…）</span>
             </label>
           </div>
+          <template v-if="aMode === 'unit'">
+            <div class="modal-label">计量单位</div>
+            <div class="unit-picker">
+              <div class="unit-listbox-wrap">
+                <button
+                  type="button"
+                  class="unit-listbox-btn"
+                  aria-haspopup="listbox"
+                  :aria-expanded="aUnitOpen"
+                  aria-label="选择新分类计价单位"
+                  :disabled="aSaving"
+                  @click="aUnitOpen = !aUnitOpen"
+                  @keydown="onUnitListboxKey($event, 'add')"
+                >
+                  <span>当前单位：<b>{{ aUnit }}</b></span>
+                  <span class="unit-caret">▾</span>
+                </button>
+                <ul v-if="aUnitOpen" class="unit-listbox" role="listbox" aria-label="新分类计价单位选项">
+                  <li
+                    v-for="u in UNIT_PRESETS"
+                    :key="u"
+                    role="option"
+                    :aria-selected="aUnit === u"
+                    class="unit-option"
+                    :class="{ 'unit-option-on': aUnit === u }"
+                    tabindex="0"
+                    @click="pickUnitOption('add', u)"
+                    @keydown.enter.prevent="pickUnitOption('add', u)"
+                  >{{ u }}<span v-if="aUnit === u" class="unit-check">✓</span></li>
+                </ul>
+              </div>
+              <input v-model="aUnit" class="unit-custom-input" type="text" maxlength="4" placeholder="或自填（≤4 字）" aria-label="自填新分类单位" :disabled="aSaving" />
+            </div>
+          </template>
         </template>
         <div class="modal-btn-row">
           <button class="modal-btn modal-btn-ok" :disabled="aSaving" @click="confirmAdd">添加</button>
@@ -640,9 +801,107 @@ onMounted(() => {
 .settings-page {
   background: var(--paper);
   min-height: 100%;
-  padding: 28px 32px 36px;
+  padding: 24px 28px 40px;
   color: var(--ink);
 }
+
+.settings-banner { margin-top: 16px; }
+.loading-row { padding: 14px 0; font-size: 13px; color: var(--ink-3); }
+
+.cat-op-btn {
+  height: 36px;
+  min-width: 64px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  font-size: 13px;
+  border-radius: 9px;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.cat-op-btn:hover:not(:disabled) { border-color: var(--ink-3); }
+.cat-op-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.cat-del-btn {
+  border-color: rgba(168, 55, 43, 0.55);
+  color: var(--danger);
+  background: #fff;
+}
+.cat-del-btn:disabled { border-color: rgba(168, 55, 43, 0.3); color: var(--danger); }
+
+.unit-picker { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.unit-listbox-wrap { position: relative; }
+.unit-listbox-btn {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  cursor: pointer;
+}
+.unit-listbox-btn:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
+.unit-caret { color: var(--ink-3); }
+.unit-listbox {
+  position: absolute;
+  top: 44px;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(26, 26, 24, 0.12);
+}
+.unit-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.unit-option:hover, .unit-option:focus-visible { background: var(--surface-soft); outline: none; }
+.unit-option-on { background: var(--pine-tint); color: var(--pine); font-weight: 600; }
+.unit-check { font-weight: 700; }
+.unit-custom-input {
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 13px;
+  color: var(--ink);
+  background: #fff;
+  outline: none;
+}
+.unit-custom-input:focus { border-color: var(--pine); }
+.unit-readonly {
+  margin-top: 6px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: var(--surface-soft);
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.field-help { font-size: 12px; color: var(--ink-3); line-height: 1.5; }
+.model-help { margin: -4px 0 8px 96px; }
+.phone-hint { padding-bottom: 8px; }
+.label-nowrap { width: 104px; white-space: nowrap; }
+.mini-btn.llm-refresh-btn { height: 44px; padding: 0 20px; font-size: 14px; border-radius: var(--radius-control); border-color: var(--line); color: var(--ink); background: #fff; letter-spacing: 0.04em; }
 
 .module-head {
   display: flex;
@@ -719,7 +978,7 @@ onMounted(() => {
 }
 
 .c-mode {
-  width: 110px;
+  width: 140px;
   flex-shrink: 0;
 }
 
@@ -736,7 +995,7 @@ onMounted(() => {
 }
 
 .c-op {
-  width: 170px;
+  width: 152px;
   flex-shrink: 0;
   display: flex;
   justify-content: flex-end;
@@ -1174,5 +1433,37 @@ onMounted(() => {
   margin-top: 8px;
   font-size: 12px;
   color: var(--error);
+}
+
+.modal-box {
+  width: min(440px, calc(100vw - 32px));
+  border-radius: 16px;
+  border: 1px solid var(--line);
+}
+.modal-input {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  height: 42px;
+  padding: 0 12px;
+  background: #fff;
+}
+.modal-btn { border-radius: 10px; }
+.btn-save { background: var(--pine-grad); }
+
+@media (max-width: 768px) {
+  .settings-page { padding: 14px 12px 28px; }
+  .module-head { flex-direction: column; gap: 4px; }
+  .cat-row { flex-wrap: wrap; gap: 6px; }
+  .tr { flex-wrap: wrap; gap: 8px; padding: 10px 0; min-height: auto; }
+  .c-name { flex: 1 1 100px; }
+  .c-mode { width: auto; }
+  .c-op { width: auto; margin-left: auto; }
+  .site-row { flex-wrap: wrap; gap: 6px 10px; padding: 8px 0; }
+  .site-label { width: 100%; }
+  .site-label.label-nowrap { width: 100%; }
+  .site-input { width: 100%; flex: none; min-width: 0; padding: 6px 0; }
+  .chip-row, .model-help { margin-left: 0; }
+  .site-actions { flex-wrap: wrap; gap: 10px; }
+  .llm-keys { font-size: 12px; line-height: 1.6; }
 }
 </style>

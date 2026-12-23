@@ -1,29 +1,67 @@
 :root {
+  /* 仓笑 · 纸感精工 2.0 语义 token（与 design-demos/polish-v1/shared.css 对齐，保留 dir-1 baseline 色值基因） */
   --paper: #fafaf7;
-  --board: #f4f4f1;
+  --board: #f2f2ee;
+  --surface: #ffffff;
+  --surface-soft: #f6f6f2;
   --ink: #1a1a18;
-  --ink-soft: #55534c;
+  --ink-2: #4a4842;
+  --ink-3: #6b6962;
+  --ink-soft: #4a4842;
+  --line: rgba(26, 26, 24, 0.1);
+  --line-soft: rgba(26, 26, 24, 0.06);
   --hairline: rgba(26, 26, 24, 0.16);
-  --hairline-soft: rgba(26, 26, 24, 0.1);
+  --hairline-soft: rgba(26, 26, 24, 0.06);
   --pine: #2f5d3a;
-  --error: #8a3b2e;
-  --radius-control: 3px;
-  --radius-panel: 6px;
+  --pine-deep: #234b2d;
+  --pine-tint: #edf3ee;
+  --pine-tint-2: #dfeadf;
+  --pine-grad: linear-gradient(165deg, #396f47 0%, #285332 100%);
+  --pine-shadow: 0 4px 14px rgba(47, 93, 58, 0.2);
+  --danger: #a8372b;
+  --danger-bg: #fbf0ee;
+  --error: #a8372b;
+  --ochre: #86651d;
+  --ochre-bg: #faf4e3;
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-pill: 999px;
+  --font-serif: "Noto Serif SC", "Songti SC", serif;
+  --radius-control: 8px;
+  --radius-panel: 14px;
   --radius-pill: 999px;
-  --sans: "Noto Sans SC", -apple-system, "PingFang SC", sans-serif;
-  --serif: "Noto Serif SC", serif;
+  --shadow-card: 0 1px 2px rgba(26, 26, 24, 0.03), 0 4px 18px rgba(26, 26, 24, 0.045);
+  --shadow-pop: 0 12px 40px rgba(26, 26, 24, 0.14);
+  --sans: "Noto Sans SC", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --serif: "Noto Serif SC", Georgia, serif;
 }
+
+*, *::before, *::after { box-sizing: border-box; }
 
 body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
   font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.5;
 }
 
-/* 衬线金额：与原型 .serif-amt 一致 */
-.serif-amt {
+button, input { font-family: inherit; font-size: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+
+:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 2px;
+}
+
+/* 衬线金额：与 Golden .serif 一致 */
+.serif, .serif-amt {
   font-family: var(--serif);
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.015em;
+  letter-spacing: 0.01em;
 }
+.num { font-variant-numeric: tabular-nums; }

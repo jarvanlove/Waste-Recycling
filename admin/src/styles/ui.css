@@ -1,0 +1,212 @@
+/* 仓笑管理端自绘基础控件（与 design-demos/polish-v1/shared.css 同源；全部自绘，无原生 select / number spinner） */
+.d-card {
+  background: var(--surface);
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-soft);
+  box-shadow: var(--shadow-card);
+}
+
+.d-topbar {
+  min-height: 72px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  padding: 12px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.d-title { font-size: 20px; font-weight: 700; letter-spacing: 0.01em; }
+.d-sub { font-size: 13px; color: var(--ink-3); margin-top: 2px; }
+
+.d-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  background: var(--surface-soft);
+  color: var(--ink-2);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: filter 80ms ease-out, background-color 80ms ease-out;
+}
+.d-btn:active:not(:disabled) { filter: brightness(0.95); }
+.d-btn:disabled { opacity: 0.55; }
+.d-btn-p { background: var(--pine-grad); color: #fff; box-shadow: var(--pine-shadow); }
+.d-btn-o { background: var(--surface); color: var(--ink); border-color: var(--line); }
+.d-btn-danger-o { background: #fff; color: var(--danger); border-color: rgba(168, 55, 43, 0.35); }
+
+.u-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-sm);
+  padding: 0 12px;
+  height: 40px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.u-input:focus-within {
+  border-color: var(--pine);
+  box-shadow: 0 0 0 3px rgba(47, 93, 58, 0.12);
+}
+.u-input input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: inherit;
+  height: 100%;
+}
+.u-input input::placeholder { color: var(--ink-3); }
+
+.u-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: var(--r-xs);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.u-badge-pine { background: var(--pine-tint); color: var(--pine); }
+.u-badge-solid { background: var(--pine); color: #fff; }
+.u-badge-gray { background: var(--surface-soft); color: var(--ink-2); }
+.u-badge-ochre { background: var(--ochre-bg); color: var(--ochre); }
+.u-badge-red { background: var(--danger-bg); color: var(--danger); }
+
+.u-seg {
+  display: inline-flex;
+  align-items: center;
+  background: var(--surface-soft);
+  border: 1px solid var(--line-soft);
+  border-radius: 11px;
+  padding: 3px;
+  gap: 3px;
+}
+.u-seg-item {
+  border: none;
+  background: transparent;
+  color: var(--ink-2);
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.u-seg-item.on { background: var(--pine); color: #fff; font-weight: 600; }
+
+.u-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  border: 1px solid transparent;
+  background: var(--surface-soft);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.u-chip.on, .u-chip-solid {
+  background: var(--pine);
+  border-color: var(--pine);
+  color: #fff;
+  font-weight: 600;
+}
+
+.u-rb {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #fff;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.u-rb.on {
+  border-color: rgba(47, 93, 58, 0.4);
+  background: var(--pine-tint);
+  color: var(--pine-deep);
+  font-weight: 600;
+}
+.u-rb-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.u-rb.on .u-rb-dot { border-color: var(--pine); }
+.u-rb.on .u-rb-dot::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pine);
+}
+
+.u-remind {
+  background: var(--ochre-bg);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #6d5015;
+  line-height: 1.5;
+}
+
+.u-banner-ok, .u-banner-err {
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.u-banner-ok { background: var(--pine-tint); color: var(--pine-deep); border: 1px solid rgba(47, 93, 58, 0.18); }
+.u-banner-err { background: var(--danger-bg); color: var(--danger); border: 1px solid rgba(168, 55, 43, 0.28); }
+
+.u-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(26, 26, 24, 0.36);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 50;
+}
+.u-modal {
+  width: 100%;
+  max-width: 540px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  background: var(--paper);
+  border-radius: 18px;
+  border: 1px solid var(--line-soft);
+  box-shadow: var(--shadow-pop);
+  padding: 24px 26px;
+}
+
+@media (max-width: 960px) {
+  .d-topbar { padding: 12px 14px; min-height: 60px; }
+}

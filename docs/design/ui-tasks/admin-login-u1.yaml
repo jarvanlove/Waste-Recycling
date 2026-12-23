@@ -1,0 +1,63 @@
+schema_version: 1
+id: admin-login-u1
+title: 管理端密码登录页与登录准入守卫
+ui_level: U1
+stage: closed
+created_at: '2026-12-23T14:06:53+08:00'
+updated_at: '2026-12-23T14:49:02+08:00'
+scope:
+  routes: []
+  states:
+  - default
+  - loading
+  - empty
+  - error
+  viewports:
+  - 1440x900
+  - 390x844
+design_authority:
+  owner: 用户本人
+  sources:
+  - design-demos/polish-v1/admin.html
+  - design-demos/direction-approved.md
+  approved_direction: dir-1-liubai-trust
+visual_direction:
+  id: dir-1-liubai-trust
+  name: 留白信任
+  tier: approved-baseline
+  selection: project_baseline
+  selection_note: ''
+  baseline_change: false
+skill_governance:
+  requested_skill: ''
+  automatic_skills:
+  - project-ui-rules
+  - ui-visual-direction-registry
+  - ui-accessibility-check
+  - ui-screenshot-check
+  explicit_skills: []
+constraints:
+  allow_new_dependencies: false
+  baseline_update_requires_approval: true
+approvals:
+  visual_direction: not_required
+  design_rfc: not_required
+  release: approved
+evidence:
+  screenshots:
+  - docs/design/qa/admin-login-u1/a1-login.png
+  - docs/design/qa/admin-login-u1/a1b-login-error.png
+  - docs/design/qa/admin-login-u1/a1m-login-390.png
+  - docs/design/qa/admin-login-u1/a4-logout-confirm.png
+  visual_qa_report: docs/design/qa/admin-login-u1/visual-qa.md
+  accessibility_reports:
+  - docs/design/qa/admin-login-u1/accessibility.md
+  notes:
+  - at: '2026-12-23T14:49:01+08:00'
+    note: 0.24.0 按批准 Golden（polish-v1 admin.html）落地；隔离临时库+真实后端+Playwright 实拍，vitest
+      103 全绿、build 通过、全部 390 页面 scrollWidth=390
+requirements:
+  requires_ui_contract: true
+  requires_direction_approval: false
+  requires_visual_evidence: true
+  description: Local UI change within the approved design system.

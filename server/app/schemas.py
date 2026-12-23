@@ -237,15 +237,21 @@ class BoardOrderOut(_OrderExtraOut):
     summary: str
     total_estimated: Decimal
     settled_amount: Decimal | None = None
+    settle_method: str | None = None
+    settled_at: datetime | None = None
     items: list[OrderItemOut]
 
     @field_serializer("created_at")
     def _serialize_created_at(self, value: datetime) -> str:
         return value.isoformat()
 
+    @field_serializer("settled_at")
+    def _serialize_settled_at(self, value: datetime | None) -> str | None:
+        return value.isoformat() if value is not None else None
+
     @field_serializer("total_estimated", "settled_amount")
-    def _serialize_total(self, value: Decimal) -> str:
-        return str(value)
+    def _serialize_total(self, value: Decimal | None) -> str | None:
+        return str(value) if value is not None else None
 
 
 class AdminOrdersOut(BaseModel):

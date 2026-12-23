@@ -1,5 +1,4 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import ElementPlus from "element-plus";
 import { describe, expect, it, vi } from "vitest";
 
 const SITE = vi.hoisted(() => ({
@@ -21,31 +20,39 @@ vi.mock("../../api/categories", () => ({
   deleteCategory: vi.fn(),
 }));
 
+vi.mock("vue-router", async (importOriginal) => {
+  const mod = await importOriginal<typeof import("vue-router")>();
+  return {
+    ...mod,
+    useRoute: () => ({ path: "/settings", fullPath: "/settings", meta: { title: "设置" }, query: {} }),
+    useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  };
+});
+
 import { fetchSite } from "../../api/settings";
 import App from "../../App.vue";
 import SettingsView from "../SettingsView.vue";
 
-describe("SettingsView 冒烟", () => {
-  it("renders settings sections", async () => {
-    const wrapper = mount(SettingsView, { global: { plugins: [ElementPlus] } });
+describe("外壳与 Settings 冒烟", () => {
+  it("renders settings sections without native select", async () => {
+    const wrapper = mount(SettingsView);
     await flushPromises();
     const text = wrapper.text();
     expect(text).toContain("设置");
     expect(text).toContain("品类管理");
     expect(text).toContain("站点信息");
     expect(text).toContain("添加品类");
-    // 站点名渲染在输入框 value 中
+    expect(wrapper.find("select").exists()).toBe(false);
     const nameInput = wrapper.find("input.site-input").element as HTMLInputElement;
     expect(nameInput.value).toBe("仓笑");
   });
 
-  it("keeps a saved site name when the App's initial stale GET resolves late", async () => {
+  it("App keeps a saved site name when the initial stale GET resolves late", async () => {
     let resolveSite!: (value: typeof SITE) => void;
     const pending = new Promise<typeof SITE>((resolve) => { resolveSite = resolve; });
     vi.mocked(fetchSite).mockReturnValueOnce(pending);
     const wrapper = mount(App, {
       global: {
-        mocks: { $route: { path: "/settings" } },
         stubs: { "router-link": { template: "<a><slot /></a>" }, "router-view": true },
       },
     });

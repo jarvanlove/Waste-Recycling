@@ -1,5 +1,4 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import ElementPlus from "element-plus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const LLM = vi.hoisted(() => ({
@@ -50,7 +49,7 @@ describe("SettingsView 问一问引擎区块（0.13.0）", () => {
   });
 
   function mountView() {
-    return mount(SettingsView, { global: { plugins: [ElementPlus] } });
+    return mount(SettingsView);
   }
 
   it("渲染三选引擎 radio 与 key 状态", async () => {

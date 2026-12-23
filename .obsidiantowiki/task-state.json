@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "task_id": "20261223T120505-3-0-23-0-4ae0fcc4",
-  "task": "开始刀3（0.23.0）：小程序按用户已批准设计稿 polish-v1（3A dir-1 精修）实现视觉与交互，含卖废品分步/真实时段/粘贴识别地址/核销码时间轴/问一问/我的资料退出/登录报错常驻与tabBar图标",
+  "task_id": "20261223T140541-read-tasks-md-and-a5f4f5a7",
+  "task": "Read TASKS.md and select the next actionable task.",
   "intent": "code_change",
   "status": "investigating",
   "risk": {
@@ -11,12 +11,12 @@
   },
   "baseline": {
     "is_git_repository": true,
-    "branch": "feat/0.23.0-miniprogram-ui",
-    "head": "37aee11ca99d9f3043928ab0de889df872740a3d",
+    "branch": "feat/0.24.0-admin-ui",
+    "head": "6d3537cc20859ec0738ee62424db00c16d46ea0a",
     "tracked_modified": [],
     "untracked": [],
     "path_hashes": {},
-    "captured_at": "2026-12-23T12:05:05+08:00"
+    "captured_at": "2026-12-23T14:05:41+08:00"
   },
   "acceptance": [],
   "scope": {
@@ -38,7 +38,7 @@
       "stable_key": "initial-project-snapshot",
       "summary": "Initial project snapshot: 8 governed control files are present.",
       "evidence_refs": [
-        "git:37aee11ca99d9f3043928ab0de889df872740a3d",
+        "git:6d3537cc20859ec0738ee62424db00c16d46ea0a",
         "control:PRODUCT_SPEC.md",
         "control:ARCHITECTURE.md",
         "control:TASKS.md",
@@ -52,17 +52,17 @@
     }
   ],
   "timestamps": {
-    "created_at": "2026-12-23T12:05:05+08:00",
-    "updated_at": "2026-12-23T12:05:17+08:00",
-    "status_changed_at": "2026-12-23T12:05:05+08:00"
+    "created_at": "2026-12-23T14:05:41+08:00",
+    "updated_at": "2026-12-23T14:05:51+08:00",
+    "status_changed_at": "2026-12-23T14:05:41+08:00"
   },
   "history": [
     {
       "from": "detected",
       "to": "investigating",
       "reason": "task detected",
-      "at": "2026-12-23T12:05:05+08:00"
+      "at": "2026-12-23T14:05:41+08:00"
     }
   ],
-  "context_receipt": "C:\\Work\\note\\CursorWorkSpace\\Waste-Recycling\\.obsidiantowiki\\context-receipts\\20261223T120505-3-0-23-0-4ae0fcc4.json"
+  "context_receipt": "C:\\Work\\note\\CursorWorkSpace\\Waste-Recycling\\.obsidiantowiki\\context-receipts\\20261223T140541-read-tasks-md-and-a5f4f5a7.json"
 }

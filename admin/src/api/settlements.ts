@@ -10,7 +10,11 @@ export interface SettleItemIn {
 export interface SettlementPayload {
   order_id: number | null;
   items: SettleItemIn[];
-  method: "wechat_transfer" | "cash";
+  method: "wechat_transfer" | "cash" | "credit";
+  discount_amount?: string;
+  remark?: string;
+  contact_name?: string;
+  contact_phone?: string;
   idempotency_key?: string; // 账单生命周期内固定：网络重试重放同键，服务端返回原结算
 }
 
@@ -19,6 +23,8 @@ export interface SettlementResult {
   order_no: string;
   amount: string;
   method: string;
+  gross_amount?: string | null;
+  discount_amount?: string | null;
 }
 
 export interface TodaySummary {
