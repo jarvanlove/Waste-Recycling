@@ -86,3 +86,22 @@
 .footnote { text-align: center; font-size: 24rpx; color: var(--ink-3); margin-top: 24rpx; }
 .ic-xs { width: 26rpx; height: 26rpx; }
 .ic-sm { width: 30rpx; height: 30rpx; }
+
+.credit-card { padding-top: 24rpx; padding-bottom: 12rpx; }
+.credit-main { display: flex; justify-content: space-between; align-items: center; padding: 4rpx 28rpx 20rpx; min-height: 88rpx; }
+.credit-l { flex: 1; min-width: 0; }
+.credit-tip { font-size: 24rpx; color: var(--ink-2); margin-top: 8rpx; }
+.credit-r { text-align: right; flex-shrink: 0; }
+.credit-amt { font-size: 40rpx; font-weight: 700; }
+.credit-owe { color: var(--ochre); }
+.credit-zero { color: var(--pine); }
+.credit-toggle { font-size: 24rpx; color: var(--pine); margin-top: 4rpx; }
+.credit-detail { border-top: 2rpx solid var(--line-soft); padding-top: 12rpx; }
+.credit-note { font-size: 24rpx; color: var(--ink-2); padding: 0 28rpx 8rpx; line-height: 1.5; }
+.credit-empty { text-align: center; font-size: 26rpx; color: var(--ink-3); padding: 24rpx 0; }
+.credit-rec { display: flex; justify-content: space-between; align-items: flex-start; gap: 16rpx; padding: 18rpx 28rpx; border-top: 2rpx solid var(--line-soft); }
+.credit-rec-l { flex: 1; min-width: 0; }
+.credit-rec-memo { font-size: 26rpx; color: var(--ink); }
+.credit-rec-time { font-size: 24rpx; color: var(--ink-3); margin-top: 6rpx; }
+.credit-rec-amt { font-size: 32rpx; font-weight: 600; flex-shrink: 0; }
+.credit-paid { color: var(--pine); }

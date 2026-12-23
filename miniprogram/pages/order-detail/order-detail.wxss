@@ -107,3 +107,9 @@
 .save-btn { flex: 1; height: 96rpx; font-size: 30rpx; border-radius: 24rpx; }
 .btn-dim { opacity: 0.7; }
 .receipt-canvas { position: fixed; left: -9999px; top: 0; width: 750px; height: 1100px; }
+
+.notify-card { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
+.notify-info { flex: 1; min-width: 0; }
+.notify-title { font-size: 29rpx; font-weight: 600; color: var(--ink); }
+.notify-sub { font-size: 24rpx; color: var(--ink-2); margin-top: 6rpx; line-height: 1.5; }
+.notify-btn { min-width: 176rpx; height: 80rpx; font-size: 28rpx; flex-shrink: 0; background: var(--pine); color: #fff; font-weight: 600; }

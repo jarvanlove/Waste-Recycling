@@ -1,0 +1,408 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+import {
+  exportCreditsCsv,
+  fetchCreditRecords,
+  fetchCredits,
+  repayCredit,
+  type CreditDetail,
+  type CreditList,
+} from "../api/credits";
+import { calcRepayInput } from "../utils/credit-calc";
+import UiIcon from "../components/UiIcon.vue";
+
+const list = ref<CreditList>({ items: [], total_balance: "0.00", customer_count: 0, month_repaid: "0.00" });
+const detail = ref<CreditDetail | null>(null);
+const selectedKey = ref("");
+const keyword = ref("");
+const loading = ref(true);
+const detailLoading = ref(false);
+const exporting = ref(false);
+const error = ref("");
+const notice = ref("");
+
+const repayInput = ref("");
+const repayMethod = ref<"wechat_transfer" | "cash">("wechat_transfer");
+const repayTouched = ref(false);
+const submitting = ref(false);
+let repayKey = "";
+
+function newKey(): string {
+  return typeof crypto !== "undefined" && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `repay-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+const filteredItems = computed(() => {
+  const q = keyword.value.trim().toLowerCase();
+  if (!q) return list.value.items;
+  return list.value.items.filter(
+    (c) => c.customer_name.toLowerCase().includes(q) || c.phone.toLowerCase().includes(q),
+  );
+});
+
+const repayCalc = computed(() => calcRepayInput(detail.value?.balance || "0.00", repayInput.value));
+const repayShowError = computed(
+  () => (repayTouched.value || repayInput.value.trim() !== "") && !repayCalc.value.valid ? repayCalc.value.error : "",
+);
+const reversedRecords = computed(() => (detail.value ? [...detail.value.records].reverse() : []));
+
+function fmtPhone(phone: string): string {
+  return /^1\d{10}$/.test(phone) ? `${phone.slice(0, 3)} ${phone.slice(3, 7)} ${phone.slice(7)}` : phone || "未留电话";
+}
+
+function fmtTime(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 16).replace("T", " ");
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+async function selectCustomer(key: string, preserveInput = false) {
+  selectedKey.value = key;
+  detailLoading.value = true;
+  error.value = "";
+  try {
+    detail.value = await fetchCreditRecords(key);
+    if (!preserveInput) {
+      repayInput.value = detail.value.balance;
+      repayTouched.value = false;
+      repayKey = newKey();
+    }
+  } catch (e: any) {
+    detail.value = null;
+    error.value = e?.response?.data?.detail || "加载客户往来账本失败";
+  } finally {
+    detailLoading.value = false;
+  }
+}
+
+async function reloadList(keepSelection = true) {
+  try {
+    list.value = await fetchCredits();
+    const items = list.value.items;
+    const target = keepSelection && items.some((c) => c.customer_key === selectedKey.value)
+      ? selectedKey.value
+      : items[0]?.customer_key || "";
+    if (target) {
+      await selectCustomer(target, keepSelection && target === selectedKey.value);
+    } else {
+      selectedKey.value = "";
+      detail.value = null;
+    }
+  } catch (e: any) {
+    error.value = e?.response?.data?.detail || "加载欠款列表失败";
+  }
+}
+
+onMounted(async () => {
+  loading.value = true;
+  repayKey = newKey();
+  await reloadList(false);
+  loading.value = false;
+});
+
+function fillFull() {
+  if (!detail.value) return;
+  repayInput.value = detail.value.balance;
+  repayTouched.value = false;
+}
+
+async function submitRepay() {
+  if (!detail.value || !repayCalc.value.valid || submitting.value) {
+    repayTouched.value = true;
+    return;
+  }
+  submitting.value = true;
+  error.value = "";
+  notice.value = "";
+  try {
+    const updated = await repayCredit({
+      customer_key: detail.value.customer_key,
+      amount: repayCalc.value.amountText,
+      method: repayMethod.value,
+      idempotency_key: repayKey || newKey(),
+    });
+    detail.value = updated;
+    repayInput.value = updated.balance !== "0.00" ? updated.balance : "";
+    repayTouched.value = false;
+    repayKey = newKey();
+    notice.value = updated.balance === "0.00"
+      ? "还款已记入账本，该客户欠款已全部结清"
+      : `还款已记入账本，剩余欠款 ¥${updated.balance}`;
+    window.dispatchEvent(new CustomEvent("credits-changed"));
+    await reloadList(true);
+  } catch (e: any) {
+    error.value = e?.response?.data?.detail || "记还款失败，请稍后重试";
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function copyPhone() {
+  const phone = detail.value?.phone;
+  if (!phone) return;
+  try {
+    await navigator.clipboard.writeText(phone);
+    notice.value = `已复制手机号 ${phone}`;
+  } catch {
+    notice.value = `手机号：${phone}`;
+  }
+}
+
+async function onExport() {
+  exporting.value = true;
+  try {
+    const blob = await exportCreditsCsv();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "欠款客户表.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch {
+    error.value = "导出失败，请稍后重试";
+  } finally {
+    exporting.value = false;
+  }
+}
+</script>
+
+<template>
+  <div class="credits-page">
+    <div class="d-topbar cr-topbar">
+      <div>
+        <h1 class="d-title">欠款管理</h1>
+        <p class="d-sub">赊账挂账记到人，还款销账清楚可查，不重复算收购支出</p>
+      </div>
+      <button type="button" class="d-btn d-btn-o" :disabled="exporting" @click="onExport">
+        <UiIcon name="file" :size="16" /> {{ exporting ? "导出中…" : "导出欠款表" }}
+      </button>
+    </div>
+
+    <div class="cr-body">
+      <div v-if="error" class="u-banner-err cr-banner" role="alert">{{ error }}</div>
+      <div v-if="notice" class="u-banner-ok cr-banner" role="status">{{ notice }}</div>
+
+      <div class="sum-row cr-sum">
+        <div class="d-card sum-cell">
+          <div class="sum-label">当前挂账总额</div>
+          <div class="sum-value ochre">¥{{ list.total_balance }}</div>
+          <div class="sum-sub">赊账未付累计净额</div>
+        </div>
+        <div class="d-card sum-cell">
+          <div class="sum-label">有欠款客户</div>
+          <div class="sum-value">{{ list.customer_count }} <span class="unit">人</span></div>
+          <div class="sum-sub">已结清客户自动移出列表</div>
+        </div>
+        <div class="d-card sum-cell">
+          <div class="sum-label">本月已收还款</div>
+          <div class="sum-value pine">¥{{ list.month_repaid || "0.00" }}</div>
+          <div class="sum-sub">计入现金净结余，不重复计收入</div>
+        </div>
+      </div>
+
+      <div class="cr-cols">
+        <section class="d-card cr-left" aria-label="欠款客户列表">
+          <div class="cr-card-head">
+            <h2>欠款客户（按余额排序）</h2>
+          </div>
+          <div class="cr-search-wrap">
+            <UiIcon name="search" :size="15" />
+            <input
+              v-model="keyword"
+              type="text"
+              class="u-input cr-search"
+              placeholder="搜索姓名或手机号"
+              aria-label="搜索欠款客户"
+            />
+          </div>
+          <div v-if="loading" class="cr-empty">加载中…</div>
+          <div v-else-if="filteredItems.length === 0" class="cr-empty">暂无欠款客户</div>
+          <div v-else class="cr-list">
+            <button
+              v-for="c in filteredItems"
+              :key="c.customer_key"
+              type="button"
+              class="cr-cust"
+              :class="{ on: c.customer_key === selectedKey }"
+              :aria-pressed="c.customer_key === selectedKey"
+              @click="selectCustomer(c.customer_key)"
+            >
+              <div class="cr-cust-main">
+                <div class="cr-cust-name">{{ c.customer_name || "未留姓名" }}</div>
+                <div class="cr-cust-phone">{{ fmtPhone(c.phone) }} · 最近挂账 {{ fmtTime(c.last_debit_at) }}</div>
+              </div>
+              <div class="cr-cust-amt">¥{{ c.balance }}</div>
+            </button>
+          </div>
+        </section>
+
+        <section class="d-card cr-right" aria-label="客户往来账本">
+          <template v-if="detail">
+            <div class="cr-ledger-head">
+              <div>
+                <h2>{{ detail.customer_name || "欠款客户" }} 往来账本</h2>
+                <div class="cr-phone-line">
+                  <span>{{ fmtPhone(detail.phone) }}</span>
+                  <button v-if="detail.phone" type="button" class="cr-link" @click="copyPhone">复制号码</button>
+                </div>
+              </div>
+              <span class="u-badge u-badge-ochre cr-bal-badge">当前欠款 ¥{{ detail.balance }}</span>
+            </div>
+
+            <div class="repay-card">
+              <div class="repay-title">记一笔还款（销账）</div>
+              <div class="repay-input-row">
+                <div class="repay-input-box">
+                  <span class="yen">¥</span>
+                  <input
+                    v-model="repayInput"
+                    type="text"
+                    inputmode="decimal"
+                    class="repay-input"
+                    placeholder="0.00"
+                    aria-label="还款金额"
+                    @blur="repayTouched = true"
+                  />
+                </div>
+                <button type="button" class="u-chip" @click="fillFull">全部结清</button>
+              </div>
+              <div class="repay-methods" role="radiogroup" aria-label="还款收款方式">
+                <button
+                  type="button"
+                  class="radio-item"
+                  :class="{ on: repayMethod === 'wechat_transfer' }"
+                  role="radio"
+                  :aria-checked="repayMethod === 'wechat_transfer'"
+                  @click="repayMethod = 'wechat_transfer'"
+                >
+                  <span class="radio-dot"></span>微信收到
+                </button>
+                <button
+                  type="button"
+                  class="radio-item"
+                  :class="{ on: repayMethod === 'cash' }"
+                  role="radio"
+                  :aria-checked="repayMethod === 'cash'"
+                  @click="repayMethod = 'cash'"
+                >
+                  <span class="radio-dot"></span>现金收到
+                </button>
+              </div>
+              <div v-if="repayShowError" class="cr-err" role="alert">{{ repayShowError }}</div>
+              <div v-else-if="repayCalc.valid" class="cr-after">还款后剩余欠款 ¥{{ repayCalc.afterText }}</div>
+              <button
+                type="button"
+                class="d-btn d-btn-p repay-btn"
+                :disabled="!repayCalc.valid || submitting"
+                @click="submitRepay"
+              >
+                {{ submitting ? "记账中…" : `确认记还款 ¥${repayCalc.amountText}` }}
+              </button>
+            </div>
+
+            <div class="cr-records">
+              <div v-if="detailLoading" class="cr-empty">加载明细…</div>
+              <div v-else-if="reversedRecords.length === 0" class="cr-empty">暂无往来流水</div>
+              <div v-for="r in reversedRecords" :key="r.id" class="cr-rec">
+                <div>
+                  <div class="cr-rec-memo">
+                    <span class="u-badge" :class="r.kind === 'debit' ? 'u-badge-ochre' : 'u-badge-pine'">
+                      {{ r.kind === "debit" ? "赊账挂账" : "还款销账" }}
+                    </span>
+                    <span>{{ r.memo || (r.kind === "debit" ? "称重赊账" : "还款") }}</span>
+                  </div>
+                  <div class="cr-rec-time">{{ fmtTime(r.created_at) }} · 余 ¥{{ r.balance_after }}</div>
+                </div>
+                <div class="cr-rec-amt" :class="{ credit: r.kind === 'credit' }">
+                  {{ r.kind === "debit" ? "+" : "-" }}¥{{ r.amount }}
+                </div>
+              </div>
+            </div>
+          </template>
+          <div v-else class="cr-empty cr-empty-side">点击客户查看往来明细并记还款</div>
+        </section>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.credits-page { min-height: 100%; background: var(--board); }
+.cr-topbar { justify-content: space-between; }
+.cr-topbar .d-btn { display: inline-flex; align-items: center; gap: 6px; }
+.cr-body { padding: 18px 22px 32px; }
+.cr-banner { padding: 10px 14px; border-radius: var(--r-sm); margin-bottom: 12px; font-size: 14px; }
+.cr-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 16px; }
+.sum-cell { padding: 16px 18px; }
+.sum-label { font-size: 13px; color: var(--ink-2); }
+.sum-value { font-family: var(--serif); font-size: 28px; font-weight: 700; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.sum-value .unit { font-size: 15px; font-family: var(--sans); font-weight: 500; }
+.sum-value.ochre { color: var(--ochre); }
+.sum-value.pine { color: var(--pine); }
+.sum-sub { font-size: 12px; color: var(--ink-3); margin-top: 4px; }
+.cr-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.cr-card-head h2, .cr-ledger-head h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.cr-left { overflow: hidden; }
+.cr-card-head { padding: 16px 18px 10px; }
+.cr-search-wrap { display: flex; align-items: center; gap: 8px; margin: 0 16px 12px; padding: 0 12px; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: #fff; color: var(--ink-3); }
+.cr-search { border: none; box-shadow: none; background: transparent; height: 40px; padding: 0; font-size: 14px; flex: 1; min-width: 0; }
+.cr-search:focus { outline: none; }
+.cr-search-wrap:focus-within { border-color: var(--pine); }
+.cr-list { display: flex; flex-direction: column; }
+.cr-cust { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; padding: 14px 18px; background: transparent; border: none; border-top: 1px solid var(--hairline-soft); cursor: pointer; color: var(--ink); font-family: inherit; min-height: 68px; }
+.cr-cust:hover { background: var(--surface-soft); }
+.cr-cust.on { background: var(--pine-tint); box-shadow: inset 3px 0 0 var(--pine); }
+.cr-cust:focus-visible { outline: 2px solid var(--pine); outline-offset: -2px; }
+.cr-cust-main { min-width: 0; }
+.cr-cust-name { font-weight: 600; font-size: 15px; }
+.cr-cust-phone { font-size: 12px; color: var(--ink-2); margin-top: 3px; font-variant-numeric: tabular-nums; }
+.cr-cust-amt { font-family: var(--serif); font-size: 20px; font-weight: 700; color: var(--ochre); flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.cr-body > * { min-width: 0; }
+.cr-left, .cr-right { min-width: 0; }
+.cr-ledger-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.cr-phone-line { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-2); margin-top: 6px; }
+.cr-link { background: none; border: none; color: var(--pine); font-size: 13px; cursor: pointer; padding: 4px 2px; text-decoration: underline; }
+.cr-bal-badge { font-size: 14px; padding: 5px 10px; font-weight: 700; }
+.repay-card { margin-top: 16px; background: var(--ochre-bg); border: 1px solid rgba(134, 101, 29, 0.22); border-radius: var(--r-md); padding: 14px 16px; }
+.repay-title { font-weight: 700; font-size: 14px; margin-bottom: 10px; }
+.repay-input-row { display: flex; gap: 10px; align-items: center; }
+.repay-input-box { flex: 1 1 200px; min-width: 0; display: flex; align-items: center; background: #fff; border: 1px solid var(--hairline); border-radius: var(--r-sm); padding: 0 12px; min-height: 48px; }
+.repay-input-box:focus-within { border-color: var(--pine); }
+.yen { font-size: 20px; font-weight: 700; margin-right: 6px; color: var(--ink-2); }
+.repay-input { flex: 1; min-width: 0; border: none; outline: none; font-size: 24px; font-weight: 700; font-family: var(--serif); font-variant-numeric: tabular-nums; background: transparent; color: var(--ink); }
+.repay-input-row .u-chip { min-height: 44px; cursor: pointer; }
+.repay-methods { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+.radio-item { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 8px 14px; border-radius: var(--r-sm); border: 1px solid var(--hairline); background: #fff; font-size: 14px; cursor: pointer; color: var(--ink); font-family: inherit; }
+.radio-item.on { border-color: var(--pine); background: var(--pine-tint); color: var(--pine-deep); font-weight: 600; }
+.radio-dot { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--hairline); box-sizing: border-box; position: relative; }
+.radio-item.on .radio-dot { border-color: var(--pine); }
+.radio-item.on .radio-dot::after { content: ""; position: absolute; inset: 2.5px; border-radius: 50%; background: var(--pine); }
+.cr-after { font-size: 12px; color: var(--ink-2); margin-top: 8px; }
+.cr-err { font-size: 12px; color: var(--danger); margin-top: 8px; font-weight: 600; }
+.repay-btn { width: 100%; justify-content: center; margin-top: 12px; min-height: 46px; font-size: 15px; }
+.cr-records { margin-top: 14px; }
+.cr-rec { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 12px 0; border-top: 1px solid var(--hairline-soft); }
+.cr-rec-memo { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; flex-wrap: wrap; }
+.cr-rec-time { font-size: 12px; color: var(--ink-3); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.cr-rec-amt { font-family: var(--serif); font-weight: 700; font-size: 18px; color: var(--ochre); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cr-rec-amt.credit { color: var(--pine); }
+.cr-empty { text-align: center; color: var(--ink-3); font-size: 14px; padding: 28px 16px; }
+.cr-empty-side { padding-top: 80px; }
+@media (max-width: 900px) {
+  .cr-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .cr-body { padding: 12px 12px 28px; }
+  .cr-left, .cr-right { width: 100%; max-width: 100%; }
+  .cr-card-head, .cr-ledger-head, .cr-rec { overflow-wrap: anywhere; }
+  .cr-sum { grid-template-columns: 1fr; gap: 10px; }
+  .sum-value { font-size: 24px; }
+  .repay-input-row { flex-wrap: wrap; }
+  .repay-input-box { flex: 1 1 100%; width: 100%; }
+  .repay-input { width: 0; }
+  .cr-rec { flex-direction: row; align-items: center; }
+}
+</style>

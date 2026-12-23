@@ -7,11 +7,11 @@ from types import SimpleNamespace
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from sqlalchemy import func, literal, select, union_all
+from sqlalchemy import case, func, literal, select, union_all
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.entities import Category, Order, OrderItem, Sale, Settlement
+from app.models.entities import Category, CreditRecord, Order, OrderItem, Sale, Settlement
 from app.routers.admin_orders import _summary
 from app.schemas import LedgerOut, LedgerRow, WeekPoint
 
@@ -48,7 +48,7 @@ def _validate_range(date_from: date | None, date_to: date | None) -> None:
         raise HTTPException(status_code=422, detail="开始日期不能晚于结束日期")
 
 
-def _flow_union(date_from: date | None, date_to: date | None, kind: Literal["all", "expense", "income"]):
+def _flow_union(date_from: date | None, date_to: date | None, kind: Literal["all", "expense", "income", "repay", "credit"]):
     """结算（支出）+ 卖货（收入）同构子查询 UNION ALL，排序/计数/分页全部下推 PostgreSQL。"""
     start = datetime.combine(date_from, time.min) if date_from is not None else None
     # date.max 加一天会 OverflowError；9999-12-31 已是最大可表示日期，无需上界
@@ -58,8 +58,10 @@ def _flow_union(date_from: date | None, date_to: date | None, kind: Literal["all
         else datetime.combine(date_to + timedelta(days=1), time.min)
     )
     parts = []
-    if kind in ("all", "expense"):
+    if kind in ("all", "expense", "credit"):
         s_conds = []
+        if kind == "credit":
+            s_conds.append(Settlement.method == "credit")
         if start is not None:
             s_conds.append(Settlement.created_at >= start)
         if end is not None:
@@ -86,6 +88,23 @@ def _flow_union(date_from: date | None, date_to: date | None, kind: Literal["all
             Sale.method.label("method"),
             Sale.memo.label("sale_memo"),
         ).where(*i_conds))
+    if kind in ("all", "repay"):
+        r_conds = [CreditRecord.kind == "credit"]
+        if start is not None:
+            r_conds.append(CreditRecord.created_at >= start)
+        if end is not None:
+            r_conds.append(CreditRecord.created_at < end)
+        parts.append(select(
+            CreditRecord.id.label("ref_id"),
+            CreditRecord.created_at.label("created_at"),
+            literal("repay").label("kind"),
+            CreditRecord.amount.label("amount"),
+            case(
+                (CreditRecord.memo.like("%还款（现金）%"), literal("cash")),
+                else_=literal("wechat_transfer"),
+            ).label("method"),
+            CreditRecord.memo.label("sale_memo"),
+        ).where(*r_conds))
     return union_all(*parts).subquery()
 
 
@@ -124,7 +143,7 @@ def _hydrate_rows(db: Session, page_rows: list) -> list[LedgerRow]:
             s, order = pair
             memo = _settlement_memo(s, order, items_by_order.get(order.id if order else -1, []))
         else:
-            memo = r.sale_memo or ""
+            memo = r.sale_memo or ("还款销账" if r.kind == "repay" else "")
         rows.append(LedgerRow(
             created_at=r.created_at, kind=r.kind, memo=memo, amount=r.amount, method=r.method,
         ))
@@ -147,7 +166,7 @@ def _daily_sums(db: Session, model, floor: datetime, upper: datetime) -> dict[da
 def ledger(
     date_from: date | None = None,
     date_to: date | None = None,
-    kind: Literal["all", "expense", "income"] = "all",
+    kind: Literal["all", "expense", "income", "repay", "credit"] = "all",
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -187,10 +206,32 @@ def ledger(
     ).all()
     rows = _hydrate_rows(db, page_rows)
 
+    # 0.25.0 口径：已付（现金+微信）与赊账挂账拆开；还款销账独立统计不重复记支出
+    paid_rows = db.execute(
+        select(
+            func.coalesce(func.sum(Settlement.amount).filter(Settlement.method != "credit"), 0),
+            func.coalesce(func.sum(Settlement.amount).filter(
+                (Settlement.method == "credit") & (Settlement.created_at >= today_start)
+            ), 0),
+            func.coalesce(func.sum(Settlement.amount).filter(Settlement.method == "credit"), 0),
+        ).where(Settlement.created_at >= datetime.combine(month_start_date, time.min))
+    ).one()
+    month_repay = db.scalar(
+        select(func.coalesce(func.sum(CreditRecord.amount), 0)).where(
+            CreditRecord.kind == "credit", CreditRecord.created_at >= datetime.combine(month_start_date, time.min)
+        )
+    ) or Decimal("0")
+
     return LedgerOut(
         today_expense=today_expense.quantize(Decimal("0.01")),
         today_income=today_income.quantize(Decimal("0.01")),
         month_net=(month_income - month_expense).quantize(Decimal("0.01")),
+        month_paid=Decimal(paid_rows[0]).quantize(Decimal("0.01")),
+        today_credit=Decimal(paid_rows[1]).quantize(Decimal("0.01")),
+        month_credit=Decimal(paid_rows[2]).quantize(Decimal("0.01")),
+        month_repay=Decimal(month_repay).quantize(Decimal("0.01")),
+        month_income=month_income.quantize(Decimal("0.01")),
+        month_cash_net=(month_income - Decimal(paid_rows[0]) + Decimal(month_repay)).quantize(Decimal("0.01")),
         rows=rows,
         week=week,
         total=total,
@@ -208,7 +249,7 @@ def _csv_safe(value: str) -> str:
 def export_ledger_csv(
     date_from: date | None = None,
     date_to: date | None = None,
-    kind: Literal["all", "expense", "income"] = "all",
+    kind: Literal["all", "expense", "income", "repay", "credit"] = "all",
     db: Session = Depends(get_db),
 ) -> Response:
     """按当前筛选导出全量台账（上限 5000 行，忽略分页）；UTF-8 BOM 兼容 Excel 中文。"""
@@ -224,16 +265,19 @@ def export_ledger_csv(
     buf = io.StringIO()
     writer = csv.writer(buf, lineterminator="\r\n")
     writer.writerow(["时间", "类型", "摘要", "收入(元)", "支出(元)", "结算方式"])
-    kind_text = {"expense": "收货付款", "income": "卖货收入"}
-    method_text = {"cash": "现金", "wechat_transfer": "微信转账"}
+    kind_text = {"expense": "收货付款", "income": "卖货收入", "repay": "还款销账"}
+    method_text = {"cash": "现金", "wechat_transfer": "微信转账", "credit": "赊账挂账"}
     for row in rows:
         is_income = row.kind == "income"
+        is_repay = row.kind == "repay"
+        kind_label = "赊账收货（未付）" if row.kind == "expense" and row.method == "credit" else kind_text.get(row.kind, row.kind)
+        memo_out = f"{row.memo}（¥{row.amount:.2f}）" if is_repay else row.memo
         writer.writerow([
             row.created_at.strftime("%Y-%m-%d %H:%M:%S"),
-            _csv_safe(kind_text.get(row.kind, row.kind)),
-            _csv_safe(row.memo),
+            _csv_safe(kind_label),
+            _csv_safe(memo_out),
             f"{row.amount:.2f}" if is_income else "",
-            "" if is_income else f"{row.amount:.2f}",
+            f"{row.amount:.2f}" if (not is_income and not is_repay) else "",
             _csv_safe(method_text.get(row.method, row.method)),
         ])
     filename = f"ledger_{datetime.now():%Y%m%d_%H%M%S}.csv"

@@ -7,10 +7,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
+from app.config import Settings, get_settings
 from app.database import get_db
 from app.models.entities import Order, Settlement
 from app.routers.orders import _order_out
 from app.schemas import AdminOrdersOut, BoardOrderOut, BoardOut, OrderOut, SlotUpdateIn
+from app.services import notify
 from app.slots import canonical_slot, resolve_slot
 
 router = APIRouter()
@@ -218,15 +220,17 @@ def _transition(
 
 
 @router.post("/{order_id}/accept")
-def accept_order(order_id: int, db: Session = Depends(get_db)) -> OrderOut:
-    return _transition(
+def accept_order(order_id: int, db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> OrderOut:
+    out = _transition(
         db, order_id, "pending", "accepted", "订单已取消或已完结，无法接单",
         extra_values={"accepted_at": datetime.now()},
     )
+    notify.send_order_event(db, order_id, "accept", settings=settings)
+    return out
 
 
 @router.post("/{order_id}/cancel")
-def cancel_order(order_id: int, db: Session = Depends(get_db)) -> OrderOut:
+def cancel_order(order_id: int, db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> OrderOut:
     """spec L74：现场拒收发生在接单后，pending 与 accepted 都可取消。"""
     order = db.get(Order, order_id)
     if order is None:
@@ -242,11 +246,13 @@ def cancel_order(order_id: int, db: Session = Depends(get_db)) -> OrderOut:
         db.rollback()
         raise HTTPException(status_code=409, detail="订单已完结，无法取消")
     db.commit()
-    return _order_out(db, db.get(Order, order_id))
+    out = _order_out(db, db.get(Order, order_id))
+    notify.send_order_event(db, order_id, "cancel", settings=settings)
+    return out
 
 
 @router.put("/{order_id}/slot")
-def update_slot(order_id: int, payload: SlotUpdateIn, db: Session = Depends(get_db)) -> OrderOut:
+def update_slot(order_id: int, payload: SlotUpdateIn, db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> OrderOut:
     order = db.get(Order, order_id)
     if order is None:
         raise HTTPException(status_code=404, detail="订单不存在")
@@ -265,4 +271,6 @@ def update_slot(order_id: int, payload: SlotUpdateIn, db: Session = Depends(get_
         db.rollback()
         raise HTTPException(status_code=409, detail="订单已完结，无法改时间")
     db.commit()
-    return _order_out(db, db.get(Order, order_id))
+    out = _order_out(db, db.get(Order, order_id))
+    notify.send_order_event(db, order_id, "reslot", dedup_key=f"{stored_date or ''}|{stored_slot}", settings=settings)
+    return out

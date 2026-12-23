@@ -4,7 +4,7 @@ title: 管理端订单看板与称重结算台页面（按 dir-1 原型）
 ui_level: U1
 stage: closed
 created_at: '2026-12-03T15:47:31+08:00'
-updated_at: '2026-12-23T14:49:03+08:00'
+updated_at: '2026-12-23T16:01:23+08:00'
 scope:
   routes: []
   states:
@@ -19,6 +19,9 @@ design_authority:
   owner: 用户本人
   sources:
   - design-demos/polish-v1/admin.html
+  - design-demos/polish-v1/shots/final/a5.png
+  - design-demos/polish-v1/shots/final/a5m.png
+  - design-demos/polish-v1/shots/final/a9.png
   - design-demos/direction-approved.md
   approved_direction: dir-1-liubai-trust
 visual_direction:
@@ -45,24 +48,23 @@ approvals:
   release: approved
 evidence:
   screenshots:
-  - docs/design/qa/admin-desk-u1/a2-orders-board.png
-  - docs/design/qa/admin-desk-u1/a3-reslot-modal.png
-  - docs/design/qa/admin-desk-u1/a4-history.png
   - docs/design/qa/admin-desk-u1/a5-desk.png
   - docs/design/qa/admin-desk-u1/a5b-desk-paid.png
-  - docs/design/qa/admin-desk-u1/a820-drawer-open.png
-  - docs/design/qa/admin-desk-u1/a2m-orders-390.png
-  - docs/design/qa/admin-desk-u1/a2m-drawer-390.png
-  - docs/design/qa/admin-desk-u1/a4m-history-390.png
-  - docs/design/qa/admin-desk-u1/a5m-desk-top-390.png
-  - docs/design/qa/admin-desk-u1/a5m-desk-bill-390.png
+  - docs/design/qa/admin-desk-u1/a5c-desk-credit-1440.png
+  - docs/design/qa/admin-desk-u1/a5m-mixed-desk-1440.png
+  - docs/design/qa/admin-desk-u1/a5m2-mixed-receipt-1440.png
+  - docs/design/qa/admin-desk-u1/a9-desk-credit-receipt-1440.png
+  - docs/design/qa/admin-desk-u1/a9-print-80mm.png
+  - docs/design/qa/admin-desk-u1/a5m-mixed-desk-390.png
+  - docs/design/qa/admin-desk-u1/a5m-bill-credit-390.png
+  - docs/design/qa/admin-desk-u1/a9m-credit-receipt-390.png
   visual_qa_report: docs/design/qa/admin-desk-u1/visual-qa.md
   accessibility_reports:
   - docs/design/qa/admin-desk-u1/accessibility.md
   notes:
-  - at: '2026-12-23T14:49:02+08:00'
-    note: 0.24.0 按批准 Golden（polish-v1 admin.html）落地；隔离临时库+真实后端+Playwright 实拍，vitest
-      103 全绿、build 通过、全部 390 页面 scrollWidth=390
+  - at: '2026-12-23T16:01:22+08:00'
+    note: 0.25.0 刀5按批准 Golden（polish-v1）落地赊账/混装/小票/订阅通知；隔离临时库+真实后端+Playwright 实拍，vitest
+      111 全绿、MP mjs 全过、390/375 无横向溢出
 requirements:
   requires_ui_contract: true
   requires_direction_approval: false

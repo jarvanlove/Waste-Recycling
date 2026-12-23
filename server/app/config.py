@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     # 微信小程序（code2session，0.13.0）：空 = 未配置，/api/auth/login 返回 503
     wechat_appid: str = ""
     wechat_secret: str = ""
+    # 微信订阅消息模板 ID（0.25.0）：空 = 未配置，通知服务记 skipped 不发送不报错
+    wechat_tpl_accept: str = ""
+    wechat_tpl_reslot: str = ""
+    wechat_tpl_done: str = ""
     # mock 登录闸（0.13.0）：True = 放行 mock- 前缀免验签直通；默认 False（0.14.0 修复轮：
     # 防生产漏配开旁路），开发 .env 显式置 true
     mock_login_enabled: bool = False

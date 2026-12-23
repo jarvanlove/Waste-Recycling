@@ -133,7 +133,7 @@ def test_wechat_login_does_not_leak_upstream_errmsg(client):
 def test_model_columns_and_indexes_match_migrated_db():
     """模型声明的新表/新列/新索引必须和 Alembic 迁移落库完全一致。"""
     inspector = inspect(engine)
-    for table in ("credit_records", "mixed_batches", "mixed_batch_items", "push_subscriptions", "notification_logs"):
+    for table in ("credit_records", "mixed_batches", "mixed_batch_items", "mixed_batch_sorts", "push_subscriptions", "notification_logs"):
         assert inspector.has_table(table), f"迁移缺表 {table}"
         meta_cols = {c.name for c in Base.metadata.tables[table].columns}
         db_cols = {c["name"] for c in inspector.get_columns(table)}
@@ -168,11 +168,14 @@ def test_foundation_migration_downgrade_one_then_upgrade_head():
         alembic = [sys.executable, "-m", "alembic", "-c", str(SERVER_ROOT / "alembic.ini")]
         _run(alembic + ["downgrade", "-1"], db_url)
         with eng.connect() as conn:
+            assert "mixed_batch_sorts" not in inspect(conn).get_table_names()
+        _run(alembic + ["downgrade", "-1"], db_url)
+        with eng.connect() as conn:
             assert "credit_records" not in inspect(conn).get_table_names()
         _run(alembic + ["upgrade", "head"], db_url)
         with eng.connect() as conn:
             names = inspect(conn).get_table_names()
-            assert "credit_records" in names and "mixed_batches" in names
+            assert "credit_records" in names and "mixed_batches" in names and "mixed_batch_sorts" in names
             assert conn.execute(text("SELECT count(*) FROM categories WHERE name='混装暂存'")).scalar() == 1
     except BaseException as exc:
         failure = exc

@@ -10,7 +10,11 @@ import {
   type SettleItemIn,
   type TodaySummary,
 } from "../api/settlements";
+import { createMixedBatch } from "../api/mixed";
+import { fetchSite } from "../api/settings";
 import UiIcon from "../components/UiIcon.vue";
+import ReceiptPaper from "../components/ReceiptPaper.vue";
+import { computeMixedAmounts } from "../utils/credit-calc";
 import { computeBillAmounts, roundDiscountChip, stepQty } from "../utils/desk-calc";
 import { fmt2, fmtPhone, shortOrderNo } from "../utils/format";
 import { useIsMobile } from "../utils/useMedia";
@@ -60,25 +64,40 @@ const selected = ref<TodayPriceItem | null>(null);
 const qty = ref("");
 const priceEdit = ref("");
 const bill = ref<BillLine[]>([]);
-const payMethod = ref<"wechat_transfer" | "cash">("wechat_transfer");
+type PayMethod = "wechat_transfer" | "cash" | "credit";
+const payMethod = ref<PayMethod>("wechat_transfer");
+const mode = ref<"category" | "mixed">("category");
+const mixedWeight = ref("");
+const mixedGross = ref("");
+const mixedDiscount = ref("");
+const mixedRemark = ref("");
+const mixedIdemKey = ref("");
 const discountText = ref("");
 const remarkText = ref("");
 const walkinPhone = ref("");
 const walkinName = ref("");
-const paid = ref<{
+interface PaidReceipt {
   orderNo: string;
   amount: string;
   grossText: string;
   discountText: string;
   remark: string;
   methodText: string;
-} | null>(null);
+  dateText: string;
+  verifyCode: string;
+  lines: { label: string; amount: string }[];
+  isCredit: boolean;
+}
+const paid = ref<PaidReceipt | null>(null);
 const paying = ref(false);
 const msg = ref("");
 const msgKind = ref<"err" | "ok">("err");
 const summary = ref<TodaySummary | null>(null);
 const completingOrder = ref<LinkedOrderInfo | null>(null);
 const idempotencyKey = ref(newIdemKey());
+const mixedIdemKeyReady = mixedIdemKey.value || newIdemKey();
+mixedIdemKey.value = mixedIdemKeyReady;
+const siteInfo = ref<{ name: string; addr: string; phone: string } | null>(null);
 let lineKey = 0;
 // 结果未明（网络/5xx）时锁单：只允许同键重试或再开一单，禁止改明细/抹零/备注/支付方式的任何变动
 const billLocked = ref(false);
@@ -148,6 +167,43 @@ const lineAmount = computed(() =>
   qtyValid.value ? (lineCents(unitPrice.value, qtyNum.value) / 100).toFixed(2) : "0.00",
 );
 const amounts = computed(() => computeBillAmounts(bill.value, discountText.value));
+const mixedAmounts = computed(() => computeMixedAmounts(mixedGross.value, mixedDiscount.value, mixedWeight.value));
+const mixedHasInput = computed(() => Number(mixedWeight.value) > 0 && mixedAmounts.value.valid);
+
+function nowText(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function methodLabel(m: string): string {
+  if (m === "credit") return "赊账挂账";
+  return m === "cash" ? "现金" : "微信转账";
+}
+
+function switchMode(next: "category" | "mixed") {
+  if (editLocked.value || mode.value === next) return;
+  resetOrder();
+  mode.value = next;
+}
+
+function stepMixedWeight(delta: number) {
+  if (editLocked.value) return;
+  const cur = Math.round((Number(mixedWeight.value) || 0) * 100);
+  const next = Math.max(0, cur + Math.round(delta * 100));
+  mixedWeight.value = (next / 100).toFixed(2);
+  msg.value = "";
+}
+
+function setMixedDiscount(kind: "integer" | "0.5" | "1") {
+  if (editLocked.value) return;
+  mixedDiscount.value = roundDiscountChip(mixedAmounts.value.grossText, kind);
+  msg.value = "";
+}
+
+async function printReceipt() {
+  window.print();
+}
 const total = computed(() => amounts.value.grossText);
 
 const pendingLinkOptions = computed(() => boardOrders.value);
@@ -287,6 +343,16 @@ async function confirmPay() {
       payloadPhone = wp;
     }
   }
+  const effectivePhone = (payloadPhone || completingOrder.value?.contactPhone || "").trim();
+  if (payMethod.value === "credit") {
+    if (!/^1\d{10}$/.test(effectivePhone)) {
+      msgKind.value = "err";
+      msg.value = "赊账挂账请先填写客户 11 位手机号";
+      return;
+    }
+    if (!payloadPhone && completingOrder.value?.contactPhone) payloadPhone = completingOrder.value.contactPhone;
+    if (!payloadPhone) payloadPhone = effectivePhone;
+  }
   paying.value = true;
   msg.value = "";
   const items: SettleItemIn[] = bill.value.map((l) => {
@@ -317,7 +383,14 @@ async function confirmPay() {
       grossText: result.gross_amount ?? amounts.value.grossText,
       discountText: result.discount_amount ?? amounts.value.discountText,
       remark: remarkText.value.trim(),
-      methodText: result.method === "cash" ? "现金" : "微信转账",
+      methodText: methodLabel(result.method || payMethod.value),
+      dateText: nowText(),
+      verifyCode: completingOrder.value?.verifyCode || "",
+      lines: bill.value.map((l) => ({
+        label: `${l.name} ${l.qty}${l.unit} × ¥${fmtPrice(l.price)}`,
+        amount: `¥${fmt(l.amount)}`,
+      })),
+      isCredit: payMethod.value === "credit" || result.method === "credit",
     };
     mobileBillOpen.value = false;
     await reloadSummary().catch(() => {});
@@ -341,7 +414,74 @@ async function confirmPay() {
   }
 }
 
+async function confirmMixed() {
+  if (paying.value || paid.value) return;
+  const phone = walkinPhone.value.trim();
+  if (phone && !/^1\d{10}$/.test(phone)) {
+    msgKind.value = "err";
+    msg.value = "手机号需为 11 位手机号";
+    return;
+  }
+  if (payMethod.value === "credit" && !/^1\d{10}$/.test(phone)) {
+    msgKind.value = "err";
+    msg.value = "赊账挂账请先填写客户 11 位手机号";
+    return;
+  }
+  if (!mixedHasInput.value) {
+    msgKind.value = "err";
+    msg.value = mixedAmounts.value.error || "请填写混装总重量与一口价金额";
+    return;
+  }
+  paying.value = true;
+  msg.value = "";
+  try {
+    const batch = await createMixedBatch({
+      total_weight: Number(mixedWeight.value).toFixed(2),
+      gross_amount: mixedAmounts.value.grossText,
+      discount_amount: mixedAmounts.value.discountText,
+      method: payMethod.value,
+      contact_name: walkinName.value.trim() || undefined,
+      contact_phone: phone || undefined,
+      memo: mixedRemark.value.trim() || undefined,
+      idempotency_key: mixedIdemKey.value,
+    });
+    paid.value = {
+      orderNo: batch.batch_no,
+      amount: batch.amount,
+      grossText: batch.gross_amount,
+      discountText: batch.discount_amount,
+      remark: mixedRemark.value.trim(),
+      methodText: methodLabel(batch.method || payMethod.value),
+      dateText: nowText(),
+      verifyCode: "",
+      lines: [{
+        label: `混装统货 ${Number(batch.total_weight).toFixed(2)}kg（参考均价约 ¥${mixedAmounts.value.refPriceText}/kg）`,
+        amount: `¥${fmt(batch.gross_amount)}`,
+      }],
+      isCredit: payMethod.value === "credit" || batch.method === "credit",
+    };
+    await reloadSummary().catch(() => {});
+  } catch (err: unknown) {
+    const resp = (err as { response?: { status?: number; data?: { detail?: unknown } } })?.response;
+    const detail = resp?.data?.detail;
+    msgKind.value = "err";
+    if (typeof detail === "string") msg.value = detail;
+    else if (resp?.status !== undefined && resp.status >= 400 && resp.status < 500) msg.value = `入账请求被拒绝（${resp.status}），请检查重量与金额`;
+    else {
+      billLocked.value = true;
+      msg.value = "入账结果未明，本单已锁定：请原样重试或再开一单";
+    }
+  } finally {
+    paying.value = false;
+  }
+}
+
 function resetOrder() {
+  mixedWeight.value = "";
+  mixedGross.value = "";
+  mixedDiscount.value = "";
+  mixedRemark.value = "";
+  mixedIdemKey.value = newIdemKey();
   bill.value = [];
   paid.value = null;
   qty.value = "";
@@ -350,6 +490,7 @@ function resetOrder() {
   remarkText.value = "";
   walkinPhone.value = "";
   walkinName.value = "";
+  payMethod.value = "wechat_transfer";
   msg.value = "";
   completingOrder.value = null;
   billLocked.value = false;
@@ -426,6 +567,7 @@ watch(
 );
 
 onMounted(async () => {
+  fetchSite().then((s) => { siteInfo.value = { name: s.name, addr: s.addr, phone: s.phone }; }).catch(() => {});
   fetchBoard()
     .then((b) => { boardOrders.value = [...(b.pending ?? []), ...(b.accepted ?? [])]; })
     .catch(() => {});
@@ -452,18 +594,25 @@ const fmtPrice = (v: string | number) => {
 <template>
   <div class="desk-root">
     <!-- 桌面三栏（≥769px） -->
-    <div v-if="!isMobile" class="desk-page desk-desktop">
+    <template v-if="!isMobile">
+    <div class="desk-page desk-desktop">
       <div class="d-topbar desk-topbar">
         <div>
           <div class="d-title">称重结算台</div>
           <div class="d-sub">今日价 · {{ dateNote }}，结算按称重当日价目，称重后点「确认付款」付款给居民</div>
         </div>
-        <div class="desk-summary-chip">
-          今日已付 <strong>{{ summary?.count ?? 0 }}</strong> 单 · <strong>¥{{ fmt(summary?.total ?? "0") }}</strong>
+        <div class="topbar-right">
+          <div class="mode-seg" role="group" aria-label="称重模式">
+            <button type="button" class="mode-btn" :class="{ on: mode === 'category' }" :aria-pressed="mode === 'category'" :disabled="editLocked" @click="switchMode('category')">按品类称重</button>
+            <button type="button" class="mode-btn" :class="{ on: mode === 'mixed' }" :aria-pressed="mode === 'mixed'" :disabled="editLocked" @click="switchMode('mixed')">混装一口价</button>
+          </div>
+          <div class="desk-summary-chip">
+            今日已付 <strong>{{ summary?.count ?? 0 }}</strong> 单 · <strong>¥{{ fmt(summary?.total ?? "0") }}</strong>
+          </div>
         </div>
       </div>
 
-      <div class="cols">
+      <div v-if="mode === 'category'" class="cols">
         <!-- 左：品类 -->
         <div class="cat-col d-card">
           <div class="col-head">选品分类</div>
@@ -584,17 +733,38 @@ const fmtPrice = (v: string | number) => {
 
             <div v-if="paid" class="paid-box">
               <div class="paid-head">
-                <span class="paid-title">已付款给居民</span>
-                <span class="u-badge u-badge-solid">已入账</span>
+                <span class="paid-title">{{ paid.isCredit ? "已挂账（赊账未付）" : "已付款给居民" }}</span>
+                <span class="u-badge" :class="paid.isCredit ? 'u-badge-ochre' : 'u-badge-solid'">{{ paid.isCredit ? "欠款" : "已入账" }}</span>
               </div>
               <div class="paid-detail">
                 单号 {{ paid.orderNo }}<br />
                 原价 ¥{{ fmt2(paid.grossText) }}<br />
                 <template v-if="Number(paid.discountText) > 0">抹零优惠 -¥{{ fmt2(paid.discountText) }}<br /></template>
                 <template v-if="paid.remark">议价说明：{{ paid.remark }}<br /></template>
-                实付 <span class="paid-amt">¥ {{ fmt(paid.amount) }}</span>（{{ paid.methodText }}）
+                {{ paid.isCredit ? '挂账' : '实付' }} <span class="paid-amt">¥ {{ fmt(paid.amount) }}</span>（{{ paid.methodText }}）
               </div>
-              <button class="again-btn d-btn d-btn-o" @click="resetOrder">再开一单</button>
+              <div class="paid-actions">
+                <button type="button" class="d-btn d-btn-p print-btn" @click="printReceipt">
+                  <UiIcon name="printer" :size="16" /> 打印 80mm 小票
+                </button>
+                <button class="again-btn d-btn d-btn-o" @click="resetOrder">再开一单</button>
+              </div>
+              <div class="receipt-preview">
+                <ReceiptPaper
+                  :shop-name="siteInfo?.name || '仓笑'"
+                  :order-no="paid.orderNo"
+                  :date-text="paid.dateText"
+                  :verify-code="paid.verifyCode"
+                  :addr="siteInfo?.addr || ''"
+                  :phone="siteInfo?.phone || ''"
+                  :lines="paid.lines"
+                  :gross-text="paid.grossText"
+                  :discount-text="paid.discountText"
+                  :amount-text="paid.amount"
+                  :method-text="paid.methodText"
+                  :is-credit="paid.isCredit"
+                />
+              </div>
             </div>
 
             <template v-else>
@@ -647,10 +817,14 @@ const fmtPrice = (v: string | number) => {
                   <span class="rdot" :class="{ on: payMethod === 'cash' }"></span>
                   现金
                 </button>
+                <button type="button" class="radio-item" :disabled="editLocked" :class="{ 'radio-on': payMethod === 'credit' }" @click="!editLocked && (payMethod = 'credit')">
+                  <span class="rdot" :class="{ on: payMethod === 'credit' }"></span>
+                  赊账挂账
+                </button>
               </div>
 
               <button class="pay-btn d-btn d-btn-p" :disabled="bill.length === 0 || paying" @click="confirmPay">
-                {{ paying ? "入账中…" : "确认付款" }}
+                {{ paying ? "入账中…" : (payMethod === 'credit' ? '确认赊账挂账' : '确认付款') }}
               </button>
               <div v-if="paying" class="pay-progress"><div class="pay-progress-bar"></div></div>
             </template>
@@ -664,13 +838,134 @@ const fmtPrice = (v: string | number) => {
       </div>
     </div>
 
+    <!-- 桌面混装一口价模式 -->
+    <div v-if="!isMobile && mode === 'mixed'" class="mixed-desktop">
+      <div class="cols mixed-cols">
+        <div class="mixed-main-card d-card">
+          <div class="col-head-row">
+            <span class="col-head">混装统货 · 一口价收购</span>
+            <span class="u-badge u-badge-pine">系统品类「混装暂存」自动入账</span>
+          </div>
+          <p class="d-sub mixed-sub">现场谈定一口价，无需逐项称重；库存先挂「混装暂存」，后续在「库存」页拆包分拣。</p>
+          <div class="mixed-inputs-grid">
+            <div class="mixed-field-card">
+              <div class="field-label">① 混装总重量（kg）</div>
+              <input v-model="mixedWeight" class="mixed-big-input" type="text" inputmode="decimal" placeholder="0.00" aria-label="混装总重量" :disabled="editLocked" />
+              <div class="step-row">
+                <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="stepMixedWeight(-1)">-1</button>
+                <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="stepMixedWeight(-0.1)">-0.1</button>
+                <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="stepMixedWeight(0.1)">+0.1</button>
+                <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="stepMixedWeight(1)">+1</button>
+              </div>
+            </div>
+            <div class="mixed-field-card">
+              <div class="field-label">② 现场谈定一口价（元）</div>
+              <input v-model="mixedGross" class="mixed-big-input" type="text" inputmode="decimal" placeholder="0.00" aria-label="混装一口价金额" :disabled="editLocked" />
+              <div class="step-row">
+                <button v-for="p in ['50', '80', '100', '150']" :key="p" type="button" class="u-chip" :disabled="editLocked" @click="mixedGross = p">¥{{ p }}</button>
+              </div>
+            </div>
+          </div>
+          <div class="ref-price-bar">
+            系统参考均价（仅展示，不反算乘法）：¥{{ mixedAmounts.grossText }} ÷ {{ mixedWeight || '0' }} kg ≈ <strong>¥{{ mixedAmounts.refPriceText }}/kg</strong>
+          </div>
+          <div class="mixed-steps-hint">
+            <div><b>1</b> 估算总重 → <b>2</b> 谈定总价并抹零 → <b>3</b> 付款入账后去「库存」拆包</div>
+          </div>
+          <div v-if="msg" class="desk-msg u-banner-err" role="alert">{{ msg }}</div>
+        </div>
+
+        <div class="bill-col">
+          <div class="bill-card d-card">
+            <div class="col-head">本单明细（混装）</div>
+            <div v-if="paid" class="paid-box">
+              <div class="paid-head">
+                <span class="paid-title">{{ paid.isCredit ? "已挂账（赊账未付）" : "已付款给居民" }}</span>
+                <span class="u-badge" :class="paid.isCredit ? 'u-badge-ochre' : 'u-badge-solid'">{{ paid.isCredit ? "欠款" : "已入账" }}</span>
+              </div>
+              <div class="paid-detail">
+                批次号 {{ paid.orderNo }}<br />
+                一口价原价 ¥{{ fmt2(paid.grossText) }}<br />
+                <template v-if="Number(paid.discountText) > 0">抹零优惠 -¥{{ fmt2(paid.discountText) }}<br /></template>
+                {{ paid.isCredit ? '挂账' : '实付' }} <span class="paid-amt">¥ {{ fmt(paid.amount) }}</span>（{{ paid.methodText }}）
+              </div>
+              <div class="paid-actions">
+                <button type="button" class="d-btn d-btn-p print-btn" @click="printReceipt">
+                  <UiIcon name="printer" :size="16" /> 打印 80mm 小票
+                </button>
+                <button class="again-btn d-btn d-btn-o" @click="resetOrder">再开一单</button>
+              </div>
+              <div class="receipt-preview">
+                <ReceiptPaper
+                  :shop-name="siteInfo?.name || '仓笑'"
+                  :order-no="paid.orderNo"
+                  :date-text="paid.dateText"
+                  :addr="siteInfo?.addr || ''"
+                  :phone="siteInfo?.phone || ''"
+                  :lines="paid.lines"
+                  :gross-text="paid.grossText"
+                  :discount-text="paid.discountText"
+                  :amount-text="paid.amount"
+                  :method-text="paid.methodText"
+                  :is-credit="paid.isCredit"
+                />
+              </div>
+            </div>
+            <template v-else>
+              <div class="mix-bill-preview">
+                <div class="bill-row"><span>混装统货（待分拣）</span><span class="bill-amt">¥{{ mixedAmounts.grossText }}</span></div>
+                <div class="d-sub">总重 {{ mixedWeight || "0" }} kg · 参考均价约 ¥{{ mixedAmounts.refPriceText }}/kg</div>
+              </div>
+              <div class="disc-box">
+                <div class="field-label">抹零 / 优惠</div>
+                <div class="disc-chips">
+                  <button type="button" class="u-chip" :disabled="editLocked" @click="setMixedDiscount('integer')">抹到整元</button>
+                  <button type="button" class="u-chip" :disabled="editLocked" @click="setMixedDiscount('0.5')">抹零 ¥0.5</button>
+                  <button type="button" class="u-chip" :disabled="editLocked" @click="setMixedDiscount('1')">抹零 ¥1</button>
+                </div>
+                <div class="disc-input-row">
+                  <span>优惠 ¥</span>
+                  <input v-model="mixedDiscount" class="discount-input u-plain-input" type="text" inputmode="decimal" placeholder="0.00" aria-label="混装抹零优惠" :disabled="editLocked" />
+                </div>
+              </div>
+              <div class="walkin-inputs mixed-cust-inputs">
+                <input v-model="walkinName" class="walkin-name u-plain-input" type="text" placeholder="客户称呼（选填）" aria-label="混装客户称呼" :disabled="editLocked" />
+                <input v-model="walkinPhone" class="walkin-phone u-plain-input" type="text" inputmode="numeric" placeholder="手机号（赊账必填）" aria-label="混装客户手机号" :disabled="editLocked" />
+              </div>
+              <div class="total-row">
+                <span class="total-label">{{ payMethod === 'credit' ? '挂账' : '实付' }}</span>
+                <span class="total-num">¥ {{ mixedAmounts.netText }}</span>
+              </div>
+              <div class="field-label">结算方式</div>
+              <div class="radio-row">
+                <button type="button" class="radio-item" :disabled="editLocked" @click="payMethod = 'wechat_transfer'"><span class="rdot" :class="{ on: payMethod === 'wechat_transfer' }"></span>微信转账</button>
+                <button type="button" class="radio-item" :disabled="editLocked" @click="payMethod = 'cash'"><span class="rdot" :class="{ on: payMethod === 'cash' }"></span>现金</button>
+                <button type="button" class="radio-item" :disabled="editLocked" @click="payMethod = 'credit'"><span class="rdot" :class="{ on: payMethod === 'credit' }"></span>赊账挂账</button>
+              </div>
+              <button class="pay-btn d-btn d-btn-p" :disabled="paying || !mixedHasInput" @click="confirmMixed">
+                {{ paying ? "入账中…" : (payMethod === 'credit' ? '确认挂账并入混装批次' : '确认付款并入混装批次') }}
+              </button>
+              <div v-if="msg" class="desk-msg u-banner-err" role="alert">{{ msg }}</div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    </template>
+
     <!-- 手机专用单流布局（≤768px） -->
     <div v-else class="desk-mobile">
       <div class="mob-head">
         <div class="d-title">称重结算台</div>
         <div class="d-sub">今日已付 {{ summary?.count ?? 0 }} 单 · ¥{{ fmt(summary?.total ?? "0") }}</div>
+        <div class="mode-seg mob-mode-seg" role="group" aria-label="称重模式">
+          <button type="button" class="mode-btn" :class="{ on: mode === 'category' }" :aria-pressed="mode === 'category'" :disabled="editLocked" @click="switchMode('category')">按品类称重</button>
+          <button type="button" class="mode-btn" :class="{ on: mode === 'mixed' }" :aria-pressed="mode === 'mixed'" :disabled="editLocked" @click="switchMode('mixed')">混装一口价</button>
+        </div>
       </div>
 
+      <template v-if="mode === 'category'">
       <div class="mob-cat-panel d-card">
         <div class="u-input mob-search">
           <input v-model="catQuery" class="cat-search" type="text" placeholder="搜索品类或大类" aria-label="搜索品类或大类" />
@@ -746,10 +1041,55 @@ const fmtPrice = (v: string | number) => {
         <div v-if="completingOrder.address" class="cust-addr">{{ completingOrder.address }}</div>
         <div v-if="completingOrder.remark" class="u-remind cust-remark">备注：{{ completingOrder.remark }}</div>
       </div>
+      </template>
+
+      <div v-else class="mixed-mob d-card">
+        <div class="col-head">混装统货 · 一口价</div>
+        <div class="field-label">混装总重量（kg）</div>
+        <input v-model="mixedWeight" class="mixed-big-input" type="text" inputmode="decimal" placeholder="0.00" aria-label="混装总重量" :disabled="editLocked" />
+        <div class="step-row">
+          <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="stepMixedWeight(-0.5)">-0.5</button>
+          <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="stepMixedWeight(0.5)">+0.5</button>
+        </div>
+        <div class="field-label">谈定一口价（元）</div>
+        <input v-model="mixedGross" class="mixed-big-input" type="text" inputmode="decimal" placeholder="0.00" aria-label="混装一口价金额" :disabled="editLocked" />
+        <div class="ref-price-bar">参考均价（仅展示）≈ ¥{{ mixedAmounts.refPriceText }}/kg</div>
+        <div class="disc-input-row"><span>优惠 ¥</span><input v-model="mixedDiscount" class="discount-input u-plain-input" type="text" inputmode="decimal" placeholder="0.00" aria-label="混装抹零优惠" :disabled="editLocked" /></div>
+        <div class="walkin-inputs mixed-cust-inputs">
+          <input v-model="walkinName" class="walkin-name u-plain-input" type="text" placeholder="客户称呼（选填）" aria-label="混装客户称呼" :disabled="editLocked" />
+          <input v-model="walkinPhone" class="walkin-phone u-plain-input" type="text" inputmode="numeric" placeholder="手机号（赊账必填）" aria-label="混装客户手机号" :disabled="editLocked" />
+        </div>
+        <div class="radio-row">
+          <button type="button" class="radio-item" :disabled="editLocked" @click="payMethod = 'wechat_transfer'"><span class="rdot" :class="{ on: payMethod === 'wechat_transfer' }"></span>微信转账</button>
+          <button type="button" class="radio-item" :disabled="editLocked" @click="payMethod = 'cash'"><span class="rdot" :class="{ on: payMethod === 'cash' }"></span>现金</button>
+          <button type="button" class="radio-item" :disabled="editLocked" @click="payMethod = 'credit'"><span class="rdot" :class="{ on: payMethod === 'credit' }"></span>赊账挂账</button>
+        </div>
+        <div v-if="msg" class="desk-msg u-banner-err" role="alert">{{ msg }}</div>
+      </div>
 
       <div v-if="paid" class="mob-cust d-card paid-box">
-        <div class="paid-head"><span class="paid-title">已付款给居民</span><span class="u-badge u-badge-solid">已入账</span></div>
-        <div class="paid-detail">单号 {{ paid.orderNo }} · 实付 ¥{{ fmt(paid.amount) }}（{{ paid.methodText }}）</div>
+        <div class="paid-head">
+          <span class="paid-title">{{ paid.isCredit ? "已挂账（赊账未付）" : "已付款给居民" }}</span>
+          <span class="u-badge" :class="paid.isCredit ? 'u-badge-ochre' : 'u-badge-solid'">{{ paid.isCredit ? "欠款" : "已入账" }}</span>
+        </div>
+        <div class="paid-detail">单号 {{ paid.orderNo }} · {{ paid.isCredit ? "挂账" : "实付" }} ¥{{ fmt(paid.amount) }}（{{ paid.methodText }}）</div>
+        <button type="button" class="d-btn d-btn-p print-btn" @click="printReceipt"><UiIcon name="printer" :size="16" /> 打印 80mm 小票</button>
+        <div class="receipt-preview">
+          <ReceiptPaper
+            :shop-name="siteInfo?.name || '仓笑'"
+            :order-no="paid.orderNo"
+            :date-text="paid.dateText"
+            :verify-code="paid.verifyCode"
+            :addr="siteInfo?.addr || ''"
+            :phone="siteInfo?.phone || ''"
+            :lines="paid.lines"
+            :gross-text="paid.grossText"
+            :discount-text="paid.discountText"
+            :amount-text="paid.amount"
+            :method-text="paid.methodText"
+            :is-credit="paid.isCredit"
+          />
+        </div>
       </div>
 
       <div v-if="mobileBillOpen" class="mob-bill-sheet d-card">
@@ -780,20 +1120,47 @@ const fmtPrice = (v: string | number) => {
         <div class="radio-row">
           <button type="button" class="radio-item" :disabled="editLocked" @click="!editLocked && (payMethod = 'wechat_transfer')"><span class="rdot" :class="{ on: payMethod === 'wechat_transfer' }"></span>微信转账</button>
           <button type="button" class="radio-item" :disabled="editLocked" @click="!editLocked && (payMethod = 'cash')"><span class="rdot" :class="{ on: payMethod === 'cash' }"></span>现金</button>
+          <button type="button" class="radio-item" :disabled="editLocked" @click="!editLocked && (payMethod = 'credit')"><span class="rdot" :class="{ on: payMethod === 'credit' }"></span>赊账挂账</button>
+        </div>
+        <div class="walkin-inputs mob-walkin-inputs">
+          <input v-model="walkinName" class="walkin-name u-plain-input" type="text" placeholder="客户称呼（选填）" aria-label="散客称呼" :disabled="editLocked" />
+          <input v-model="walkinPhone" class="walkin-phone u-plain-input" type="text" inputmode="numeric" placeholder="手机号（赊账必填）" aria-label="散客手机号" :disabled="editLocked" />
         </div>
         <div v-if="Number(amounts.discountText) > 0" class="d-sub">原价 ¥{{ amounts.grossText }}，抹零优惠 -¥{{ amounts.discountText }}</div>
       </div>
 
       <div class="mob-pay-bar">
-        <button type="button" class="mob-bill-toggle" :aria-expanded="mobileBillOpen" @click="mobileBillOpen = !mobileBillOpen">
-          明细（{{ bill.length }}）· 实付 <strong>¥{{ amounts.netText }}</strong>
+        <button v-if="mode === 'category'" type="button" class="mob-bill-toggle" :aria-expanded="mobileBillOpen" @click="mobileBillOpen = !mobileBillOpen">
+          {{ paid ? (paid.isCredit ? '已挂账' : '已付款') : ('明细（' + bill.length + '）· 实付') }} <strong>¥{{ amounts.netText }}</strong>
         </button>
+        <span v-else class="mob-bill-toggle">混装一口价 · 实付 <strong>¥{{ mixedAmounts.netText }}</strong></span>
         <button v-if="paid" type="button" class="d-btn d-btn-p mob-pay-btn" @click="resetOrder">再开一单</button>
-        <button v-else type="button" class="d-btn d-btn-p mob-pay-btn" :disabled="bill.length === 0 || paying" @click="confirmPay">
-          {{ paying ? "入账中…" : "确认付款" }}
+        <button v-else-if="mode === 'category'" type="button" class="d-btn d-btn-p mob-pay-btn" :disabled="bill.length === 0 || paying" @click="confirmPay">
+          {{ paying ? "入账中…" : (payMethod === 'credit' ? '确认挂账' : '确认付款') }}
+        </button>
+        <button v-else type="button" class="d-btn d-btn-p mob-pay-btn" :disabled="paying || !mixedHasInput" @click="confirmMixed">
+          {{ paying ? "入账中…" : (payMethod === 'credit' ? '确认挂账' : '确认入账') }}
         </button>
       </div>
       <div class="mob-spacer"></div>
+    </div>
+
+    <!-- 打印专用 80mm 小票容器（屏幕隐藏，@media print 单独输出） -->
+    <div v-if="paid" class="print-only-area" aria-hidden="true">
+      <ReceiptPaper
+        :shop-name="siteInfo?.name || '仓笑'"
+        :order-no="paid.orderNo"
+        :date-text="paid.dateText"
+        :verify-code="paid.verifyCode"
+        :addr="siteInfo?.addr || ''"
+        :phone="siteInfo?.phone || ''"
+        :lines="paid.lines"
+        :gross-text="paid.grossText"
+        :discount-text="paid.discountText"
+        :amount-text="paid.amount"
+        :method-text="paid.methodText"
+        :is-credit="paid.isCredit"
+      />
     </div>
   </div>
 </template>
@@ -973,5 +1340,42 @@ const fmtPrice = (v: string | number) => {
 @media (max-width: 1180px) and (min-width: 769px) {
   .cols { grid-template-columns: 220px minmax(0, 1fr) 330px; gap: 12px; padding: 0 14px; }
   .big-input { font-size: 44px; }
+}
+
+.topbar-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mode-seg { display: inline-flex; background: var(--surface-soft); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 4px; gap: 4px; }
+.mode-btn { border: none; background: transparent; padding: 8px 16px; min-height: 38px; border-radius: var(--r-pill); font-size: 14px; font-weight: 600; color: var(--ink-2); cursor: pointer; font-family: inherit; }
+.mode-btn.on { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(26,26,24,0.08); border: 1px solid var(--hairline); }
+.mode-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.mob-mode-seg { margin-top: 10px; width: 100%; }
+.mob-mode-seg .mode-btn { flex: 1; min-height: 40px; padding: 6px 8px; font-size: 13px; }
+.mixed-cols { grid-template-columns: minmax(0, 1fr) 380px; }
+.mixed-main-card { padding: 20px 22px; }
+.col-head-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mixed-sub { margin: 8px 0 18px; font-size: 13px; }
+.mixed-inputs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.mixed-field-card { background: var(--surface-soft); border: 1px solid var(--line-soft); border-radius: var(--r-md); padding: 16px; }
+.mixed-big-input { width: 100%; box-sizing: border-box; font-size: 36px; font-weight: 700; font-family: var(--serif); border: 1px solid var(--hairline); border-radius: var(--r-sm); padding: 12px 14px; background: #fff; color: var(--ink); font-variant-numeric: tabular-nums; min-height: 64px; }
+.mixed-big-input:focus { outline: none; border-color: var(--pine); box-shadow: 0 0 0 3px rgba(47, 93, 58, 0.12); }
+.ref-price-bar { margin-top: 16px; background: var(--pine-tint); color: var(--pine-deep); border-radius: var(--r-sm); padding: 11px 14px; font-size: 13px; }
+.mixed-steps-hint { margin-top: 12px; font-size: 13px; color: var(--ink-2); }
+.mixed-steps-hint b { display: inline-flex; width: 20px; height: 20px; border-radius: 50%; background: var(--pine); color: #fff; align-items: center; justify-content: center; font-size: 12px; margin: 0 3px; }
+.mix-bill-preview { padding: 10px 0 12px; border-bottom: 1px solid var(--hairline-soft); }
+.mix-bill-preview .bill-row { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; }
+.mixed-cust-inputs { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.paid-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.paid-actions .again-btn { margin-top: 0; }
+.print-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; }
+.receipt-preview { margin-top: 16px; background: var(--board); border-radius: var(--r-sm); padding: 14px 10px; display: flex; justify-content: center; }
+.mixed-mob { margin: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.mixed-mob .step-row { margin-bottom: 6px; }
+.mob-walkin-inputs { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.mob-walkin-inputs .u-plain-input { width: 100%; min-height: 42px; }
+.mixed-mob .mixed-big-input { font-size: 30px; }
+@media (max-width: 1024px) {
+  .mixed-inputs-grid { grid-template-columns: 1fr; }
+}
+@media print {
+  .receipt-preview { display: none !important; }
 }
 </style>

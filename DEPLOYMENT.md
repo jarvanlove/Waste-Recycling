@@ -77,13 +77,16 @@ cd ..\admin; npm run build                                   # 前端无内置�
 | `ADMIN_PASSWORD` | 生产必填（开发可回退） | 空（回退 `ADMIN_TOKEN`） | 管理端登录页口令（0.24.0 起登录页正式启用），登录后换 12h 会话 token；生产应单设为强口令，不与供脚本兼容的静态 `ADMIN_TOKEN` 混用 |
 | `ADMIN_SESSION_TTL_SECONDS` | 否 | `43200`（12h） | 管理端密码登录签发的会话 token 有效期 |
 | `CORS_ORIGINS` | 生产是 | `http://localhost:5173` | 逗号分隔；生产至少含管理端来源（如 `http://192.168.1.10`） |
-| `WECHAT_APPID` / `WECHAT_SECRET` | 否（真登录必填） | 空 | 小程序真实登录 code2session 凭据；不配则 `POST /api/auth/login` 返回 503（0.13.0） |
+| `WECHAT_APPID` / `WECHAT_SECRET` | 否（真登录必填） | 空 | 小程序真实登录 code2session 凭据；不配则 `POST /api/auth/login` 返回 503（0.13.0）；`WECHAT_SECRET` 只放 `.env`，严禁写入仓库或前端 |
+| `WECHAT_TPL_ACCEPT` / `WECHAT_TPL_RESLOT` / `WECHAT_TPL_DONE` | 否（订阅通知必填） | 空（跳过发送，前端不显示「开启提醒」） | 0.25.0 微信订阅消息模板 ID（接单/改期/结算完成），模板须含关键词 `thing1`（≤20字）、`character_string2`（≤32字符）、`thing3`（≤20字）；填写后重启 uvicorn 生效，非空 ID 经 `/api/site` 下发，额度由用户点击授权累计 |
 | `MINIMAX_API_KEY` / `MINIMAX_BASE_URL` | 否 | 空 | 问一问主用供应商（token 套餐）；与 DeepSeek 任一配置即接入 LLM，两家全空走规则引擎兜底（0.13.0） |
 | `DEEPSEEK_API_KEY` / `DEEPSEEK_BASE_URL` | 否 | 空 / 空（建议 `https://api.deepseek.com/v1`） | 备用容灾供应商（纯 API 按量）；主用故障自动降级（0.13.0） |
 | `MOCK_LOGIN_ENABLED` | 否 | **`false`**（0.14.0 修复轮起） | `mock-` 前缀免验签直通关；**仅开发 .env 显式置 `true`**（DevTools/预览托架），生产必须 `false` 或删除——默认关闭防漏配开旁路 |
 | `SESSION_SECRET` | 生产是 | 空（登录/Bearer 端点 503） | 会话凭证 HMAC 签名密钥（0.14.0，V2 加固）；**轮换 = 改值 + 重启 uvicorn，全量用户与管理端会话立即作废**（泄露应急吊销手段）；0.22.0 起管理端密码登录同样强制要求它非空，否则 503；生产用 `python -c "import secrets;print(secrets.token_hex(32))"` 生成 |
 | `SESSION_TTL_SECONDS` | 否 | `604800`（7 天） | 会话凭证有效期；过期 401，客户端自动重登 |
 
+> **0.25.0 升级说明**：上线前执行 `alembic upgrade head`（head 为 `c9e1f2a3b4c5`，新增 `mixed_batch_sorts` 表；迁移自带「混装暂存」系统品类与种子保护）。如本地 `.env` 尚未单独设置 `ADMIN_PASSWORD`，管理端登录密码默认回退为 `ADMIN_TOKEN`，建议显式配置强口令。
+>
 > **0.13.0 升级迁移**：`OPENAI_*` 旧变量已移除。原按部署文档只配 `OPENAI_*` 的站点，升级后问答会静默退回规则引擎——迁移：原 DeepSeek 单家配置改填 `DEEPSEEK_API_KEY`/`DEEPSEEK_BASE_URL`；模型名不再写死在配置，站长在管理端「设置 → 问一问引擎」从官方接口选（留空 = 各家默认最新）。
 
 > **0.14.0 升级迁移（V2 会话凭证）**：裸 `X-Openid` 直传头已移除，受保护端点只认 `Authorization: Bearer <token>`（登录回执签发，7 天有效）。`SESSION_SECRET` 未配置时登录与 Bearer 端点同返 503（含空白密钥/非正 TTL，且守卫在烧微信 code 之前）。`SESSION_SECRET` 与 `ADMIN_TOKEN` 同级保密，不入库不进日志。

@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "query": "0.25.0 赊账欠款/混装拆包/小票打印/订阅通知闭环",
+  "task_id": "20261223T150944-0-25-0-a72deee6",
+  "contract": {
+    "task_id": "20261223T150944-0-25-0-a72deee6",
+    "required_kinds": [
+      "current_control",
+      "active_decision",
+      "open_risk"
+    ],
+    "max_age_days": {
+      "active_decision": 180,
+      "open_risk": 30
+    },
+    "max_cards": 6,
+    "token_budget": 6000,
+    "missing_policy": "block_for_p1_p0"
+  },
+  "l0": {
+    "git_head": "07577eac8d6c7518636667b02f74b48b67e040fa"
+  },
+  "l1_files": [
+    {
+      "path": "PRODUCT_SPEC.md",
+      "hash": "dfd0503e3010eed14b45545ddc6f1dd3b91095cbb184769497dced45269863a4",
+      "authority": "L1"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "hash": "eff3564fff50b6ac02036dd7dd4c943af38c7dee43799f8354a09539f9df9379",
+      "authority": "L1"
+    },
+    {
+      "path": "TASKS.md",
+      "hash": "59007c7f91a658b3e3c6a1442ef3c80f95a837d860ec952ec0fe257a62b91db3",
+      "authority": "L1"
+    }
+  ],
+  "project_memory": {
+    "path": "20_projects/active/waste-recycling/project.memory.md",
+    "hash": "fb294eca1794e1a66194d869f1e5aa1c1140d34a6e7041e6abd890c9996ede48",
+    "trust_state": "trusted"
+  },
+  "cards": [],
+  "missing": [
+    "active_decision",
+    "open_risk"
+  ],
+  "conflicts": [],
+  "status": "missing",
+  "context": "# OTW Context Pack\n- query: 0.25.0 赊账欠款/混装拆包/小票打印/订阅通知闭环\n- status: missing\n- token_budget: 6000\n- L1 controls: PRODUCT_SPEC.md@dfd0503e3010, ARCHITECTURE.md@eff3564fff50, TASKS.md@59007c7f91a6\n- project_memory: 20_projects/active/waste-recycling/project.memory.md@fb294eca1794 [trusted]\n- PRODUCT_SPEC.md: Must have（V1，已全部落地，2026-12-08）：\n- ARCHITECTURE.md: - TODO: document project runtime and framework shape.\n- TASKS.md: - 刀 4（0.24.0）管理端已按批准 Golden 完成密码登录、订单看板/历史、称重台抹零与手机单流布局、价目批量即改与设置精准改（见下方 Done）。下一步：刀 5（0.25.0）新业务闭环。\n- project_memory excerpt: - 2026-12-23：0.23.0 小程序与 0.24.0 管理端均已按批准 polish-v1 Golden 落地并关闭各自 U1；管理端卸载 element-plus、去 `VITE_ADMIN_TOKEN` 改密码会话登录（sessionStorage），新增历史 CSV 导出与长期托架 `qa/admin-harness/`（vitest 103 / pytest 261 全绿）。\n",
+  "budget": {
+    "limit": 6000,
+    "used": 281,
+    "max_cards": 6
+  },
+  "excluded": [],
+  "dropped": [],
+  "degradation": "missing",
+  "generated_at": "2026-12-23T07:09:44.560403+00:00",
+  "content_hash": "96d582be4b96ff27ce8909af222005288d5bf76c4816378701c3f2ba52b0aa01"
+}

@@ -258,6 +258,7 @@ function fmtTime(iso: string): string {
 }
 
 const methodText = (m: string) => (m === "cash" ? "现金" : "微信转账");
+const ledgerNum = (v?: string) => `¥ ${fmtMoney(v ?? "0.00")}`;
 
 // 周图几何（原型：基线 150、顶 20、柱宽 6、双柱组）
 const chart = computed(() => {
@@ -439,6 +440,31 @@ async function submitSale() {
         </div>
       </div>
 
+      <!-- 赊账/现金口径汇总（0.25.0） -->
+      <div class="cash-sum-bar">
+        <div class="cash-sum-cell">
+          <div class="cash-sum-label">本月卖货收入</div>
+          <div class="cash-sum-val">{{ ledgerNum(ledger.month_income ?? ledger.month_net) }}</div>
+        </div>
+        <div class="cash-sum-cell">
+          <div class="cash-sum-label">收购已付（现金+微信）</div>
+          <div class="cash-sum-val">{{ ledgerNum(ledger.month_paid) }}</div>
+        </div>
+        <div class="cash-sum-cell">
+          <div class="cash-sum-label">本月赊账挂账</div>
+          <div class="cash-sum-val ochre">{{ ledgerNum(ledger.month_credit) }}</div>
+          <div class="cash-sum-note">挂账成本已记支出，未付现金</div>
+        </div>
+        <div class="cash-sum-cell">
+          <div class="cash-sum-label">本月还款销账</div>
+          <div class="cash-sum-val pine">{{ ledgerNum(ledger.month_repay) }}</div>
+        </div>
+        <div class="cash-sum-cell">
+          <div class="cash-sum-label">现金净结余</div>
+          <div class="cash-sum-val pine">{{ ledgerNum(ledger.month_cash_net) }}</div>
+        </div>
+      </div>
+
       <!-- 筛选栏：预设区间 + 自定义日期文本 + 收支类型 -->
       <div class="filter-bar">
         <div class="seg-group" role="group" aria-label="快捷日期">
@@ -457,9 +483,9 @@ async function submitSale() {
           <input v-model="dateTo" class="date-input" type="text" placeholder="结束 YYYY-MM-DD" aria-label="结束日期" @keyup.enter="applyCustomRange" />
           <button type="button" class="filter-apply" @click="applyCustomRange">查询</button>
         </div>
-        <div class="seg-group" role="group" aria-label="流水类型">
+        <div class="seg-group type-seg-group" role="group" aria-label="流水类型">
           <button
-            v-for="k in ([['all', '全部'], ['expense', '收货支出'], ['income', '卖货收入']] as const)"
+            v-for="k in ([['all', '全部'], ['expense', '收货支出'], ['income', '卖货收入'], ['credit', '赊账挂账'], ['repay', '还款销账']] as const)"
             :key="k[0]"
             type="button"
             class="seg-btn"
@@ -481,12 +507,16 @@ async function submitSale() {
       <div v-if="ledger.rows.length === 0" class="tr-empty">○ 暂时没有流水</div>
       <div v-for="(r, i) in ledger.rows" :key="i" class="tr">
         <span class="c-time">{{ fmtTime(r.created_at) }}</span>
-        <span class="c-type">{{ r.kind === "income" ? "卖货收入" : "收货付款" }}</span>
+        <span class="c-type">{{ r.kind === "income" ? "卖货收入" : r.kind === "repay" ? "还款销账" : "收货付款" }}</span>
         <span class="c-memo">{{ r.memo }}</span>
-        <span class="c-amt" :class="{ 'c-amt-in': r.kind === 'income' }">
-          {{ r.kind === "income" ? "+" : "-" }}¥ {{ fmtMoney(r.amount) }}
+        <span class="c-amt" :class="{ 'c-amt-in': r.kind === 'income' || r.kind === 'repay', 'c-amt-credit': r.method === 'credit' }">
+          {{ r.kind === "income" || r.kind === "repay" ? "+" : "-" }}¥ {{ fmtMoney(r.amount) }}
         </span>
-        <span class="c-method">{{ methodText(r.method) }}</span>
+        <span class="c-method">
+          <span v-if="r.kind === 'expense' && r.method === 'credit'" class="credit-badge">赊账未付</span>
+          <template v-else-if="r.kind === 'repay'">{{ r.method === 'cash' ? '现金还款' : '微信还款' }}</template>
+          <template v-else>{{ methodText(r.method) }}</template>
+        </span>
       </div>
       <div class="pager">
         <span class="pager-total">共 {{ ledger.total }} 条</span>
@@ -494,6 +524,10 @@ async function submitSale() {
         <span class="pager-info">第 {{ page }} / {{ totalPages }} 页</span>
         <button type="button" class="pager-btn" :disabled="loading || page >= totalPages" @click="goPage(1)">下一页</button>
       </div>
+
+      <p class="ledger-caliber-note">
+        口径说明：赊账发生记「赊账未付」挂账支出；还款属清偿旧债，单列「还款销账」不重复计入收购支出；现金净结余 = 卖货收入 − 收购已付（现金+微信）+ 本月已收还款。
+      </p>
 
       <!-- 本周收支 -->
       <div class="chart-head">本周收支</div>
@@ -1277,5 +1311,28 @@ async function submitSale() {
     width: min(380px, calc(100vw - 32px));
     box-sizing: border-box;
   }
+}
+
+.cash-sum-bar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; margin-top: 14px; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: #fff; }
+.cash-sum-cell { padding: 12px 14px; border-left: 1px solid var(--hairline-soft); min-width: 0; }
+.cash-sum-cell:first-child { border-left: none; }
+.cash-sum-label { font-size: 12px; color: var(--ink-soft); }
+.cash-sum-val { font-family: var(--serif); font-size: 20px; font-weight: 700; margin-top: 6px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cash-sum-val.ochre { color: var(--ochre); }
+.cash-sum-val.pine { color: var(--pine); }
+.cash-sum-note { font-size: 12px; color: var(--ink-3); margin-top: 2px; line-height: 1.4; }
+.type-seg-group { flex-wrap: wrap; }
+.credit-badge { display: inline-block; background: var(--ochre-bg); color: var(--ochre); border-radius: 4px; padding: 2px 4px; font-size: 12px; font-weight: 600; line-height: 1.2; }
+.c-amt-credit { color: var(--ochre); }
+.ledger-caliber-note { margin: 14px 0 4px; font-size: 12px; color: var(--ink-soft); line-height: 1.6; }
+@media (max-width: 900px) {
+  .cash-sum-bar { grid-template-columns: repeat(2, 1fr); }
+  .cash-sum-cell:nth-child(3) { border-left: none; }
+}
+@media (max-width: 768px) {
+  .cash-sum-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cash-sum-cell { padding: 10px 10px; }
+  .cash-sum-val { font-size: 16px; }
+  .credit-badge { font-size: 12px; padding: 2px 4px; }
 }
 </style>

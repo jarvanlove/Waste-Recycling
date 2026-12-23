@@ -64,6 +64,13 @@
     setClipboardData(opts) { window.__clipboardText = opts.data || ""; if (opts.success) opts.success(); },
     getClipboardData(opts) { if (opts.success) opts.success({ data: window.__clipboardText }); },
     makePhoneCall(opts) { window.__wxCalls.push({ api: "makePhoneCall", phoneNumber: opts.phoneNumber }); if (opts.success) opts.success({}); },
+    requestSubscribeMessage(opts) {
+      window.__wxCalls.push({ api: "requestSubscribeMessage", tmplIds: (opts.tmplIds || []).slice() });
+      const result = window.__mockSubscribeResult || "accept";
+      const res = {};
+      (opts.tmplIds || []).forEach((id) => { res[id] = result; });
+      setTimeout(() => { if (opts.success) opts.success(res); }, 30);
+    },
     openLocation(opts) { window.__wxCalls.push({ api: "openLocation", latitude: opts.latitude, longitude: opts.longitude }); if (opts.success) opts.success({}); },
     openSetting(opts) { window.__wxCalls.push({ api: "openSetting" }); if (opts.success) opts.success({ authSetting: { "scope.writePhotosAlbum": true } }); },
     setNavigationBarTitle(opts) {

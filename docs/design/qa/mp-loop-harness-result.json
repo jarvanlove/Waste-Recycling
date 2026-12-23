@@ -1,0 +1,171 @@
+{
+  "metrics": {
+    "mine-u1/m9b-mine-credit-collapsed.png": {
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "minFontPx": 12,
+      "below12PxCount": 0,
+      "minTouchH": 44,
+      "touchUnder24Count": 0,
+      "touchUnder44Count": [],
+      "touchSummary": {
+        ".btn": [
+          44,
+          48
+        ],
+        ".icon-btn": [],
+        ".step-btn": [],
+        ".seg-item": [],
+        ".q-chip": [],
+        ".edit-chip": [
+          46
+        ],
+        ".add-btn": [
+          44
+        ],
+        ".paste-btn": [],
+        ".call-btn": [],
+        ".send-btn": [],
+        ".next-btn": []
+      },
+      "navTitle": "我的",
+      "toasts": [],
+      "winInnerWidth": 375,
+      "docScrollWidth": 375,
+      "pageErrors": []
+    },
+    "mine-u1/m9c-mine-credit-expanded.png": {
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "minFontPx": 12,
+      "below12PxCount": 0,
+      "minTouchH": 44,
+      "touchUnder24Count": 0,
+      "touchUnder44Count": [],
+      "touchSummary": {
+        ".btn": [
+          44,
+          48
+        ],
+        ".icon-btn": [],
+        ".step-btn": [],
+        ".seg-item": [],
+        ".q-chip": [],
+        ".edit-chip": [
+          46
+        ],
+        ".add-btn": [
+          44
+        ],
+        ".paste-btn": [],
+        ".call-btn": [],
+        ".send-btn": [],
+        ".next-btn": []
+      },
+      "navTitle": "我的",
+      "toasts": [],
+      "winInnerWidth": 375,
+      "docScrollWidth": 375,
+      "pageErrors": []
+    },
+    "mp-order-flow-u1/m7b-credit-detail-notify-375.png": {
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "minFontPx": 12,
+      "below12PxCount": 0,
+      "minTouchH": 44,
+      "touchUnder24Count": 0,
+      "touchUnder44Count": [],
+      "touchSummary": {
+        ".btn": [
+          44,
+          48
+        ],
+        ".icon-btn": [],
+        ".step-btn": [],
+        ".seg-item": [],
+        ".q-chip": [],
+        ".edit-chip": [],
+        ".add-btn": [],
+        ".paste-btn": [],
+        ".call-btn": [],
+        ".send-btn": [],
+        ".next-btn": []
+      },
+      "navTitle": "订单详情",
+      "toasts": [],
+      "winInnerWidth": 375,
+      "docScrollWidth": 375,
+      "pageErrors": []
+    },
+    "mp-order-flow-u1/m7c-credit-detail-notify-on-375.png": {
+      "scrollWidth": 375,
+      "clientWidth": 375,
+      "minFontPx": 12,
+      "below12PxCount": 0,
+      "minTouchH": 44,
+      "touchUnder24Count": 0,
+      "touchUnder44Count": [],
+      "touchSummary": {
+        ".btn": [
+          44,
+          48
+        ],
+        ".icon-btn": [],
+        ".step-btn": [],
+        ".seg-item": [],
+        ".q-chip": [],
+        ".edit-chip": [],
+        ".add-btn": [],
+        ".paste-btn": [],
+        ".call-btn": [],
+        ".send-btn": [],
+        ".next-btn": []
+      },
+      "navTitle": "订单详情",
+      "toasts": [
+        "已开启微信提醒"
+      ],
+      "winInnerWidth": 375,
+      "docScrollWidth": 375,
+      "pageErrors": []
+    }
+  },
+  "checks": {
+    "siteTplPublished": [
+      "QA_TPL_ACCEPT",
+      "QA_TPL_RESLOT",
+      "QA_TPL_DONE"
+    ],
+    "mineCreditBalance": "¥6.00",
+    "creditRecordRows": 3,
+    "mineDocNoOverflow": true,
+    "creditHeroTitle": "已完成",
+    "creditTotalLabel": "赊账应付",
+    "wxRequestSubscribeCalls": [
+      {
+        "api": "requestSubscribeMessage",
+        "tmplIds": [
+          "QA_TPL_ACCEPT",
+          "QA_TPL_RESLOT",
+          "QA_TPL_DONE"
+        ]
+      }
+    ],
+    "notifySubscribePosts": [
+      {
+        "results": {
+          "QA_TPL_ACCEPT": "accept",
+          "QA_TPL_RESLOT": "accept",
+          "QA_TPL_DONE": "accept"
+        }
+      }
+    ],
+    "notifyToasts": [
+      "已开启微信提醒"
+    ],
+    "orderDetailDocNoOverflow": true,
+    "canNotifyWhenTemplatesEmpty": false,
+    "notifyCardCountWhenTemplatesEmpty": 0
+  }
+}

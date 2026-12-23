@@ -67,6 +67,7 @@ def client():
         database_url=TEST_DATABASE_URL,
         admin_token=TEST_ADMIN_TOKEN,
         wechat_appid="", wechat_secret="",
+        wechat_tpl_accept="", wechat_tpl_reslot="", wechat_tpl_done="",
         minimax_api_key="", minimax_base_url="",
         deepseek_api_key="", deepseek_base_url="",
         mock_login_enabled=True,  # 10 个迁移测试文件走 mock- 直通，钉死不受本地 .env 影响

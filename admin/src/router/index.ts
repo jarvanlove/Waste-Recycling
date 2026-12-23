@@ -11,6 +11,7 @@ const router = createRouter({
     { path: "/desk", component: () => import("../views/DeskView.vue"), meta: { title: "称重结算台" } },
     { path: "/prices", component: () => import("../views/PricesView.vue"), meta: { title: "今日价目" } },
     { path: "/inventory", component: () => import("../views/InventoryView.vue"), meta: { title: "库存" } },
+    { path: "/credits", component: () => import("../views/CreditsView.vue"), meta: { title: "欠款管理" } },
     { path: "/ledger", component: () => import("../views/LedgerView.vue"), meta: { title: "流水账" } },
     { path: "/settings", component: () => import("../views/SettingsView.vue"), meta: { title: "设置" } },
   ],

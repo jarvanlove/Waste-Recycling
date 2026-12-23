@@ -31,7 +31,31 @@
       </view>
     </view>
 
-    <!-- 我的欠款卡（刀 5 接赊账后端后落地，此处不放演示假金额） -->
+    <!-- 我的欠款卡（只读展示，线下结清） -->
+    <view class="m-card credit-card">
+      <view class="credit-main" bindtap="onToggleCredit" aria-label="查看我的欠款明细">
+        <view class="credit-l">
+          <view class="st-title">我的欠款</view>
+          <view class="credit-tip">{{credit.hasDebt ? "有未结欠款，请与站长线下结清" : "暂无未结欠款"}}</view>
+        </view>
+        <view class="credit-r">
+          <view class="serif credit-amt {{credit.hasDebt ? 'credit-owe' : 'credit-zero'}}">{{credit.balanceText}}</view>
+          <view class="credit-toggle">{{creditOpen ? "收起明细" : "往来明细"}}</view>
+        </view>
+      </view>
+      <view wx:if="{{creditOpen}}" class="credit-detail">
+        <view class="credit-note">赊账与还款由站长记账，本页仅作核对展示，不支持线上付款。</view>
+        <view wx:if="{{creditFailed}}" class="credit-empty">欠款明细暂未拉取成功，请稍后重进本页</view>
+        <view wx:elif="{{credit.records.length === 0}}" class="credit-empty">暂无往来流水</view>
+        <view wx:for="{{credit.records}}" wx:key="id" class="credit-rec">
+          <view class="credit-rec-l">
+            <view class="credit-rec-memo">{{item.kindLabel}} · {{item.memo}}</view>
+            <view class="credit-rec-time">{{item.timeText}} · 余 {{item.balanceText}}</view>
+          </view>
+          <view class="serif credit-rec-amt {{item.isDebit ? 'credit-owe' : 'credit-paid'}}">{{item.amountText}}</view>
+        </view>
+      </view>
+    </view>
 
     <!-- 联系站点卡 -->
     <view class="m-card st-card">

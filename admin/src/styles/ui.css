@@ -210,3 +210,14 @@
 @media (max-width: 960px) {
   .d-topbar { padding: 12px 14px; min-height: 60px; }
 }
+
+.print-only-area { display: none; }
+@media print {
+  @page { size: 80mm 240mm; margin: 4mm; }
+  html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+  body * { visibility: hidden !important; }
+  .side, .mob-bar, .drawer-mask, .drawer-btn, .mob-pay-bar { display: none !important; }
+  .print-only-area { display: block !important; position: absolute !important; left: 0 !important; top: 0 !important; width: 72mm !important; }
+  .print-only-area .receipt-paper, .print-only-area .receipt-paper * { visibility: visible !important; }
+  .print-only-area .receipt-paper { width: 72mm !important; max-width: 72mm !important; box-shadow: none !important; padding: 4mm !important; border-radius: 0 !important; }
+}

@@ -1,0 +1,65 @@
+schema_version: 1
+id: admin-credits-u1
+title: 管理端欠款管理与客户往来账本（0.25.0 Golden a7）
+ui_level: U1
+stage: closed
+created_at: '2026-12-23T15:59:40+08:00'
+updated_at: '2026-12-23T16:01:21+08:00'
+scope:
+  routes: []
+  states:
+  - default
+  - loading
+  - empty
+  - error
+  viewports:
+  - 1440x900
+  - 390x844
+design_authority:
+  owner: 用户本人
+  sources:
+  - design-demos/polish-v1/admin.html
+  - design-demos/polish-v1/shots/final/a7.png
+  - design-demos/direction-approved.md
+  approved_direction: dir-1-liubai-trust
+visual_direction:
+  id: dir-1-liubai-trust
+  name: 留白信任
+  tier: approved-baseline
+  selection: explicit
+  selection_note: ''
+  baseline_change: false
+skill_governance:
+  requested_skill: ''
+  automatic_skills:
+  - project-ui-rules
+  - ui-visual-direction-registry
+  - ui-accessibility-check
+  - ui-screenshot-check
+  explicit_skills: []
+constraints:
+  allow_new_dependencies: false
+  baseline_update_requires_approval: true
+approvals:
+  visual_direction: not_required
+  design_rfc: not_required
+  release: approved
+evidence:
+  screenshots:
+  - docs/design/qa/admin-credits-u1/a7-credits.png
+  - docs/design/qa/admin-credits-u1/a7b-credits-overpay.png
+  - docs/design/qa/admin-credits-u1/a7c-credits-repaid.png
+  - docs/design/qa/admin-credits-u1/a7m-credits-top-390.png
+  - docs/design/qa/admin-credits-u1/a7m2-credits-repay-390.png
+  visual_qa_report: docs/design/qa/admin-credits-u1/visual-qa.md
+  accessibility_reports:
+  - docs/design/qa/admin-credits-u1/accessibility.md
+  notes:
+  - at: '2026-12-23T16:01:20+08:00'
+    note: 0.25.0 刀5按批准 Golden（polish-v1）落地赊账/混装/小票/订阅通知；隔离临时库+真实后端+Playwright 实拍，vitest
+      111 全绿、MP mjs 全过、390/375 无横向溢出
+requirements:
+  requires_ui_contract: true
+  requires_direction_approval: false
+  requires_visual_evidence: true
+  description: Local UI change within the approved design system.

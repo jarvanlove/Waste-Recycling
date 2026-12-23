@@ -2,7 +2,7 @@
 
 ## Now
 
-- 刀 4（0.24.0）管理端已按批准 Golden 完成密码登录、订单看板/历史、称重台抹零与手机单流布局、价目批量即改与设置精准改（见下方 Done）。下一步：刀 5（0.25.0）新业务闭环。
+- 刀 5（0.25.0）赊账欠款、混装一口价收购与拆包、80mm 小票打印与微信订阅通知闭环已完成并提交前收口（见下方 Done）。下一步：微信开发者工具原生编译冒烟与用户实机验收（见 Next）。
 
 ## 0.21.0 收口记录
 
@@ -10,8 +10,8 @@
 
 ## Next
 
-- 0.25.0（刀 5）：赊账还款与台账口径（含称重台「赊账挂账」开放、侧栏欠款入口/角标统一为「当前欠款客户数」与「我的欠款」）、混装一口价收购与拆包、80mm 小票 `@media print`、微信订阅消息发送与订单详情「开启提醒」入口。
-- 刀 5 完成后：用本机微信开发者工具 `C:\Work\application\微信web开发者工具\cli.bat` 自动做一轮小程序原生编译与平台兼容冒烟（canvas 2d 结算单导出、tabBar PNG、scroll-view/input、WXSS），修好问题后向用户交付「导入步骤 + `.env` 准备项（重置后的 AppSecret、`ADMIN_PASSWORD`/`SESSION_SECRET`、订阅模板 ID）+ 8~10 条重点业务验收动线」一次测透材料。
+- 用本机微信开发者工具 `C:\Work\application\微信web开发者工具\cli.bat` 自动做一轮小程序原生编译与平台兼容冒烟（canvas 2d 结算单导出、tabBar PNG、scroll-view/input、WXSS），修好问题后向用户交付「导入步骤 + `.env` 准备项 + 重点业务验收动线」一次测透材料。
+- 用户侧待办（代码外事务）：微信公众平台申请订阅消息模板（含 `thing1`/`character_string2`/`thing3` 关键词）并在 `.env` 填入三个模板 ID；如需在真实手机上测试，正式域名备案与 HTTPS 配置。
 
 ## Blocked
 
@@ -19,7 +19,7 @@
 
 ## Done
 
-- 2026-12-23: 0.24.0 管理端按批准 polish-v1 Golden 落地密码登录与核心作业（登录页/守卫/退出二次确认、移除 VITE_ADMIN_TOKEN 与卸载 element-plus、≤960px 侧栏抽屉、看板逾期置顶/电话复制拨打/历史筛选详情与鉴权 CSV 导出/自绘改期 listbox 废除 SLOT_CYCLE、称重台抹零议价说明与「确认付款」回执及手机专用单流+明细抽屉、今日价目行内批量即改吸底保存栏无发布按钮、设置按钮/单位 listbox/LLM 同高按钮与提示精准改；后端补 BoardOrderOut 结算字段与 export.csv；新增长期托架 qa/admin-harness；vitest 103、pytest 261、18 个 mjs、build、隔离 verify 全过；两轮截图打磨修复 --r-pill/月份 getMonth/吸底保存/44px 按钮/ledger 溢出等；5 个 U1 `ui check --phase close` 全过并 closed；按用户铁令未运行任何 review 动作）
+- 2026-12-23: 0.25.0 赊账欠款、混装一口价收购与拆包、80mm 小票打印与微信订阅通知闭环（新增欠款管理页与侧栏角标、称重台赊账与混装一口价模式、库存批次进度与拆包抽屉及尾差损耗完结、台账 `repay` 还款销账与现金净结余口径、ReceiptPaper 与 80mm `@media print`、小程序「我的欠款」卡与订单详情「开启提醒」订阅上报；迁移 `c9e1f2a3b4c5`；pytest 271、vitest 16 文件 111、18 个 mjs + check-structure、隔离 verify 含 `25-credits-mixed-notify.sh` 全过；双托架实拍 1440/390/375 经两轮视觉打磨修复 390 欠款输入框溢出/11px 徽标/小票负零抹零/按钮对比度等，6 个 U1 `ui check --phase close` 全过并 closed；按用户铁令未运行任何 review 动作）- 2026-12-23: 0.24.0 管理端按批准 polish-v1 Golden 落地密码登录与核心作业（登录页/守卫/退出二次确认、移除 VITE_ADMIN_TOKEN 与卸载 element-plus、≤960px 侧栏抽屉、看板逾期置顶/电话复制拨打/历史筛选详情与鉴权 CSV 导出/自绘改期 listbox 废除 SLOT_CYCLE、称重台抹零议价说明与「确认付款」回执及手机专用单流+明细抽屉、今日价目行内批量即改吸底保存栏无发布按钮、设置按钮/单位 listbox/LLM 同高按钮与提示精准改；后端补 BoardOrderOut 结算字段与 export.csv；新增长期托架 qa/admin-harness；vitest 103、pytest 261、18 个 mjs、build、隔离 verify 全过；两轮截图打磨修复 --r-pill/月份 getMonth/吸底保存/44px 按钮/ledger 溢出等；5 个 U1 `ui check --phase close` 全过并 closed；按用户铁令未运行任何 review 动作）
 - 2026-12-23: 0.23.0 小程序按批准 polish-v1 Golden 落地 UI 与交互（7 页面四件套重写、原生 tabBar PNG、两步下单与结构化日期时段/手机号强校验/粘贴拆地址/常驻三处错误提示、问一问 order_card 查单卡与域外快捷按钮、订单状态筛选与取消单展示、详情 6 格核销码/真实时间轴/抹零明细/电子结算单 canvas 保存相册、我的资料与地址分字段读写及退出登录、登录页真实错误常驻卡；Agent 增 `out_of_domain`；新增长期托架 `qa/mp-harness/`；pytest 259 passed、22 个 mjs + check-structure、vitest 79、admin build、隔离 verify 全过，5 个 U1 `ui check --phase close` 全部 passed=True；按用户铁令未执行任何 review/Codex 复审）
 - 2026-12-23: 0.22.0 后端数据模型与核心接口地基 + 管理端密码登录 API（迁移 `b7c2d8e4f901`、双通道 `require_admin`、上门强制手机号与真实时段、6 位核销码、状态时间戳、历史查询分页、抹零与赊账 debit 挂账、品类单位、地址拆分与用户资料；pytest 258 passed、连续两轮隔离 verify PASSED）
 - 2026-11-26: Initialized project-level AI control files.

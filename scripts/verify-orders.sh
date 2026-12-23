@@ -305,6 +305,7 @@ for segment in \
   00-infra.sh \
   10-orders.sh \
   20-ledger-inventory.sh \
+  25-credits-mixed-notify.sh \
   30-outbound-idempotency.sh \
   40-addresses-session.sh \
   50-agent-llm.sh \

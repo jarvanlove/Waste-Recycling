@@ -1,0 +1,601 @@
+{
+  "metrics": {
+    "d_credits": {
+      "innerWidth": 1440,
+      "docScrollWidth": 1440,
+      "wideOver392": [
+        {
+          "tag": "DIV",
+          "cls": "",
+          "w": 1440,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "shell",
+          "w": 1440,
+          "right": 1440
+        },
+        {
+          "tag": "MAIN",
+          "cls": "main",
+          "w": 1224,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "credits-page",
+          "w": 1224,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "d-topbar cr-topbar",
+          "w": 1224,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "cr-body",
+          "w": 1224,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "sum-row cr-sum",
+          "w": 1180,
+          "right": 1418
+        },
+        {
+          "tag": "DIV",
+          "cls": "cr-cols",
+          "w": 1180,
+          "right": 1418
+        },
+        {
+          "tag": "SECTION",
+          "cls": "d-card cr-left",
+          "w": 610,
+          "right": 848
+        },
+        {
+          "tag": "DIV",
+          "cls": "cr-card-head",
+          "w": 608,
+          "right": 847
+        }
+      ],
+      "overflowOffenders": [],
+      "selectCount": 0,
+      "numberInputCount": 0,
+      "searchInputCount": 0,
+      "tinyTextUnder12": [],
+      "urlPath": "/credits"
+    },
+    "d_desk_credit": {
+      "innerWidth": 1440,
+      "docScrollWidth": 1440,
+      "wideOver392": [
+        {
+          "tag": "DIV",
+          "cls": "",
+          "w": 1440,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "shell",
+          "w": 1440,
+          "right": 1440
+        },
+        {
+          "tag": "MAIN",
+          "cls": "main",
+          "w": 1224,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "desk-root",
+          "w": 1224,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "desk-page desk-desktop",
+          "w": 1224,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "d-topbar desk-topbar",
+          "w": 1224,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "",
+          "w": 451,
+          "right": 695
+        },
+        {
+          "tag": "DIV",
+          "cls": "d-title",
+          "w": 451,
+          "right": 695
+        },
+        {
+          "tag": "DIV",
+          "cls": "d-sub",
+          "w": 451,
+          "right": 695
+        },
+        {
+          "tag": "DIV",
+          "cls": "topbar-right",
+          "w": 407,
+          "right": 1412
+        }
+      ],
+      "overflowOffenders": [],
+      "selectCount": 0,
+      "numberInputCount": 0,
+      "searchInputCount": 0,
+      "tinyTextUnder12": [],
+      "urlPath": "/desk"
+    },
+    "d_desk_mixed": {
+      "innerWidth": 1440,
+      "docScrollWidth": 1440,
+      "wideOver392": [
+        {
+          "tag": "DIV",
+          "cls": "",
+          "w": 1440,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "shell",
+          "w": 1440,
+          "right": 1440
+        },
+        {
+          "tag": "MAIN",
+          "cls": "main",
+          "w": 1224,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "desk-root",
+          "w": 1224,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "desk-page desk-desktop",
+          "w": 1224,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "d-topbar desk-topbar",
+          "w": 1224,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "",
+          "w": 451,
+          "right": 695
+        },
+        {
+          "tag": "DIV",
+          "cls": "d-title",
+          "w": 451,
+          "right": 695
+        },
+        {
+          "tag": "DIV",
+          "cls": "d-sub",
+          "w": 451,
+          "right": 695
+        },
+        {
+          "tag": "DIV",
+          "cls": "topbar-right",
+          "w": 415,
+          "right": 1412
+        }
+      ],
+      "overflowOffenders": [],
+      "selectCount": 0,
+      "numberInputCount": 0,
+      "searchInputCount": 0,
+      "tinyTextUnder12": [],
+      "urlPath": "/desk"
+    },
+    "d_inventory_batches": {
+      "innerWidth": 1440,
+      "docScrollWidth": 1440,
+      "wideOver392": [
+        {
+          "tag": "DIV",
+          "cls": "",
+          "w": 1440,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "shell",
+          "w": 1440,
+          "right": 1440
+        },
+        {
+          "tag": "MAIN",
+          "cls": "main",
+          "w": 1224,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "inventory-page",
+          "w": 1224,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "module-head",
+          "w": 1160,
+          "right": 1408
+        },
+        {
+          "tag": "DIV",
+          "cls": "sum-row",
+          "w": 1160,
+          "right": 1408
+        },
+        {
+          "tag": "DIV",
+          "cls": "mb-section",
+          "w": 1160,
+          "right": 1408
+        },
+        {
+          "tag": "DIV",
+          "cls": "mb-head",
+          "w": 1160,
+          "right": 1408
+        },
+        {
+          "tag": "DIV",
+          "cls": "mb-list",
+          "w": 1160,
+          "right": 1408
+        },
+        {
+          "tag": "DIV",
+          "cls": "mb-card",
+          "w": 1160,
+          "right": 1408
+        }
+      ],
+      "overflowOffenders": [],
+      "selectCount": 0,
+      "numberInputCount": 0,
+      "searchInputCount": 0,
+      "tinyTextUnder12": [],
+      "urlPath": "/inventory"
+    },
+    "d_sort_drawer": {
+      "innerWidth": 1440,
+      "docScrollWidth": 1440,
+      "wideOver392": [
+        {
+          "tag": "DIV",
+          "cls": "",
+          "w": 1440,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "shell",
+          "w": 1440,
+          "right": 1440
+        },
+        {
+          "tag": "MAIN",
+          "cls": "main",
+          "w": 1224,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "inventory-page",
+          "w": 1224,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "module-head",
+          "w": 1160,
+          "right": 1408
+        },
+        {
+          "tag": "DIV",
+          "cls": "sum-row",
+          "w": 1160,
+          "right": 1408
+        },
+        {
+          "tag": "DIV",
+          "cls": "mb-section",
+          "w": 1160,
+          "right": 1408
+        },
+        {
+          "tag": "DIV",
+          "cls": "mb-head",
+          "w": 1160,
+          "right": 1408
+        },
+        {
+          "tag": "DIV",
+          "cls": "mb-list",
+          "w": 1160,
+          "right": 1408
+        },
+        {
+          "tag": "DIV",
+          "cls": "mb-card",
+          "w": 1160,
+          "right": 1408
+        }
+      ],
+      "overflowOffenders": [],
+      "selectCount": 0,
+      "numberInputCount": 0,
+      "searchInputCount": 0,
+      "tinyTextUnder12": [],
+      "urlPath": "/inventory"
+    },
+    "d_ledger": {
+      "innerWidth": 1440,
+      "docScrollWidth": 1440,
+      "wideOver392": [
+        {
+          "tag": "DIV",
+          "cls": "",
+          "w": 1440,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "shell",
+          "w": 1440,
+          "right": 1440
+        },
+        {
+          "tag": "MAIN",
+          "cls": "main",
+          "w": 1224,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "ledger-page",
+          "w": 1224,
+          "right": 1440
+        },
+        {
+          "tag": "DIV",
+          "cls": "module-head",
+          "w": 1160,
+          "right": 1408
+        },
+        {
+          "tag": "DIV",
+          "cls": "sum-row",
+          "w": 1160,
+          "right": 1408
+        },
+        {
+          "tag": "DIV",
+          "cls": "cash-sum-bar",
+          "w": 1160,
+          "right": 1408
+        },
+        {
+          "tag": "DIV",
+          "cls": "filter-bar",
+          "w": 1160,
+          "right": 1408
+        },
+        {
+          "tag": "DIV",
+          "cls": "tr-head",
+          "w": 1160,
+          "right": 1408
+        },
+        {
+          "tag": "SPAN",
+          "cls": "c-memo",
+          "w": 734,
+          "right": 1188
+        }
+      ],
+      "overflowOffenders": [],
+      "selectCount": 0,
+      "numberInputCount": 0,
+      "searchInputCount": 0,
+      "tinyTextUnder12": [],
+      "urlPath": "/ledger"
+    },
+    "m_credits_top": {
+      "innerWidth": 390,
+      "docScrollWidth": 390,
+      "wideOver392": [],
+      "overflowOffenders": [],
+      "selectCount": 0,
+      "numberInputCount": 0,
+      "searchInputCount": 0,
+      "tinyTextUnder12": [],
+      "urlPath": "/credits"
+    },
+    "m_credits_repay": {
+      "innerWidth": 390,
+      "docScrollWidth": 390,
+      "wideOver392": [],
+      "overflowOffenders": [],
+      "selectCount": 0,
+      "numberInputCount": 0,
+      "searchInputCount": 0,
+      "tinyTextUnder12": [],
+      "urlPath": "/credits"
+    },
+    "m_desk_mixed": {
+      "innerWidth": 390,
+      "docScrollWidth": 390,
+      "wideOver392": [],
+      "overflowOffenders": [],
+      "selectCount": 0,
+      "numberInputCount": 0,
+      "searchInputCount": 0,
+      "tinyTextUnder12": [],
+      "urlPath": "/desk"
+    },
+    "m_desk_credit_sheet": {
+      "innerWidth": 390,
+      "docScrollWidth": 390,
+      "wideOver392": [],
+      "overflowOffenders": [
+        {
+          "tag": "BUTTON",
+          "cls": "u-chip mob-cat-chip",
+          "right": 401,
+          "w": 82
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "u-chip mob-cat-chip",
+          "right": 509,
+          "w": 100
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "u-chip mob-cat-chip",
+          "right": 616,
+          "w": 100
+        }
+      ],
+      "selectCount": 0,
+      "numberInputCount": 0,
+      "searchInputCount": 0,
+      "tinyTextUnder12": [],
+      "urlPath": "/desk"
+    },
+    "m_desk_paid": {
+      "innerWidth": 390,
+      "docScrollWidth": 390,
+      "wideOver392": [],
+      "overflowOffenders": [
+        {
+          "tag": "BUTTON",
+          "cls": "u-chip mob-cat-chip",
+          "right": 401,
+          "w": 82
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "u-chip mob-cat-chip",
+          "right": 509,
+          "w": 100
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "u-chip mob-cat-chip",
+          "right": 616,
+          "w": 100
+        }
+      ],
+      "selectCount": 0,
+      "numberInputCount": 0,
+      "searchInputCount": 0,
+      "tinyTextUnder12": [],
+      "urlPath": "/desk"
+    },
+    "m_inventory_batches": {
+      "innerWidth": 390,
+      "docScrollWidth": 390,
+      "wideOver392": [],
+      "overflowOffenders": [],
+      "selectCount": 0,
+      "numberInputCount": 0,
+      "searchInputCount": 0,
+      "tinyTextUnder12": [],
+      "urlPath": "/inventory"
+    },
+    "m_sort_drawer": {
+      "innerWidth": 390,
+      "docScrollWidth": 390,
+      "wideOver392": [],
+      "overflowOffenders": [],
+      "selectCount": 0,
+      "numberInputCount": 0,
+      "searchInputCount": 0,
+      "tinyTextUnder12": [],
+      "urlPath": "/inventory"
+    },
+    "m_ledger": {
+      "innerWidth": 390,
+      "docScrollWidth": 390,
+      "wideOver392": [],
+      "overflowOffenders": [],
+      "selectCount": 0,
+      "numberInputCount": 0,
+      "searchInputCount": 0,
+      "tinyTextUnder12": [],
+      "urlPath": "/ledger"
+    }
+  },
+  "checks": {
+    "sidebarCreditBadge": "3",
+    "overpayErrorText": "还款金额超过当前欠款",
+    "repayNotice": "还款已记入账本，剩余欠款 ¥18.50",
+    "creditReceiptTitle": "已挂账（赊账未付）",
+    "printButtonInvokesWindowPrint": true,
+    "printMediaInfo": {
+      "areaWidthPx": 272,
+      "areaVisible": true,
+      "paperVisible": true,
+      "sideDisplay": "none",
+      "docScrollWidth": 1440
+    },
+    "mixedReceiptOrderNo": "批次号 MB20261223-0004\n一口价原价 ¥66.66\n抹零优惠 -¥0.66\n实付 ¥ 66.00（微信转账）",
+    "sortListboxKeyboardSelection": {
+      "focusedOpt": "书本杂志",
+      "chosen": "书本杂志\n▾"
+    },
+    "sortOverDrawDisabled": true,
+    "inventoryTotalWeightConserved": {
+      "before": "在库总重\n142.83 kg",
+      "afterSort5kg": "在库总重\n142.83 kg",
+      "equal": true
+    },
+    "inventoryAfterLossClose": {
+      "beforeLoss": "在库总重\n142.83 kg",
+      "afterLoss": "在库总重\n142.53 kg"
+    },
+    "sortCloseNotice": "批次 MB20261223-0001 已完成拆包分拣并结批",
+    "repayTabAllRepayType": true,
+    "creditTabBadgesMatchRows": {
+      "badges": 5,
+      "rows": 5,
+      "match": true
+    },
+    "mobileSortDrawerEscCloses": true,
+    "desktopPageErrors": [],
+    "mobilePageErrors": []
+  }
+}

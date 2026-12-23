@@ -553,7 +553,7 @@ describe("DeskView 原型结构", () => {
     expect(text).toContain("668899");
     expect(text).toContain("冰箱后面还有一台旧风扇一起带走");
     expect(text).toContain("梧桐里 12 号 301");
-    expect(text).not.toContain("赊账"); // 赊账放刀 5
+    expect(text).toContain("赊账挂账"); // 刀 5 开放赊账支付
 
     // 台内自绘下拉选关联待办单
     await wrapper.find(".order-pick-btn").trigger("click");

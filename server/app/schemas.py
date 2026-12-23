@@ -366,7 +366,7 @@ class SettlementOut(BaseModel):
 
 class LedgerRow(BaseModel):
     created_at: datetime
-    kind: Literal["expense", "income"]
+    kind: Literal["expense", "income", "repay"]
     memo: str
     amount: Decimal  # 恒正，方向由 kind 表达
     method: str
@@ -393,14 +393,21 @@ class WeekPoint(BaseModel):
 class LedgerOut(BaseModel):
     today_expense: Decimal
     today_income: Decimal
-    month_net: Decimal  # 本月收入 − 支出，可为负
+    month_net: Decimal  # 本月收入 − 收购支出（含赊账账面口径），可为负
     rows: list[LedgerRow]
     week: list[WeekPoint]
     total: int = 0
     page: int = 1
     page_size: int = 20
+    # 0.25.0 现金/赊账/还款口径拆分：month_paid=本月已付（现金+微信），month_credit=其中赊账挂账
+    month_paid: Decimal = Decimal("0")
+    month_credit: Decimal = Decimal("0")
+    today_credit: Decimal = Decimal("0")
+    month_repay: Decimal = Decimal("0")  # 还款销账（独立 kind，不计入 income 也不重复计 expense）
+    month_income: Decimal = Decimal("0")  # 本月卖货收入
+    month_cash_net: Decimal = Decimal("0")  # 现金净结余 = 卖货收入 - 收购已付 + 本月已收还款
 
-    @field_serializer("today_expense", "today_income", "month_net")
+    @field_serializer("today_expense", "today_income", "month_net", "month_paid", "month_credit", "today_credit", "month_repay", "month_income", "month_cash_net")
     def _serialize_amount(self, value: Decimal) -> str:
         return str(value)
 
@@ -490,6 +497,10 @@ class SiteOut(BaseModel):
     hours: str
     addr: str
     phone: str
+    # 公开下发已配置的订阅消息模板 ID（空字符串=未启用，前端不弹授权框）
+    wechat_tpl_accept: str = ""
+    wechat_tpl_reslot: str = ""
+    wechat_tpl_done: str = ""
 
 
 class SiteIn(BaseModel):
@@ -727,3 +738,214 @@ class TodaySettlementOut(BaseModel):
     @field_serializer("total")
     def _serialize_total(self, value: Decimal) -> str:
         return str(value)
+
+
+# ---------- 0.25.0 赊账欠款 ----------
+
+
+class CreditRepayIn(BaseModel):
+    customer_key: str = Field(min_length=3, max_length=40)
+    amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    method: Literal["cash", "wechat_transfer"]
+    memo: str | None = Field(default=None, max_length=100)
+    idempotency_key: str | None = Field(default=None, max_length=64)
+
+    @field_validator("customer_key")
+    @classmethod
+    def _ck(cls, value: str) -> str:
+        value = value.strip()
+        if not (value.startswith("u:") or value.startswith("p:")) or "\x00" in value:
+            raise ValueError("customer_key 格式不正确")
+        return value
+
+    @field_validator("memo", mode="before")
+    @classmethod
+    def _clean_memo(cls, value):
+        if isinstance(value, str):
+            if "\x00" in value:
+                raise ValueError("备注含非法字符")
+            return value.strip() or None
+        return value
+
+    @field_validator("idempotency_key", mode="before")
+    @classmethod
+    def _key(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+            if not value:
+                return None
+            if len(value) > 64 or "\x00" in value:
+                raise ValueError("幂等键不合法")
+        return value
+
+
+class CreditRecordOut(BaseModel):
+    id: int
+    kind: str  # debit | credit
+    amount: Decimal
+    balance_after: Decimal
+    memo: str | None
+    settlement_id: int | None
+    created_at: datetime
+
+    @field_serializer("amount", "balance_after")
+    def _amt(self, value: Decimal) -> str:
+        return str(value)
+
+    @field_serializer("created_at")
+    def _dt(self, value: datetime) -> str:
+        return value.isoformat()
+
+
+class CreditCustomerOut(BaseModel):
+    customer_key: str
+    customer_name: str
+    phone: str
+    balance: Decimal
+    last_debit_at: datetime | None
+
+    @field_serializer("balance")
+    def _bal(self, value: Decimal) -> str:
+        return str(value)
+
+    @field_serializer("last_debit_at")
+    def _dt(self, value: datetime | None) -> str | None:
+        return value.isoformat() if value else None
+
+
+class CreditListOut(BaseModel):
+    items: list[CreditCustomerOut]
+    total_balance: Decimal
+    customer_count: int
+    month_repaid: Decimal = Decimal("0")  # 本月已收还款销账合计
+
+    @field_serializer("total_balance", "month_repaid")
+    def _tot(self, value: Decimal) -> str:
+        return str(value)
+
+
+class CreditDetailOut(BaseModel):
+    customer_key: str
+    customer_name: str
+    phone: str
+    balance: Decimal
+    records: list[CreditRecordOut]
+
+    @field_serializer("balance")
+    def _bal(self, value: Decimal) -> str:
+        return str(value)
+
+
+# ---------- 0.25.0 混装一口价收购与拆包 ----------
+
+
+class MixedBatchCreateIn(BaseModel):
+    total_weight: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    gross_amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    discount_amount: Decimal = Field(default=Decimal("0"), ge=0, max_digits=10, decimal_places=2)
+    method: Literal["cash", "wechat_transfer", "credit"] = "cash"
+    contact_name: str | None = Field(default=None, max_length=32)
+    contact_phone: str | None = Field(default=None, max_length=20)
+    memo: str | None = Field(default=None, max_length=200)
+    idempotency_key: str | None = Field(default=None, max_length=64)
+
+    @field_validator("contact_phone")
+    @classmethod
+    def _phone(cls, v: str | None) -> str | None:
+        return _check_phone_or_none(v)
+
+    @field_validator("contact_name", "memo", mode="before")
+    @classmethod
+    def _clean_text(cls, v):
+        if isinstance(v, str):
+            if "\x00" in v:
+                raise ValueError("含非法字符")
+            return v.strip() or None
+        return v
+
+    @field_validator("idempotency_key", mode="before")
+    @classmethod
+    def _key(cls, v):
+        if isinstance(v, str):
+            v = v.strip()
+            if not v:
+                return None
+            if len(v) > 64 or "\x00" in v:
+                raise ValueError("幂等键不合法")
+        return v
+
+
+class MixedSortItemIn(BaseModel):
+    category_id: int
+    weight: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+
+
+class MixedSortIn(BaseModel):
+    items: list[MixedSortItemIn] = Field(min_length=1, max_length=50)
+    close_remaining: bool = False  # True 时尾差 ≤0.5kg 按分拣损耗完结
+    idempotency_key: str | None = Field(default=None, max_length=64)
+
+    @field_validator("idempotency_key", mode="before")
+    @classmethod
+    def _key(cls, v):
+        if isinstance(v, str):
+            v = v.strip()
+            if not v:
+                return None
+            if len(v) > 64 or "\x00" in v:
+                raise ValueError("幂等键不合法")
+        return v
+
+
+class MixedSortRecordOut(BaseModel):
+    category_id: int
+    category_name: str
+    weight: Decimal
+    created_at: datetime
+
+    @field_serializer("weight")
+    def _w(self, value: Decimal) -> str:
+        return str(value)
+
+    @field_serializer("created_at")
+    def _dt(self, value: datetime) -> str:
+        return value.isoformat()
+
+
+class MixedBatchOut(BaseModel):
+    id: int
+    batch_no: str
+    order_id: int | None
+    gross_amount: Decimal
+    discount_amount: Decimal
+    amount: Decimal
+    method: str
+    total_weight: Decimal
+    remaining_weight: Decimal
+    sorted_weight: Decimal
+    loss_weight: Decimal
+    status: str
+    contact_name: str = ""
+    contact_phone: str = ""
+    memo: str | None = None
+    created_at: datetime
+    items: list[MixedSortRecordOut] = []
+
+    @field_serializer("gross_amount", "discount_amount", "amount", "total_weight", "remaining_weight",
+                      "sorted_weight", "loss_weight")
+    def _d(self, value: Decimal) -> str:
+        return str(value)
+
+    @field_serializer("created_at")
+    def _dt(self, value: datetime) -> str:
+        return value.isoformat()
+
+
+class MixedBatchListOut(BaseModel):
+    items: list[MixedBatchOut]
+    total: int
+    open_count: int
+
+
+class NotifySubscribeIn(BaseModel):
+    results: dict[str, str] = Field(default_factory=dict, max_length=20)

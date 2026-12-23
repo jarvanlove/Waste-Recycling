@@ -2,9 +2,9 @@ schema_version: 1
 id: ledger-u1
 title: 流水账模块：汇总三格+流水表+本周收支图+卖货登记（可挂品类出库，0.11.0）+筛选分页与CSV导出（0.18.0）
 ui_level: U1
-stage: verification
+stage: closed
 created_at: '2026-12-03T18:08:27+08:00'
-updated_at: '2026-12-11T12:00:00+08:00'
+updated_at: '2026-12-23T16:01:27+08:00'
 scope:
   routes: []
   states:
@@ -16,9 +16,12 @@ scope:
   - 1440x900
   - 390x844
 design_authority:
-  owner: TODO
-  sources: []
-  approved_direction: ''
+  owner: 用户本人
+  sources:
+  - design-demos/polish-v1/admin.html
+  - design-demos/polish-v1/shots/final/a10.png
+  - design-demos/direction-approved.md
+  approved_direction: dir-1-liubai-trust
 visual_direction:
   id: dir-1-liubai-trust
   name: 留白信任
@@ -40,20 +43,20 @@ constraints:
 approvals:
   visual_direction: not_required
   design_rfc: not_required
-  release: pending
+  release: approved
 evidence:
   screenshots:
-  - qa/ledger/impl-ledger.png
-  - qa/ledger/proto-ledger.png
-  - qa/ledger/impl-sale-outbound.png
-  - qa/ledger/impl-sale-outbound-open.png
-  - qa/ledger/impl-sale-outbound-390.png
-  - qa/ledger/impl-ledger-filters.png
-  - qa/ledger/impl-ledger-filters-390.png
-  visual_qa_report: qa/ledger/visual-qa.md
+  - docs/design/qa/ledger-u1/a10-ledger-credit-repay-1440.png
+  - docs/design/qa/ledger-u1/a10b-ledger-repay-tab-1440.png
+  - docs/design/qa/ledger-u1/a10c-ledger-credit-tab-1440.png
+  - docs/design/qa/ledger-u1/a10m-ledger-390.png
+  visual_qa_report: docs/design/qa/ledger-u1/visual-qa.md
   accessibility_reports:
-  - qa/ledger/accessibility.md
-  notes: []
+  - docs/design/qa/ledger-u1/accessibility.md
+  notes:
+  - at: '2026-12-23T16:01:26+08:00'
+    note: 0.25.0 刀5按批准 Golden（polish-v1）落地赊账/混装/小票/订阅通知；隔离临时库+真实后端+Playwright 实拍，vitest
+      111 全绿、MP mjs 全过、390/375 无横向溢出
 requirements:
   requires_ui_contract: true
   requires_direction_approval: false

@@ -4,6 +4,7 @@ const { buildReceiptModel, layoutReceipt, drawReceiptOps } = require("../../util
 const { callSitePhone } = require("../../utils/site-actions.js");
 const { siteOf, loadSite } = require("../../utils/site.js");
 const { ICONS } = require("../../utils/icons.js");
+const { getTemplateIds, requestSubscribe } = require("../../utils/notify.js");
 
 function money2(v) {
   const n = Number(v);
@@ -19,6 +20,8 @@ Page({
     loadFailed: false,
     cancelling: false,
     savingImage: false,
+    canNotify: false,
+    subscribing: false,
   },
 
   onLoad(options) {
@@ -28,16 +31,16 @@ Page({
   onShow() {
     const app = typeof getApp === "function" ? getApp() : null;
     this._site = siteOf(app ? app.globalData : null);
-    this.setData({ site: this._site });
+    this.setData({ site: this._site, canNotify: getTemplateIds(this._site).length > 0 });
     if (app && app.globalData) {
       loadSite(app.globalData).then((fresh) => {
         if (!fresh) return;
         this._site = fresh;
         const view = this.data.view;
         if (view && view.receiptModel && this._order) {
-          this.setData({ site: fresh, "view.receiptModel": buildReceiptModel(this._order, fresh) });
+          this.setData({ site: fresh, canNotify: getTemplateIds(fresh).length > 0, "view.receiptModel": buildReceiptModel(this._order, fresh) });
         } else {
-          this.setData({ site: fresh });
+          this.setData({ site: fresh, canNotify: getTemplateIds(fresh).length > 0 });
         }
       }).catch(() => {});
     }
@@ -66,7 +69,8 @@ Page({
         const receiptModel = (isDone || order.settled_amount != null) ? buildReceiptModel(order, site) : null;
         this._order = order;
         let heroTitle = meta.label;
-        if (isDone) heroTitle = "已完成　货款已结清";
+        const isCredit = order.settle_method === "credit";
+        if (isDone) heroTitle = isCredit ? "已完成" : "已完成　货款已结清";
         else if (order.status === "accepted") heroTitle = order.type === "pickup" ? "已接单　师傅按时上门" : "已接单　到站报码称重";
         else if (isCancel) heroTitle = "订单已取消";
 
@@ -93,7 +97,8 @@ Page({
             showGross: isDone && (gross > 0 || (order.discount_amount != null)),
             grossText: `¥${money2(gross)}`,
             discountText: discountAmountText(order),
-            totalLabel: isDone ? "实收金额" : "预估合计",
+            totalLabel: isDone ? (isCredit ? "赊账应付" : "实收金额") : "预估合计",
+            isCredit,
             totalText: `¥${money2(paid)}`,
             methodText,
             settledTimeText: receiptModel ? receiptModel.timeText : "",
@@ -123,6 +128,23 @@ Page({
         success: () => { if (typeof wx.showToast === "function") wx.showToast({ title: "核销码已复制", icon: "none" }); },
       });
     }
+  },
+
+  onEnableNotify() {
+    if (this.data.subscribing) return Promise.resolve({ subscribed: 0 });
+    this.setData({ subscribing: true });
+    const app = typeof getApp === "function" ? getApp() : null;
+    return requestSubscribe({ site: this._site || siteOf(app ? app.globalData : null) })
+      .then((res) => {
+        this.setData({ subscribing: false });
+        if (typeof wx.showToast === "function") {
+          const title = res.subscribed > 0
+            ? "已开启微信提醒"
+            : res.reason === "unavailable" ? "站点暂未开通通知提醒" : "未开启通知，可稍后再试";
+          wx.showToast({ title, icon: "none" });
+        }
+        return res;
+      });
   },
 
   onCancel() {

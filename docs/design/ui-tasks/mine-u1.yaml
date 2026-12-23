@@ -2,9 +2,9 @@ schema_version: 1
 id: mine-u1
 title: 小程序我的（0.23.0）按已批准 polish-v1 Golden m9 实现资料编辑/一键拨号/地址管理/退出登录（欠款卡刀5落地）
 ui_level: U1
-stage: verification
+stage: closed
 created_at: '2026-12-04T10:22:40+08:00'
-updated_at: '2026-12-23T12:43:01+08:00'
+updated_at: '2026-12-23T16:01:29+08:00'
 scope:
   routes:
   - pages/mine/mine
@@ -20,10 +20,8 @@ design_authority:
   sources:
   - design-demos/polish-v1/mp.html
   - design-demos/polish-v1/shots/final/m9.png
-  - docs/design/decisions/2026-12-23-polish-v1-design-rfc.md
+  - design-demos/direction-approved.md
   approved_direction: dir-1-liubai-trust
-  approval_note: 用户原话「设计稿通过，开始刀 3」（2026-12-23）；polish-v1 终稿为 Approved Golden，保留 dir-1
-    baseline
 visual_direction:
   id: dir-1-liubai-trust
   name: 留白信任
@@ -45,14 +43,19 @@ constraints:
 approvals:
   visual_direction: not_required
   design_rfc: not_required
-  release: pending
+  release: approved
 evidence:
   screenshots:
   - docs/design/qa/mine-u1/m9-mine.png
+  - docs/design/qa/mine-u1/m9b-mine-credit-collapsed.png
+  - docs/design/qa/mine-u1/m9c-mine-credit-expanded.png
   visual_qa_report: docs/design/qa/mine-u1/visual-qa.md
   accessibility_reports:
   - docs/design/qa/mine-u1/accessibility.md
-  notes: []
+  notes:
+  - at: '2026-12-23T16:01:28+08:00'
+    note: 0.25.0 刀5按批准 Golden（polish-v1）落地赊账/混装/小票/订阅通知；隔离临时库+真实后端+Playwright 实拍，vitest
+      111 全绿、MP mjs 全过、390/375 无横向溢出
 requirements:
   requires_ui_contract: true
   requires_direction_approval: false

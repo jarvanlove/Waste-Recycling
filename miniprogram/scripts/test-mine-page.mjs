@@ -52,15 +52,17 @@ const A2 = { id: 2, tag: "父母家", text: "和平大道 66 号", contact: "陈
   pending = [];
   const page = makePage();
   page.onShow();
-  assert.strictEqual(pending.length, 4, "onShow 并发拉站点+资料+地址+订单");
+  assert.strictEqual(pending.length, 5, "onShow 并发拉站点+资料+地址+订单+欠款");
   const siteReq = pending.find((p) => p.url === "/api/site");
   const profReq = pending.find((p) => p.url === "/api/user/profile");
   const addrReq = pending.find((p) => p.url === "/api/addresses");
   const orderReq = pending.find((p) => p.url === "/api/orders/mine");
+  const creditReq = pending.find((p) => p.url === "/api/credits/mine");
   siteReq.reject({ statusCode: 503 }); // loadSite 内部回退本地常量，页面无感
   profReq.resolve({ nickname: "王女士", phone: "13857128890" });
   addrReq.resolve({ items: [A1] });
   orderReq.reject({ statusCode: 503 });
+  creditReq.resolve({ balance: "36.50", records: [] });
   await flush();
   assert.deepStrictEqual(page.data.addresses, [A1], "订单失败不得阻止地址更新");
   assert.strictEqual(page.data.displayName, "王女士");
@@ -69,6 +71,8 @@ const A2 = { id: 2, tag: "父母家", text: "和平大道 66 号", contact: "陈
   assert.deepStrictEqual(page.data.site, require("../config.js").SITE, "站点请求失败回退本地常量");
   assert.strictEqual(page.data.loadFailed, false, "地址成功就不算页级失败");
   assert.strictEqual(page.data.recFailed, true, "记录区独立显示失败");
+  assert.strictEqual(page.data.credit.balanceText, "¥36.50", "欠款接口成功展示余额");
+  assert.strictEqual(page.data.credit.hasDebt, true);
 }
 
 // --- 2. 旧响应不得覆盖新响应（stale guard）---

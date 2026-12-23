@@ -6,6 +6,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.config import Settings, get_settings
 from app.database import get_db
 from app.models.entities import (
     Category,
@@ -18,6 +19,7 @@ from app.models.entities import (
 )
 from app.routers.prices import _latest_price_list
 from app.schemas import SettlementCreateIn, SettlementOut, TodaySettlementOut
+from app.services import notify
 
 router = APIRouter()
 
@@ -74,7 +76,7 @@ def _prepare_items(db: Session, items_in, prices: dict[int, PriceItem]):
 
 
 @router.post("")
-def create_settlement(payload: SettlementCreateIn, db: Session = Depends(get_db)) -> SettlementOut:
+def create_settlement(payload: SettlementCreateIn, db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> SettlementOut:
     if payload.idempotency_key:
         # 幂等重放优先于一切校验：网络重试拿到的是原成功结果，而非订单状态 409
         replay = _replay_by_key(db, payload.idempotency_key)
@@ -192,6 +194,8 @@ def create_settlement(payload: SettlementCreateIn, db: Session = Depends(get_db)
         if winner_replay is None:
             raise
         return winner_replay
+    done_order_id = order.id  # commit 后实例属性过期，先取定主键
+    notify.send_order_event(db, done_order_id, "done", settings=settings)
     return SettlementOut(
         order_id=order.id, order_no=order.order_no, amount=total, method=payload.method,
         gross_amount=gross, discount_amount=discount,

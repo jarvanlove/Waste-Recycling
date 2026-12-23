@@ -1,5 +1,6 @@
 const { request } = require("../../utils/request.js");
 const { buildSettleRecords } = require("../../utils/mine-view.js");
+const { buildCreditView } = require("../../utils/credit-view.js");
 const { formatPhoneDisplay, addressFieldsFromBook } = require("../../utils/order-form.js");
 const { callSitePhone, navigateToSite } = require("../../utils/site-actions.js");
 const { clearLogin } = require("../../utils/auth.js");
@@ -33,6 +34,9 @@ Page({
     records: [],
     loadFailed: false,
     recFailed: false,
+    credit: { balance: "0.00", balanceText: "¥0.00", hasDebt: false, records: [] },
+    creditOpen: false,
+    creditFailed: false,
     adding: false,
     editingId: null,
     saving: false,
@@ -55,6 +59,24 @@ Page({
     this.loadProfile();
     this.loadAddresses();
     this.loadRecords();
+    this.loadCredit();
+  },
+
+  loadCredit() {
+    const seq = (this._creditSeq = (this._creditSeq || 0) + 1);
+    return request({ url: "/api/credits/mine" })
+      .then((body) => {
+        if (seq !== this._creditSeq) return;
+        this.setData({ credit: buildCreditView(body), creditFailed: false });
+      })
+      .catch(() => {
+        if (seq !== this._creditSeq) return;
+        this.setData({ creditFailed: true });
+      });
+  },
+
+  onToggleCredit() {
+    this.setData({ creditOpen: !this.data.creditOpen });
   },
 
   loadProfile() {

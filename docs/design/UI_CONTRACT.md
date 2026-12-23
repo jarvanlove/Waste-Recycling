@@ -1,7 +1,7 @@
 ---
 title: Product UI Contract
 status: draft
-updated: 2026-12-02
+updated: 2026-12-23
 ---
 
 # Product UI Contract
@@ -24,7 +24,7 @@ Lower-priority sources must not override higher-priority sources.
 - Design Authority owner: 用户本人（三方向盲选记录见 design-demos/direction-approved.md）
 - Approved Figma sources: 无（高保真原型替代：design-demos/dir-1.src.html / dir-1-admin.src.html）
 - Approved Stitch directions: 无；已批准方向 = dir-1 留白信任
-- Component entrypoint: admin/src/App.vue + Element Plus
+- Component entrypoint: admin/src/App.vue + admin/src/styles/ui.css + 自绘组件（如 admin/src/components/ReceiptPaper.vue；Element Plus 已于 0.24.0 卸载，禁止原生 select / number / search 外观）
 - Token source: admin/src/styles/tokens.css
 - Browser verification command: Playwright 截图（docs/design/qa/<task-id>/）
 - Screenshot location: docs/design/qa/
@@ -37,6 +37,7 @@ Lower-priority sources must not override higher-priority sources.
 - 0.13.0（2026-12-09）：小程序登录页（mp-login-u1）为 U1 新页，品牌名+Slogan+单按钮，视觉零新增 hex，按钮复用墨绿实底语言；管理端设置页「问一问引擎」区块（settings-llm-u1）复用 settings-u1 区块语言，radio/switch 全自绘（UI 铁律），供应商未配置时 disabled + 提示
 - 0.18.0（2026-12-11）：管理端经营完善（ledger-u1 / inventory-u1 / admin-desk-u1）：① 流水账汇总卡与表格间新增筛选栏（快捷区间分段 + `YYYY-MM-DD` 纯文本起止输入 + 收支分段）与分页脚，头部新增「导出 CSV」（axios blob 下载，规避 X-Admin-Token 无法走原生链接的问题），原型无此入口属有意推导；② 库存「最近流水」升级「出入库流水」，新增品类自绘 listbox + 方向分段 + 分页脚（无原型基线，沿用 dir-1 推导）；③ 称重台新增品类搜索框、品类行改语义化 `<button>`、选品/入行自动聚焦称重框、Enter 入行、点击明细行回填修正。零新增 hex、零新依赖；390px 下固定侧栏挤压属既有桌面站长端外壳限制。实拍脚本 `qa/shot_admin_ops.py`，证据见各模块 `qa/*/{visual-qa.md,accessibility.md}`
 - 2026-12-23 **Approved Golden（用户已正式批准）**：3A 留白信任精修终稿（第 5 轮）`design-demos/polish-v1/`（小程序 10 屏 375×812 `mp.html` + `shots/final/m1..m10.png`、管理端桌面 12 屏 1440×900 与手机 3 屏 390×844 `admin.html` + `shots/final/a*.png` / `am*.png`、总览 `index.html`、对比 `compare.html`）。用户批准原话：「设计稿通过，开始刀 3」（完整登记见 `design-demos/direction-approved.md`），对应 Design RFC `docs/design/decisions/2026-12-23-polish-v1-design-rfc.md`（状态 Approved）与 `brand-spec.md`。baseline 保持 `dir-1 留白信任` 与 `UI_VISUAL_BASELINE.json` 不变（3A 深度精修，非另起方向）；自刀 3（0.23.0）起小程序视觉实现以 `mp.html` / `m*.png` 为 Approved Golden，管理端刀 4/刀 5 以 `admin.html` / `a*.png` / `am*.png` 为 Approved Golden，对应 `ui-tasks/*.yaml` 对照路径已同步。
+- 2026-12-23（0.25.0 刀 5）：欠款管理页（`CreditsView.vue` / `admin-credits-u1`）对齐 Golden `a7.png`；称重台混装一口价模式对齐 `a5m.png`、小票预览与 80mm 打印对齐 `a9.png`；库存混装批次与右侧拆包抽屉（`inventory-u1`）对齐 `a8.png`；流水账赊账/还款 5 格口径与筛选（`ledger-u1`）对齐 `a10.png`；小程序「我的欠款」卡（`mine-u1`）与订单详情「微信进度提醒 / 开启提醒」及赊账完成态（`mp-order-flow-u1`）延续 `m9.png`/`m7.png`/`m8.png` 纸感 token。全部保留 `dir-1-liubai-trust` baseline 与零新 hex 约束，6 个 U1 均经 `otw.ps1 ui record-evidence → check --phase close (passed=True) → set-stage closed` 关闭。
 
 ## Visual Direction Baseline
 

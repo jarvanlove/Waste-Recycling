@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## [0.25.0-business-loop] - 2026-12-23
+
+### 功能
+- **赊账欠款闭环**：
+  - 管理端新增 `/credits`「欠款管理」页（Golden a7，侧栏菜单配手写 `wallet` 图标 + 当前欠款客户数赭色角标）：3 张汇总卡（当前挂账总额/有欠款客户/本月已收还款）、按余额降序客户列表（姓名/3-4-4 电话/最近挂账时间/余额，支持姓名手机号搜索）、右侧往来账本（当前欠款徽标、复制号码、暖赭底「记还款」卡：金额/全部结清 chip/自绘 `role="radio"` 微信收到或现金收到/超还内联报错禁用提交/实时剩余欠款、倒序流水「赊账挂账」赭徽 `+¥` 与「还款销账」松绿徽 `-¥` 及每笔后余额），「导出欠款表」走带鉴权 axios blob CSV（`GET /api/admin/credits/export.csv`）
+  - 后端 `server/app/routers/credits.py`：`GET /api/admin/credits`、`GET /api/admin/credits/{customer_key}/records`、`POST /api/admin/credits/repay`（写 `credit_records(kind="credit")`，超额 422「还款金额超过当前欠款」，同事务 `pg_advisory_xact_lock` 串行化同客户并发还款 + 幂等键防重）、居民端 `GET /api/credits/mine`
+  - 称重台 `DeskView.vue` 开放「赊账挂账」支付方式（散客强制 11 位手机号），挂账回执「已挂账（赊账未付）」；小程序「我的」新增「我的欠款」卡（可展开往来明细，明示「仅作核对展示，不支持线上付款」「请与站长线下结清」）
+- **台账口径清晰化（`ledger.py` / `LedgerView.vue`）**：赊账发生仍记 `kind="expense"` + `method="credit"`，行标赭色「赊账未付」徽标；还款单列 `kind="repay"`「还款销账」，既不计入卖货收入也不重复计收购支出；新增 `kind=credit` 筛选与 5 格现金口径条（本月卖货收入、收购已付现金+微信、本月赊账挂账、本月还款销账、现金净结余 `month_cash_net = month_income - month_paid + month_repay`）及底部口径说明
+- **混装统货一口价收购与拆包分拣（`mixed_batches.py` / 称重台混装模式 / 库存批次抽屉）**：
+  - 称重台新增顶栏胶囊模式开关「按品类称重 / 混装一口价」（桌面与手机端同步）：只需总重 kg + 一口价金额 + 抹零 + 付款方式，`OrderItem.amount` 精确存一口价原价（不反算单价乘法避免分差），参考均价仅展示；后端 `POST /api/admin/mixed-batches` 写精确金额、Settlement、库存「混装暂存」入库与欠款（赊账方式时）
+  - 库存页新增「混装暂存批次」区块（筛选全部/分拣中/已完结、进度条、已拆/总重/剩余/损耗与「拆包分拣」按钮）及右侧 470px 拆包抽屉（Golden a8）：三格统计、动态品类行（自绘 `role="listbox"` 完整键盘 ArrowUp/Down/Enter/Escape/focusout，排除按件与「混装暂存」）、超拆禁用与 `role="alert"` 报错、尾差 `0.01~0.5kg` 可勾选按损耗完结（`close_remaining`，损耗写暂存出库不留幽灵库存）
+  - 新增迁移 `c9e1f2a3b4c5`（`mixed_batch_sorts` 拆包记录与幂等键表）；`POST /api/admin/mixed-batches/{id}/sort` 行锁批次并校验累计拆出 ≤ 剩余重量，同事务写暂存 `out` 与各真实品类 `in`（非损耗部分库存总重严格守恒），归零自动结批
+- **80mm 小票打印**：新增 `admin/src/components/ReceiptPaper.vue`（304px 热敏小票版式：店名/副标/地址电话/单号/日期/核对码/明细/原价/非零抹零/实付或赊账应付大字/结算方式/欠款提示）；桌面与手机回执均加「打印 80mm 小票」按钮与预览，配套 `ui.css` `@media print`（`@page { size: 80mm 240mm; margin: 4mm }`，隐藏后台外壳仅输出 72mm 打印区）；`resetOrder` 复位结算方式避免下一单默认误挂账
+- **微信订阅服务通知闭环**：
+  - 后端 `services/notify.py` 与既有触发点贯通：接单 `accept`、改期 `reslot`、结算完成 `done` 在订单事务提交后调用；模板 ID 只从 `.env` `WECHAT_TPL_ACCEPT/WECHAT_TPL_RESLOT/WECHAT_TPL_DONE` 读取（空则写 `notification_logs(status="skipped")` 不外呼）；access_token 内存缓存（提前 300s 过期），消息字段 `thing1`（标题≤20字）/`character_string2`（订单号≤32字符）/`thing3`（说明≤20字）；按 `push_subscriptions` 用户额度发放（成功扣减、43101 未订阅清零，异常全捕获不影响订单主事务），`notification_logs` 防重复发送
+  - 模板 ID 经 `GET /api/site` 非空下发；小程序 `utils/notify.js` 封装 `requestSubscribe`（未配置模板直接 resolve 不调 wx API；否则在 tap 同步栈内调 `wx.requestSubscribeMessage`，统计 `accept` 项并上报 `POST /api/notify/subscribe` `{results}` 累加额度）；订单详情页在 `canNotify` 为真时显示「微信进度提醒 · 开启提醒」卡片并给 Toast 结果反馈
+
+### 设计原理
+- 赊账采购成本在发生时记支出、还款属旧债清偿单列 `repay` 且只计入现金净结余，兼顾「货物已收」与「现金未出/已回」两套真实经营口径，杜绝还款重复计收购或把赊账当已收现金
+- 混装一口价直接落 `OrderItem.amount` 精确原价，参考均价只做展示不反算乘法，从根上消除「总额÷重量四舍五入后再乘回去差一分钱」问题；拆包只迁移库存品类归属（损耗明示出库），复用既有三账同源结构
+- 订阅消息严格遵守微信平台「用户 tap 同步触发授权」与「一次授权一条额度」规则，未配模板时两端同时静默降级（后端记 skipped、前端不渲染入口），开发期零外呼腾讯接口
+
+### 注意事项
+- 订阅模板需在微信公众平台申请包含 `thing1`、`character_string2`、`thing3` 三个关键词的模板，并将模板 ID 填入服务器 `.env` 的 `WECHAT_TPL_ACCEPT` / `WECHAT_TPL_RESLOT` / `WECHAT_TPL_DONE` 后重启后端；未配置时「开启提醒」按钮自动隐藏、后端自动跳过发送
+- 用户拒绝授权不报错、不扣额度；`MOCK_LOGIN_ENABLED=false` 的真实微信登录要求微信开发者工具本地设置勾选「不校验合法域名…」（局域网 HTTP 调试）或正式环境 HTTPS 已备案域名
+- 小票打印依赖系统浏览器打印对话框选择 80mm 热敏打印机与对应纸张规格；代码不含微信线上收付款，赊账结清全部线下进行
+- 本刀不启用任何审查脚本，验收仅依据全量测试、隔离全链路 verify 与双端真实截图 Visual QA/accessibility（6 个 U1 任务全部 `ui check --phase close` 通过并 closed）
+
 ## [0.24.0-admin-golden] - 2026-12-23
 
 ### 功能

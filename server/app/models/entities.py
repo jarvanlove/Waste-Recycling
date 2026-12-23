@@ -257,6 +257,20 @@ class MixedBatchItem(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class MixedBatchSort(Base):
+    """混装批次拆包分拣批次头：幂等键防重复提交与损耗审计。"""
+
+    __tablename__ = "mixed_batch_sorts"
+    __table_args__ = (Index("ix_mixed_batch_sorts_batch_id", "batch_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    batch_id: Mapped[int] = mapped_column(ForeignKey("mixed_batches.id"))
+    idempotency_key: Mapped[str | None] = mapped_column(unique=True)
+    sorted_weight: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    loss_weight: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=Decimal("0"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class PushSubscription(Base):
     """微信订阅消息可用额度：用户每次 tap 授权累加 1，发送成功扣减 1。"""
 

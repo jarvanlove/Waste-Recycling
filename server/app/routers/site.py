@@ -3,6 +3,7 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.config import Settings, get_settings
 from app.deps import require_admin
 from app.models.entities import SiteSettings
 from app.schemas import SiteIn, SiteOut
@@ -12,12 +13,20 @@ router = APIRouter()
 _DEFAULTS = SiteOut(name="仓笑", hours="周一至周日 8:30–19:30", addr="青山区 建设一路 128 号", phone="")
 
 
+def _tpl_fields(settings: Settings) -> dict:
+    return {
+        "wechat_tpl_accept": settings.wechat_tpl_accept or "",
+        "wechat_tpl_reslot": settings.wechat_tpl_reslot or "",
+        "wechat_tpl_done": settings.wechat_tpl_done or "",
+    }
+
+
 @router.get("")
-def get_site(db: Session = Depends(get_db)) -> SiteOut:
+def get_site(db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> SiteOut:
     row = db.get(SiteSettings, 1)
     if row is None:  # 迁移未跑/行被删：给默认值，不 500
-        return _DEFAULTS
-    return SiteOut(name=row.name, hours=row.hours, addr=row.addr, phone=row.phone)
+        return SiteOut(name=_DEFAULTS.name, hours=_DEFAULTS.hours, addr=_DEFAULTS.addr, phone=_DEFAULTS.phone, **_tpl_fields(settings))
+    return SiteOut(name=row.name, hours=row.hours, addr=row.addr, phone=row.phone, **_tpl_fields(settings))
 
 
 @router.put("", dependencies=[Depends(require_admin)])

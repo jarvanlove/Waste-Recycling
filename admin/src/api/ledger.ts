@@ -2,10 +2,10 @@ import { http } from "./http";
 
 export interface LedgerRow {
   created_at: string; // ISO
-  kind: "expense" | "income";
+  kind: "expense" | "income" | "repay";
   memo: string;
   amount: string; // 恒正
-  method: string; // wechat_transfer | cash
+  method: string; // wechat_transfer | cash | credit
 }
 
 export interface WeekPoint {
@@ -23,9 +23,15 @@ export interface Ledger {
   total: number;
   page: number;
   page_size: number;
+  month_paid?: string;
+  month_credit?: string;
+  today_credit?: string;
+  month_repay?: string;
+  month_income?: string;
+  month_cash_net?: string;
 }
 
-export type LedgerKind = "all" | "expense" | "income";
+export type LedgerKind = "all" | "expense" | "income" | "repay" | "credit";
 
 export interface LedgerQuery {
   date_from?: string; // YYYY-MM-DD，含当天

@@ -58,7 +58,7 @@ function amountView(order) {
   return { label: "预估", value: order ? order.total_estimated : "" };
 }
 
-const SETTLE_METHOD_TEXT = { wechat_transfer: "微信转账", cash: "现金" };
+const SETTLE_METHOD_TEXT = { wechat_transfer: "微信转账", cash: "现金", credit: "赊账挂账" };
 
 function settleMethodText(method) {
   return SETTLE_METHOD_TEXT[method] || "";

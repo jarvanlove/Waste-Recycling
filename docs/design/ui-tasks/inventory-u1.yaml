@@ -2,9 +2,9 @@ schema_version: 1
 id: inventory-u1
 title: 库存模块：汇总三格+按大类结余表（净结余）+出入库流水筛选与分页（0.18.0）
 ui_level: U1
-stage: verification
+stage: closed
 created_at: '2026-12-08T12:51:22+08:00'
-updated_at: '2026-12-11T12:00:00+08:00'
+updated_at: '2026-12-23T16:01:25+08:00'
 scope:
   routes: []
   states:
@@ -16,9 +16,12 @@ scope:
   - 1440x900
   - 390x844
 design_authority:
-  owner: TODO
-  sources: []
-  approved_direction: ''
+  owner: 用户本人
+  sources:
+  - design-demos/polish-v1/admin.html
+  - design-demos/polish-v1/shots/final/a8.png
+  - design-demos/direction-approved.md
+  approved_direction: dir-1-liubai-trust
 visual_direction:
   id: dir-1-liubai-trust
   name: 留白信任
@@ -40,19 +43,22 @@ constraints:
 approvals:
   visual_direction: not_required
   design_rfc: not_required
-  release: pending
+  release: approved
 evidence:
   screenshots:
-  - qa/inventory/impl-inventory.png
-  - qa/inventory/impl-recent-flows.png
-  - qa/inventory/impl-recent-flows-390.png
-  - qa/inventory/impl-flow-filter-open.png
-  - qa/inventory/impl-flow-filter.png
-  - qa/inventory/impl-flow-filter-390.png
-  visual_qa_report: qa/inventory/visual-qa.md
+  - docs/design/qa/inventory-u1/a8a-inventory-batches-1440.png
+  - docs/design/qa/inventory-u1/a8b-sort-drawer-1440.png
+  - docs/design/qa/inventory-u1/a8c-sort-loss-close-1440.png
+  - docs/design/qa/inventory-u1/a8d-inventory-after-sort.png
+  - docs/design/qa/inventory-u1/a8m-batches-390.png
+  - docs/design/qa/inventory-u1/a8m2-sort-drawer-390.png
+  visual_qa_report: docs/design/qa/inventory-u1/visual-qa.md
   accessibility_reports:
-  - qa/inventory/accessibility.md
-  notes: []
+  - docs/design/qa/inventory-u1/accessibility.md
+  notes:
+  - at: '2026-12-23T16:01:24+08:00'
+    note: 0.25.0 刀5按批准 Golden（polish-v1）落地赊账/混装/小票/订阅通知；隔离临时库+真实后端+Playwright 实拍，vitest
+      111 全绿、MP mjs 全过、390/375 无横向溢出
 requirements:
   requires_ui_contract: true
   requires_direction_approval: false

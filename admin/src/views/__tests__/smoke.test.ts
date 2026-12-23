@@ -13,6 +13,10 @@ vi.mock("../../api/settings", () => ({
   saveSite: vi.fn().mockResolvedValue(SITE),
 }));
 
+vi.mock("../../api/credits", () => ({
+  fetchCredits: vi.fn().mockResolvedValue({ items: [], total_balance: "0.00", customer_count: 0 }),
+}));
+
 vi.mock("../../api/categories", () => ({
   fetchCategoryList: vi.fn().mockResolvedValue({ items: [] }),
   createCategory: vi.fn(),

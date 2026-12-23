@@ -10,7 +10,7 @@
         <text class="hero-method-pill">{{view.methodText || '已结算'}}</text>
       </view>
       <view class="hero-amt-row">
-        <text class="hero-amt-label">实收金额</text>
+        <text class="hero-amt-label">{{view.totalLabel}}</text>
         <text class="serif hero-amt">{{view.totalText}}</text>
       </view>
       <view wx:if="{{view.settledTimeText}}" class="hero-foot">结算时间　{{view.settledTimeText}}</view>
@@ -56,7 +56,14 @@
         <image class="ic-sm" src="{{icons.phone}}" mode="aspectFit" /> 拨打
       </view>
     </view>
-    <!-- 微信订阅消息按钮在刀 5 接入真实订阅授权后开放，此处不放无响应假按钮 -->
+    <!-- 微信订阅消息授权（仅站点配置了模板时展示；tap 同步触发授权弹窗） -->
+    <view wx:if="{{canNotify}}" class="m-card notify-card">
+      <view class="notify-info">
+        <view class="notify-title">微信进度提醒</view>
+        <view class="notify-sub">开启后，微信将在接单、改期和结算完成时发送服务通知</view>
+      </view>
+      <view class="btn btn-s notify-btn {{subscribing ? 'btn-dim' : ''}}" bindtap="onEnableNotify">{{subscribing ? '授权中…' : '开启提醒'}}</view>
+    </view>
 
     <!-- 服务进度时间轴 -->
     <view wx:if="{{!view.isDone}}" class="m-card tl-card">
@@ -98,7 +105,7 @@
         <text class="total-label">{{view.totalLabel}}</text>
         <text class="serif total-val">{{view.totalText}}</text>
       </view>
-      <view wx:if="{{view.isDone && view.methodText}}" class="settle-way">结算方式：{{view.methodText}}　线下已结清</view>
+      <view wx:if="{{view.isDone && view.methodText}}" class="settle-way">结算方式：{{view.methodText}}　{{view.isCredit ? "暂未付款，请与站长线下结清" : "线下已结清"}}</view>
     </view>
 
     <!-- 电子结算单预览 -->

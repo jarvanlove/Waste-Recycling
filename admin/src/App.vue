@@ -2,7 +2,9 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { logoutAdmin } from "./api/auth";
+import { getToken } from "./api/session";
 import { fetchSite } from "./api/settings";
+import { fetchCredits } from "./api/credits";
 import UiIcon from "./components/UiIcon.vue";
 
 const route = useRoute();
@@ -17,8 +19,22 @@ function onSiteNameChanged(event: Event) {
     siteName.value = name;
   }
 }
+const creditCount = ref(0);
+async function refreshCreditCount() {
+  if (!getToken()) { creditCount.value = 0; return; }
+  try {
+    const r = await fetchCredits();
+    creditCount.value = r.customer_count || 0;
+  } catch {
+    // 角标拉取失败静默降级，不打断作业
+  }
+}
+function onCreditsChanged() { void refreshCreditCount(); }
+
 onMounted(async () => {
   window.addEventListener("site-name-changed", onSiteNameChanged);
+  window.addEventListener("credits-changed", onCreditsChanged);
+  void refreshCreditCount();
   const requestVersion = siteNameVersion;
   try {
     const name = (await fetchSite()).name || "仓笑";
@@ -29,6 +45,7 @@ onMounted(async () => {
 });
 onUnmounted(() => {
   window.removeEventListener("site-name-changed", onSiteNameChanged);
+  window.removeEventListener("credits-changed", onCreditsChanged);
   window.removeEventListener("keydown", onGlobalKey);
 });
 
@@ -37,6 +54,7 @@ const menus = [
   { path: "/desk", label: "称重结算台", icon: "scale" },
   { path: "/prices", label: "今日价目", icon: "yuan" },
   { path: "/inventory", label: "库存", icon: "box" },
+  { path: "/credits", label: "欠款管理", icon: "wallet" },
   { path: "/ledger", label: "流水账", icon: "file" },
   { path: "/settings", label: "设置", icon: "settings" },
 ];
@@ -118,6 +136,7 @@ async function doLogout() {
         >
           <UiIcon :name="m.icon" :size="18" />
           <span>{{ m.label }}</span>
+          <span v-if="m.path === '/credits' && creditCount > 0" class="nav-badge">{{ creditCount }}</span>
         </router-link>
       </nav>
       <div class="side-foot">
@@ -208,6 +227,7 @@ async function doLogout() {
 }
 .nav-item:hover { background: var(--surface-soft); }
 .nav-item-on { background: var(--pine-tint); color: var(--pine); font-weight: 600; }
+.nav-badge { margin-left: auto; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--ochre-bg); color: var(--ochre); border: 1px solid rgba(134, 101, 29, 0.3); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 .nav-item-on:hover { background: var(--pine-tint); }
 
 .side-foot { border-top: 1px solid var(--line-soft); padding-top: 12px; }
