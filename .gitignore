@@ -20,3 +20,6 @@ miniprogram/project.private.config.json
 /backups/
 *.dump*
 /logs/
+
+# 小程序截图托架构建产物
+qa/mp-harness/dist/

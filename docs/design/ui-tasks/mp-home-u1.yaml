@@ -1,0 +1,61 @@
+schema_version: 1
+id: mp-home-u1
+title: 小程序首页（0.23.0）按已批准 polish-v1 Golden m1 实现价格首屏与原生 tabBar 图标
+ui_level: U1
+stage: verification
+created_at: '2026-12-23T12:09:00+08:00'
+updated_at: '2026-12-23T12:43:05+08:00'
+scope:
+  routes:
+  - pages/home/home
+  states:
+  - default
+  - loading
+  - empty
+  - error
+  - tab-filter
+  viewports:
+  - 375x812
+design_authority:
+  owner: 用户本人
+  sources:
+  - design-demos/polish-v1/mp.html
+  - design-demos/polish-v1/shots/final/m1.png
+  - docs/design/decisions/2026-12-23-polish-v1-design-rfc.md
+  approved_direction: dir-1-liubai-trust
+  approval_note: 用户原话「设计稿通过，开始刀 3」（2026-12-23）；polish-v1 终稿为 Approved Golden，保留 dir-1
+    baseline
+visual_direction:
+  id: dir-1-liubai-trust
+  name: 留白信任
+  tier: approved-baseline
+  selection: explicit
+  selection_note: 3A 深度精修延续 dir-1 留白信任，不另起方向，baseline_change=false
+  baseline_change: false
+skill_governance:
+  requested_skill: ''
+  automatic_skills:
+  - project-ui-rules
+  - ui-visual-direction-registry
+  - ui-accessibility-check
+  - ui-screenshot-check
+  explicit_skills: []
+constraints:
+  allow_new_dependencies: false
+  baseline_update_requires_approval: true
+approvals:
+  visual_direction: not_required
+  design_rfc: not_required
+  release: pending
+evidence:
+  screenshots:
+  - docs/design/qa/mp-home-u1/m1-home.png
+  visual_qa_report: docs/design/qa/mp-home-u1/visual-qa.md
+  accessibility_reports:
+  - docs/design/qa/mp-home-u1/accessibility.md
+  notes: []
+requirements:
+  requires_ui_contract: true
+  requires_direction_approval: false
+  requires_visual_evidence: true
+  description: Local UI change within the approved design system.

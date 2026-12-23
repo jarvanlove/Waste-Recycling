@@ -1,7 +1,7 @@
 # Design RFC：仓笑 polish-v1 双端视觉精修与 12 场景界面语言
 
 - 日期：2026-12-23
-- 状态：**候选（Pending Approval）**——等用户对 `design-demos/polish-v1/` 高保真稿明确拍板后才转为 Approved；批准前不改 `admin/src/` 与 `miniprogram/` 的视觉 UI 代码、不更新 Golden 基线。
+- 状态：**Approved（已批准）**——用户于 2026-12-23 第 5 轮修稿后明确拍板「设计稿通过，开始刀 3」，登记于 `design-demos/direction-approved.md`。自 0.23.0（刀 3 小程序）起按本 RFC 与 `design-demos/polish-v1/` Approved Golden 落地 UI 实现；`UI_VISUAL_BASELINE.json` 保持 dir-1 不动。
 - 视觉方向：dir-1 留白信任的 **3A 深度精修**（保留项目 baseline `dir-1 留白信任` 与 `UI_VISUAL_BASELINE.json` 纸感基因，属 U2 精修而非另起 U3 方向）。
 - 对应规范细节：`design-demos/polish-v1/brand-spec.md`、打磨证据 `design-demos/polish-v1/polish-log.md`、方向记录 `design-demos/direction-approved.md`。
 

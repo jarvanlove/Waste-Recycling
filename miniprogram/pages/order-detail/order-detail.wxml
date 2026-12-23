@@ -1,66 +1,158 @@
 <view class="page">
-  <view wx:if="{{loading}}" class="state">加载中…</view>
-  <view wx:elif="{{loadFailed || !view}}" class="state">订单加载失败，请稍后重试</view>
+  <view wx:if="{{loading}}" class="state-box">加载中…</view>
+  <view wx:elif="{{loadFailed}}" class="state-box" bindtap="loadOrder">订单加载失败，点这里重试</view>
 
-  <block wx:else>
-    <!-- 状态大字 + 单号/方式/地址 -->
-    <view class="head-block">
-      <view class="status-big {{view.statusCls}}">{{view.statusLabel}}</view>
-      <view class="head-meta">
-        <view>单号 {{view.no}}</view>
-        <view>{{view.method}}</view>
-        <view wx:if="{{view.address}}">{{view.address}}</view>
+  <view wx:elif="{{view}}" class="body">
+    <!-- 状态 Hero 卡 -->
+    <view wx:if="{{view.isDone}}" class="hero hero-done">
+      <view class="hero-top">
+        <text class="hero-title">{{view.heroTitle}}</text>
+        <text class="hero-method-pill">{{view.methodText || '已结算'}}</text>
       </view>
+      <view class="hero-amt-row">
+        <text class="hero-amt-label">实收金额</text>
+        <text class="serif hero-amt">{{view.totalText}}</text>
+      </view>
+      <view wx:if="{{view.settledTimeText}}" class="hero-foot">结算时间　{{view.settledTimeText}}</view>
+      <view class="hero-foot">按称重当日价目结算</view>
     </view>
 
-    <!-- 进度（已取消不显示） -->
-    <view wx:if="{{!view.cancelled}}" class="tl-wrap">
-      <view wx:for="{{view.steps}}" wx:key="label" class="tl-row">
-        <view class="tl-left">
-          <view class="tl-dot {{item.done ? 'tl-dot-done' : 'tl-dot-todo'}}"></view>
-          <view wx:if="{{index < view.steps.length - 1}}" class="tl-line"></view>
+    <view wx:elif="{{view.isCancel}}" class="hero hero-cancel">
+      <view class="hero-top">
+        <text class="hero-title">{{view.heroTitle}}</text>
+        <text class="type-tag-plain">{{view.typeText}}</text>
+      </view>
+      <view class="hero-line-cancel">本单已取消，无需上门或到站。如需交售可重新下单。</view>
+      <view class="hero-no">单号 {{view.no}}</view>
+    </view>
+
+    <view wx:else class="hero hero-live">
+      <view class="hero-top">
+        <text class="hero-title">{{view.heroTitle}}</text>
+        <text class="type-tag-plain">{{view.typeText}}</text>
+      </view>
+      <view class="hero-line">{{view.heroLine}}</view>
+      <view wx:if="{{view.address}}" class="hero-line">地址：{{view.address}}</view>
+      <view class="hero-no">单号 {{view.no}}</view>
+    </view>
+
+    <!-- 核销码大卡 -->
+    <view wx:if="{{!view.isDone && view.vcode.length}}" class="m-card vcode-card">
+      <view class="vcode-head">核对码　<text class="vcode-sub">师傅上门核对或送到站报码</text></view>
+      <view class="vcode-grid" bindtap="onCopyCode">
+        <view wx:for="{{view.vcode}}" wx:key="index" class="vcode-cell serif">{{item}}</view>
+      </view>
+      <view wx:if="{{view.tail}}" class="vcode-tail">也可直接报手机尾号 <text class="vcode-tail-num">{{view.tail}}</text></view>
+    </view>
+
+    <!-- 站长联系卡 -->
+    <view wx:if="{{!view.isDone}}" class="m-card boss-card">
+      <view class="boss-avatar">{{site.name ? site.name.slice(0, 1) : '仓'}}</view>
+      <view class="boss-info">
+        <view class="boss-name">{{site.name || '仓笑'}}　站长</view>
+        <view class="boss-phone" user-select="true">{{site.phone || '暂未填写电话'}}</view>
+      </view>
+      <view class="call-btn" bindtap="onCallSite">
+        <image class="ic-sm" src="{{icons.phone}}" mode="aspectFit" /> 拨打
+      </view>
+    </view>
+    <!-- 微信订阅消息按钮在刀 5 接入真实订阅授权后开放，此处不放无响应假按钮 -->
+
+    <!-- 服务进度时间轴 -->
+    <view wx:if="{{!view.isDone}}" class="m-card tl-card">
+      <view class="sec-title">服务进度</view>
+      <view wx:for="{{view.timeline}}" wx:key="label" class="tl-item">
+        <view class="tl-rail">
+          <view class="tl-dot {{item.done ? 'dot-on' : ''}}"></view>
+          <view wx:if="{{index < view.timeline.length - 1}}" class="tl-line {{item.done ? 'line-on' : ''}}"></view>
         </view>
-        <view class="tl-body">
-          <text class="tl-label {{item.done ? '' : 'tl-label-todo'}}">{{item.label}}</text>
-          <text class="tl-time">{{item.time}}</text>
+        <view class="tl-main">
+          <text class="tl-label {{item.done ? '' : 'muted'}}">{{item.label}}</text>
+          <text class="tl-time {{item.done ? '' : 'muted'}}">{{item.time}}</text>
         </view>
       </view>
     </view>
 
-    <!-- 明细 -->
-    <view class="section-head">
-      <text class="section-title">明细</text>
-      <text class="section-note">{{view.settled ? '实际称重' : '按今日价预估'}}</text>
-    </view>
-    <view wx:for="{{view.items}}" wx:key="category_name" class="item-row">
-      <text class="item-name">{{item.category_name}}</text>
-      <text class="item-qty">{{item.qtyText}} × ¥{{item.priceText}}</text>
-      <text class="item-amount">{{view.settled ? '' : '约 '}}¥{{item.amount}}</text>
-    </view>
-    <view class="total-row">
-      <text class="total-label">{{view.settled ? '实付合计' : '预估合计'}}</text>
-      <text class="total-num">¥{{view.total}}</text>
-    </view>
-
-    <!-- 结算信息 -->
-    <view class="section-head">
-      <text class="section-title">结算信息</text>
-    </view>
-    <view wx:if="{{view.settleMethodText}}" class="kv-row">
-      <text class="kv-key">结算方式</text>
-      <text class="kv-val">{{view.settleMethodText}}</text>
-    </view>
-    <view class="kv-row">
-      <text class="kv-key">结算状态</text>
-      <text class="kv-val">{{view.status === 'done' ? '已结算' : (view.status === 'cancelled' ? '已取消 · 无需结算' : '待站长称重结算')}}</text>
-    </view>
-
-    <view wx:if="{{view.status === 'pending'}}" class="cancel-row">
-      <view class="cancel-btn {{cancelling ? 'cancel-btn-off' : ''}}" bindtap="onCancel">
-        {{cancelling ? "取消中…" : "取消订单"}}
+    <!-- 明细与结算 -->
+    <view class="m-card detail-card">
+      <view wx:if="{{view.isDone}}" class="sec-h-row">
+        <text class="sec-title">称重明细</text>
+        <text class="sec-no">单号 {{view.no}}</text>
       </view>
+      <view wx:for="{{view.rows}}" wx:key="category_name" class="it-row">
+        <text class="it-left">{{item.category_name}} {{item.qtyText}}</text>
+        <text class="it-amt">{{item.amount}}</text>
+      </view>
+
+      <view wx:if="{{view.showGross}}" class="sum-divider">
+        <view class="sum-sub"><text>明细原价</text><text>{{view.grossText}}</text></view>
+        <view wx:if="{{view.discountText}}" class="sum-sub disc-row">
+          <view class="disc-l"><text>现场抹零</text><text class="disc-badge">抹到整元</text></view>
+          <text class="disc-v">{{view.discountText}}</text>
+        </view>
+      </view>
+
+      <view wx:if="{{view.remark}}" class="remark-line">备注：{{view.remark}}</view>
+
+      <view wx:if="{{!view.isDone}}" class="total-row">
+        <text class="total-label">{{view.totalLabel}}</text>
+        <text class="serif total-val">{{view.totalText}}</text>
+      </view>
+      <view wx:if="{{view.isDone && view.methodText}}" class="settle-way">结算方式：{{view.methodText}}　线下已结清</view>
     </view>
 
-    <view class="footnote">{{view.settled ? '金额已按称重日价目结算入账。' : '页面金额为按今日价目的预估，最终按实际称重日价目结算。'}}</view>
-  </block>
+    <!-- 电子结算单预览 -->
+    <block wx:if="{{view.receiptModel}}">
+      <view class="preview-head">
+        <text class="sec-title">电子结算单预览</text>
+        <text class="preview-tip">点下方按钮保存为清晰大图</text>
+      </view>
+      <view class="m-card receipt-paper">
+        <view class="rp-title">{{view.receiptModel.title}}</view>
+        <view class="rp-sub">{{view.receiptModel.subtitle}}</view>
+        <view class="rp-dash"></view>
+        <view wx:for="{{view.receiptModel.rows}}" wx:key="name" class="rp-row">
+          <text>{{item.name}}</text><text>{{item.amount}}</text>
+        </view>
+        <view class="rp-dash"></view>
+        <view class="rp-row rp-muted"><text>明细原价</text><text>{{view.receiptModel.grossText}}</text></view>
+        <view wx:if="{{view.receiptModel.discountText}}" class="rp-row rp-ochre">
+          <text>现场抹零优惠</text><text>{{view.receiptModel.discountText}}</text>
+        </view>
+        <view class="rp-solid"></view>
+        <view class="rp-paid">
+          <text class="rp-paid-l">实付金额（{{view.receiptModel.methodText}}）</text>
+          <text class="serif rp-paid-v">{{view.receiptModel.settledText}}</text>
+        </view>
+        <view class="rp-foot">
+          <text>{{view.receiptModel.timeText}}</text>
+          <text>{{view.receiptModel.addrText}}</text>
+        </view>
+      </view>
+    </block>
+
+    <view class="bottom-spacer"></view>
+  </view>
+
+  <!-- 底部固定操作栏 -->
+  <view wx:if="{{view}}" class="footer-bar">
+    <block wx:if="{{view.isDone}}">
+      <button open-type="share" class="btn btn-o share-btn">
+        <image class="ic-sm" src="{{icons.chat}}" mode="aspectFit" /> 分享
+      </button>
+      <view class="btn btn-p save-btn {{savingImage ? 'btn-dim' : ''}}" bindtap="onSaveReceipt">
+        <image class="ic-sm" src="{{icons.image}}" mode="aspectFit" /> {{savingImage ? '正在生成…' : '保存结算单图片'}}
+      </view>
+    </block>
+    <block wx:else>
+      <view class="btn btn-s foot-btn" bindtap="onCallSite">
+        <image class="ic-sm" src="{{icons.phone}}" mode="aspectFit" /> 联系站长
+      </view>
+      <view wx:if="{{view.canCancel}}" class="btn btn-o foot-btn" bindtap="onCancel">取消订单</view>
+      <view wx:elif="{{!view.isCancel}}" class="btn btn-o foot-btn" bindtap="onCallSite">联系站长改期</view>
+    </block>
+  </view>
+
+  <!-- 离屏 canvas 用于绘制 750px 宽结算单图片 -->
+  <canvas type="2d" id="receiptCanvas" class="receipt-canvas"></canvas>
 </view>

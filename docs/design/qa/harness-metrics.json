@@ -1,0 +1,412 @@
+{
+  "mp-home-u1/m1-home.png": {
+    "scrollWidth": 375,
+    "clientWidth": 375,
+    "minFontPx": 12,
+    "below12PxCount": 0,
+    "minTouchH": 44,
+    "touchUnder24Count": 0,
+    "touchUnder44Count": [],
+    "touchSummary": {
+      ".btn": [
+        44,
+        46
+      ],
+      ".icon-btn": [],
+      ".step-btn": [],
+      ".seg-item": [],
+      ".q-chip": [],
+      ".edit-chip": [],
+      ".add-btn": [],
+      ".paste-btn": [],
+      ".call-btn": [],
+      ".send-btn": [],
+      ".next-btn": []
+    },
+    "navTitle": "仓笑",
+    "toasts": []
+  },
+  "mp-order-flow-u1/m2-sell-pick.png": {
+    "scrollWidth": 375,
+    "clientWidth": 375,
+    "minFontPx": 12,
+    "below12PxCount": 0,
+    "minTouchH": 44,
+    "touchUnder24Count": 0,
+    "touchUnder44Count": [],
+    "touchSummary": {
+      ".btn": [
+        48
+      ],
+      ".icon-btn": [],
+      ".step-btn": [
+        46
+      ],
+      ".seg-item": [
+        44
+      ],
+      ".q-chip": [],
+      ".edit-chip": [],
+      ".add-btn": [],
+      ".paste-btn": [],
+      ".call-btn": [],
+      ".send-btn": [],
+      ".next-btn": [
+        48
+      ]
+    },
+    "navTitle": "卖废品",
+    "toasts": []
+  },
+  "mp-order-flow-u1/m3-sell-booking.png": {
+    "scrollWidth": 375,
+    "clientWidth": 375,
+    "minFontPx": 12,
+    "below12PxCount": 0,
+    "minTouchH": 48,
+    "touchUnder24Count": 0,
+    "touchUnder44Count": [],
+    "touchSummary": {
+      ".btn": [
+        48
+      ],
+      ".icon-btn": [],
+      ".step-btn": [],
+      ".seg-item": [],
+      ".q-chip": [],
+      ".edit-chip": [],
+      ".add-btn": [],
+      ".paste-btn": [
+        48
+      ],
+      ".call-btn": [],
+      ".send-btn": [],
+      ".next-btn": [
+        48
+      ]
+    },
+    "navTitle": "确认预约",
+    "toasts": []
+  },
+  "mp-order-flow-u1/m4-sell-phone-error.png": {
+    "scrollWidth": 375,
+    "clientWidth": 375,
+    "minFontPx": 12,
+    "below12PxCount": 0,
+    "minTouchH": 48,
+    "touchUnder24Count": 0,
+    "touchUnder44Count": [],
+    "touchSummary": {
+      ".btn": [
+        48
+      ],
+      ".icon-btn": [],
+      ".step-btn": [],
+      ".seg-item": [],
+      ".q-chip": [],
+      ".edit-chip": [],
+      ".add-btn": [],
+      ".paste-btn": [
+        48
+      ],
+      ".call-btn": [],
+      ".send-btn": [],
+      ".next-btn": [
+        48
+      ]
+    },
+    "navTitle": "确认预约",
+    "toasts": [
+      "提交前请补全：联系手机号"
+    ]
+  },
+  "mp-order-flow-u1/m3b-sell-station.png": {
+    "scrollWidth": 375,
+    "clientWidth": 375,
+    "minFontPx": 12,
+    "below12PxCount": 0,
+    "minTouchH": 44,
+    "touchUnder24Count": 0,
+    "touchUnder44Count": [],
+    "touchSummary": {
+      ".btn": [
+        48
+      ],
+      ".icon-btn": [],
+      ".step-btn": [
+        46
+      ],
+      ".seg-item": [
+        44
+      ],
+      ".q-chip": [],
+      ".edit-chip": [],
+      ".add-btn": [],
+      ".paste-btn": [],
+      ".call-btn": [],
+      ".send-btn": [],
+      ".next-btn": [
+        48
+      ]
+    },
+    "navTitle": "卖废品",
+    "toasts": [
+      "请先勾选品类和数量"
+    ]
+  },
+  "ask-u1/m5-ask.png": {
+    "scrollWidth": 375,
+    "clientWidth": 375,
+    "minFontPx": 12,
+    "below12PxCount": 0,
+    "minTouchH": 34,
+    "touchUnder24Count": 0,
+    "touchUnder44Count": [
+      ".q-chip:34",
+      ".q-chip:34",
+      ".q-chip:34"
+    ],
+    "touchSummary": {
+      ".btn": [
+        44
+      ],
+      ".icon-btn": [],
+      ".step-btn": [],
+      ".seg-item": [],
+      ".q-chip": [
+        34
+      ],
+      ".edit-chip": [],
+      ".add-btn": [],
+      ".paste-btn": [],
+      ".call-btn": [],
+      ".send-btn": [
+        46
+      ],
+      ".next-btn": []
+    },
+    "navTitle": "问一问",
+    "toasts": []
+  },
+  "mp-order-flow-u1/m6-orders-list.png": {
+    "scrollWidth": 375,
+    "clientWidth": 375,
+    "minFontPx": 12,
+    "below12PxCount": 0,
+    "minTouchH": 44,
+    "touchUnder24Count": 0,
+    "touchUnder44Count": [],
+    "touchSummary": {
+      ".btn": [],
+      ".icon-btn": [],
+      ".step-btn": [],
+      ".seg-item": [
+        44
+      ],
+      ".q-chip": [],
+      ".edit-chip": [],
+      ".add-btn": [],
+      ".paste-btn": [],
+      ".call-btn": [],
+      ".send-btn": [],
+      ".next-btn": []
+    },
+    "navTitle": "我的订单",
+    "toasts": []
+  },
+  "mp-order-flow-u1/m6b-orders-empty.png": {
+    "scrollWidth": 375,
+    "clientWidth": 375,
+    "minFontPx": 13,
+    "below12PxCount": 0,
+    "minTouchH": 44,
+    "touchUnder24Count": 0,
+    "touchUnder44Count": [],
+    "touchSummary": {
+      ".btn": [
+        46
+      ],
+      ".icon-btn": [],
+      ".step-btn": [],
+      ".seg-item": [
+        44
+      ],
+      ".q-chip": [],
+      ".edit-chip": [],
+      ".add-btn": [],
+      ".paste-btn": [],
+      ".call-btn": [],
+      ".send-btn": [],
+      ".next-btn": []
+    },
+    "navTitle": "我的订单",
+    "toasts": []
+  },
+  "mp-order-flow-u1/m7-order-detail-accepted.png": {
+    "scrollWidth": 375,
+    "clientWidth": 375,
+    "minFontPx": 12,
+    "below12PxCount": 0,
+    "minTouchH": 44,
+    "touchUnder24Count": 0,
+    "touchUnder44Count": [],
+    "touchSummary": {
+      ".btn": [
+        48
+      ],
+      ".icon-btn": [],
+      ".step-btn": [],
+      ".seg-item": [],
+      ".q-chip": [],
+      ".edit-chip": [],
+      ".add-btn": [],
+      ".paste-btn": [],
+      ".call-btn": [
+        44
+      ],
+      ".send-btn": [],
+      ".next-btn": []
+    },
+    "navTitle": "订单详情",
+    "toasts": []
+  },
+  "mp-order-flow-u1/m8-order-detail-done.png": {
+    "scrollWidth": 375,
+    "clientWidth": 375,
+    "minFontPx": 12,
+    "below12PxCount": 0,
+    "minTouchH": 48,
+    "touchUnder24Count": 0,
+    "touchUnder44Count": [],
+    "touchSummary": {
+      ".btn": [
+        48
+      ],
+      ".icon-btn": [],
+      ".step-btn": [],
+      ".seg-item": [],
+      ".q-chip": [],
+      ".edit-chip": [],
+      ".add-btn": [],
+      ".paste-btn": [],
+      ".call-btn": [],
+      ".send-btn": [],
+      ".next-btn": []
+    },
+    "navTitle": "订单详情",
+    "toasts": []
+  },
+  "mp-order-flow-u1/m8b-receipt-preview.png": {
+    "scrollWidth": 375,
+    "clientWidth": 375,
+    "minFontPx": 12,
+    "below12PxCount": 0,
+    "minTouchH": 48,
+    "touchUnder24Count": 0,
+    "touchUnder44Count": [],
+    "touchSummary": {
+      ".btn": [
+        48
+      ],
+      ".icon-btn": [],
+      ".step-btn": [],
+      ".seg-item": [],
+      ".q-chip": [],
+      ".edit-chip": [],
+      ".add-btn": [],
+      ".paste-btn": [],
+      ".call-btn": [],
+      ".send-btn": [],
+      ".next-btn": []
+    },
+    "navTitle": "订单详情",
+    "toasts": [
+      "已保存到相册"
+    ]
+  },
+  "mine-u1/m9-mine.png": {
+    "scrollWidth": 375,
+    "clientWidth": 375,
+    "minFontPx": 12,
+    "below12PxCount": 0,
+    "minTouchH": 44,
+    "touchUnder24Count": 0,
+    "touchUnder44Count": [],
+    "touchSummary": {
+      ".btn": [
+        44,
+        48
+      ],
+      ".icon-btn": [
+        44
+      ],
+      ".step-btn": [],
+      ".seg-item": [],
+      ".q-chip": [],
+      ".edit-chip": [
+        46
+      ],
+      ".add-btn": [
+        44
+      ],
+      ".paste-btn": [],
+      ".call-btn": [],
+      ".send-btn": [],
+      ".next-btn": []
+    },
+    "navTitle": "我的",
+    "toasts": []
+  },
+  "mp-login-u1/m10-login.png": {
+    "scrollWidth": 375,
+    "clientWidth": 375,
+    "minFontPx": 12,
+    "below12PxCount": 0,
+    "minTouchH": 50,
+    "touchUnder24Count": 0,
+    "touchUnder44Count": [],
+    "touchSummary": {
+      ".btn": [
+        50
+      ],
+      ".icon-btn": [],
+      ".step-btn": [],
+      ".seg-item": [],
+      ".q-chip": [],
+      ".edit-chip": [],
+      ".add-btn": [],
+      ".paste-btn": [],
+      ".call-btn": [],
+      ".send-btn": [],
+      ".next-btn": []
+    },
+    "navTitle": "仓笑",
+    "toasts": []
+  },
+  "mp-login-u1/m10b-login-error.png": {
+    "scrollWidth": 375,
+    "clientWidth": 375,
+    "minFontPx": 12,
+    "below12PxCount": 0,
+    "minTouchH": 50,
+    "touchUnder24Count": 0,
+    "touchUnder44Count": [],
+    "touchSummary": {
+      ".btn": [
+        50
+      ],
+      ".icon-btn": [],
+      ".step-btn": [],
+      ".seg-item": [],
+      ".q-chip": [],
+      ".edit-chip": [],
+      ".add-btn": [],
+      ".paste-btn": [],
+      ".call-btn": [],
+      ".send-btn": [],
+      ".next-btn": []
+    },
+    "navTitle": "仓笑",
+    "toasts": []
+  }
+}

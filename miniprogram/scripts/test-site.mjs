@@ -16,3 +16,22 @@ const remote = { name: "验收站", hours: "每天 9:00–18:00", addr: "测试�
 assert.strictEqual(siteOf({ site: remote }), remote);
 
 console.log("OK: siteOf 断言通过");
+
+// 一键拨号与导航（mock wx）
+const { callSitePhone, navigateToSite } = require("../utils/site-actions.js");
+const calls = [];
+global.wx = {
+  showToast: (o) => calls.push(["toast", o.title]),
+  makePhoneCall: (o) => calls.push(["call", o.phoneNumber]),
+  openLocation: (o) => calls.push(["open", o.latitude, o.longitude]),
+  setClipboardData: (o) => calls.push(["clip", o.data]),
+};
+assert.strictEqual(callSitePhone("13812345678"), true);
+assert.deepStrictEqual(calls.pop(), ["call", "13812345678"]);
+assert.strictEqual(callSitePhone(""), false);
+assert.deepStrictEqual(calls.pop()[0], "toast");
+assert.strictEqual(navigateToSite({ name: "仓笑", addr: "青山区建设一路128号" }), "copied");
+assert.deepStrictEqual(calls.pop(), ["clip", "仓笑 青山区建设一路128号"]);
+assert.strictEqual(navigateToSite({ name: "仓笑", addr: "青山区建设一路128号", latitude: 30.6, longitude: 114.4 }), "map");
+assert.strictEqual(calls.pop()[0], "open");
+console.log("OK: site-actions 断言通过");

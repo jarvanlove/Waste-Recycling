@@ -401,6 +401,7 @@ def test_out_of_domain_without_pricelist(client, db_connection):
     body = client.post("/api/agent/chat", headers=USER, json={"message": "今日金价"}).json()
     assert "只熟悉本站的回收价" in body["reply"]
     assert "价目还没更新" not in body["reply"]
+    assert body["out_of_domain"] is True
 
 
 def test_out_of_domain_does_not_hijack_price_mix(client, db_connection):
@@ -409,6 +410,7 @@ def test_out_of_domain_does_not_hijack_price_mix(client, db_connection):
     _set_site(db_connection, provider="rule")
     body = client.post("/api/agent/chat", headers=USER, json={"message": "纸皮多少钱，顺便今天天气怎么样"}).json()
     assert "黄板纸（纸皮）" in body["reply"]
+    assert body["out_of_domain"] is False
 
 
 def test_out_of_domain_short_circuits_llm(client, db_connection, monkeypatch):
@@ -680,3 +682,27 @@ def test_external_market_phrase_not_hijacked_by_category_name(client, db_connect
 
     body = client.post("/api/agent/chat", headers=USER, json={"message": "废铜回收多少钱"}).json()
     assert "¥45.00/kg" in body["reply"]
+
+
+def test_agent_order_card_exposes_order_id_and_verify_code(client, db_connection):
+    _clear(db_connection)
+    _set_site(db_connection, provider="rule")
+    _seed_today(db_connection, _DEFAULT_ROWS)
+    cat = db_connection.query(Category).join(PriceItem, PriceItem.category_id == Category.id).filter(PriceItem.unit_price == Decimal("1.50")).first()
+    created = client.post("/api/orders", headers=USER, json={
+        "type": "dropoff", "items": [{"category_id": cat.id, "weight": "2.00"}],
+    })
+    assert created.status_code == 200, created.text
+    order = created.json()
+
+    body = client.post("/api/agent/chat", headers=USER, json={"message": f"查一下我的订单 {order['order_no']}"}).json()
+    card = body.get("order_card")
+    assert card is not None, "查单意图回复必须带结构化 order_card 供前端点击跳详情"
+    assert card["order_id"] == order["id"]
+    assert card["order_no"] == order["order_no"]
+    assert card["verify_code"] == order["verify_code"]
+    assert card["status"] == "pending" and card["status_text"] == "待接单"
+    assert "contact_phone" not in card and "address" not in card
+
+    price_body = client.post("/api/agent/chat", headers=USER, json={"message": "废铁多少钱"}).json()
+    assert price_body.get("order_card") is None

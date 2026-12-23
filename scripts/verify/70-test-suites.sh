@@ -69,14 +69,6 @@ PY
 cd "$ROOT/admin"
 npm test 2>&1 | grep -E "Test Files.*passed"
 node "$ROOT/miniprogram/scripts/check-structure.mjs"
-node "$ROOT/miniprogram/scripts/test-auth.mjs"
-node "$ROOT/miniprogram/scripts/test-group-prices.mjs"
-node "$ROOT/miniprogram/scripts/test-home-seq.mjs"
-node "$ROOT/miniprogram/scripts/test-order-form.mjs"
-node "$ROOT/miniprogram/scripts/test-order-view.mjs"
-node "$ROOT/miniprogram/scripts/test-mine-view.mjs"
-node "$ROOT/miniprogram/scripts/test-mine-page.mjs"
-node "$ROOT/miniprogram/scripts/test-ask-page.mjs"
-node "$ROOT/miniprogram/scripts/test-sell-address.mjs"
-node "$ROOT/miniprogram/scripts/test-sell-prefill.mjs"
-node "$ROOT/miniprogram/scripts/test-site.mjs"
+for mp_test in "$ROOT"/miniprogram/scripts/test-*.mjs; do
+  node "$mp_test"
+done

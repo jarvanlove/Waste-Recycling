@@ -26,6 +26,8 @@
 - **删除授权的威胁边界**：advisory lock、所有权表锁与最终 OID 复核约束合作方及普通并发写入，但 PostgreSQL 没有“按 OID DROP DATABASE”。拥有同等数据库管理权限的非协作连接仍可在最终查询与按名称 DROP 之间 FORCE 删除并同名重建，本实现不宣称抵御这种特权替换。临时库管理连接/角色只能由本脚本独占使用，运行期间禁止外部并发 `DROP`/`RENAME`/`CREATE`；能取得该管理角色者本就可直接删除开发库，必须按主机与角色权限边界保护，而不是把表锁当作对特权管理员的防护。
 
 
+- **小程序截图 QA 托架（`qa/mp-harness/`）**：`capture.py` 只经 `temp_db.create_temp_db("verify")` 建一次性临时库并在 `finally` 中先 `terminate` 自己启动的 uvicorn/`serve.py` 子进程再强删临时库；uvicorn 绑定系统分配的空闲端口（非 8000），`serve.py` 强制要求 `--api-port` 且拒绝代理到 8000；托架前端请求经 `runtime.js` 重写同源并代理到该临时后端，问一问固定 `llm_provider="rule"` 纯规则引擎保证零外呼。`dist/` 为 gitignored 构建产物。
+
 ## Invariants
 
 - Do not change module boundaries without updating this file.

@@ -1,30 +1,37 @@
 schema_version: 1
 id: ask-u1
-title: Agent 问一问：规则引擎报价问答 + ask 对话页 + 草稿卡片预填下单
+title: 小程序问一问（0.23.0）按已批准 polish-v1 Golden m5 实现圆角气泡/推荐 chips/查单卡
 ui_level: U1
 stage: verification
 created_at: '2026-12-08T11:57:35+08:00'
-updated_at: '2026-12-08T11:57:36+08:00'
+updated_at: '2026-12-23T12:43:06+08:00'
 scope:
-  routes: []
+  routes:
+  - pages/ask/ask
   states:
   - default
-  - loading
-  - empty
+  - typing
+  - chips
+  - draft-card
+  - order-card
   - error
   viewports:
-  - 1440x900
-  - 390x844
+  - 375x812
 design_authority:
-  owner: TODO
-  sources: []
-  approved_direction: ''
+  owner: 用户本人
+  sources:
+  - design-demos/polish-v1/mp.html
+  - design-demos/polish-v1/shots/final/m5.png
+  - docs/design/decisions/2026-12-23-polish-v1-design-rfc.md
+  approved_direction: dir-1-liubai-trust
+  approval_note: 用户原话「设计稿通过，开始刀 3」（2026-12-23）；polish-v1 终稿为 Approved Golden，保留 dir-1
+    baseline
 visual_direction:
   id: dir-1-liubai-trust
   name: 留白信任
   tier: approved-baseline
   selection: project_baseline
-  selection_note: ''
+  selection_note: 3A 深度精修延续 dir-1 留白信任，不另起方向，baseline_change=false
   baseline_change: false
 skill_governance:
   requested_skill: ''
@@ -43,13 +50,11 @@ approvals:
   release: pending
 evidence:
   screenshots:
-  - qa/ask/impl-ask.png
-  visual_qa_report: qa/ask/visual-qa.md
+  - docs/design/qa/ask-u1/m5-ask.png
+  visual_qa_report: docs/design/qa/ask-u1/visual-qa.md
   accessibility_reports:
-  - qa/ask/accessibility.md
-  notes:
-  - at: '2026-12-08T11:57:36+08:00'
-    note: 'proto: qa/ask/proto-ask.png'
+  - docs/design/qa/ask-u1/accessibility.md
+  notes: []
 requirements:
   requires_ui_contract: true
   requires_direction_approval: false

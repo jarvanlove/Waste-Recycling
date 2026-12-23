@@ -1,8 +1,47 @@
 <view class="page">
-  <view class="brand">仓笑</view>
-  <view class="slogan">旧物有新归，仓里有欢笑</view>
-  <view class="note">登录后可下单交售、查价、问一问</view>
-  <view class="login-btn {{loading ? 'login-btn-off' : ''}}" bindtap="onLogin">
-    {{loading ? "登录中…" : "微信一键登录"}}
+  <view class="brand-block">
+    <view class="logo">仓</view>
+    <view class="brand serif">仓笑</view>
+    <view class="slogan">明码实价　家门口的放心回收站</view>
+  </view>
+
+  <view class="hero-box">
+    <image class="hero-img" src="/assets/hero.jpg" mode="aspectFill" />
+    <view class="paper-chip" wx:if="{{paperPrice}}">
+      <view class="paper-chip-t">今日纸板参考价</view>
+      <view class="paper-chip-v"><text class="serif">¥{{paperPrice}}</text><text class="paper-unit">/{{paperUnit}}</text></view>
+    </view>
+  </view>
+
+  <view class="m-card promise-card">
+    <view class="p-row">
+      <image class="ic" src="{{icons.yuan}}" mode="aspectFit" />
+      <text class="p-text">价目每日公示，卖前心里有数</text>
+    </view>
+    <view class="p-row">
+      <image class="ic" src="{{icons.scale}}" mode="aspectFit" />
+      <text class="p-text">现场称重当面算清，抹零有凭据</text>
+    </view>
+    <view class="p-row">
+      <image class="ic" src="{{icons.shield}}" mode="aspectFit" />
+      <text class="p-text">送货上门约时段，核对码更安心</text>
+    </view>
+  </view>
+
+  <view class="bottom-block">
+    <view wx:if="{{loginError}}" class="err-card">
+      <image class="ic" src="{{icons.alert}}" mode="aspectFit" />
+      <view class="err-txt">
+        <view class="err-title">登录未成功</view>
+        <view class="err-detail">{{loginError}}</view>
+      </view>
+    </view>
+
+    <button class="btn btn-p login-btn {{loading ? 'btn-loading' : ''}}" bindtap="onLogin">
+      {{loading ? "登录中…" : (loginError ? "重新登录" : "微信一键登录")}}
+    </button>
+
+    <view class="agree">登录即同意站点服务说明</view>
+    <view class="site-line">{{site.name || '仓笑'}}　{{site.addr}}</view>
   </view>
 </view>

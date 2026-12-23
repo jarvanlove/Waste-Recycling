@@ -1,39 +1,78 @@
 <view class="page">
-  <view class="head-note">AI 报价与订单查询 · 今日价目（{{dateText}}）</view>
-
   <scroll-view class="chat-scroll" scroll-y scroll-into-view="{{scrollInto}}" scroll-with-animation>
     <view class="msg-list">
+      <!-- 欢迎气泡：独立于 messages 列表，不占消息下标 -->
+      <view class="msg-row msg-row-agent">
+        <view class="bubble bubble-agent welcome-bubble">
+          <view class="bubble-text">您好，我是仓笑小助手。家里有旧家电、纸壳、金属都能帮您先估个价，也可以帮您查订单进度。</view>
+          <view wx:if="{{dateText}}" class="welcome-date">当前按 {{dateText}} 价目估算，以称重当日价为准</view>
+          <view class="chip-row">
+            <text wx:for="{{chips}}" wx:key="*this" class="q-chip" data-q="{{item}}" bindtap="onChipTap">{{item}}</text>
+          </view>
+        </view>
+      </view>
+
       <view
         wx:for="{{messages}}"
         wx:key="index"
         class="msg-row {{item.from === 'user' ? 'msg-row-user' : 'msg-row-agent'}}"
       >
-        <view class="bubble {{item.from === 'user' ? 'bubble-user' : 'bubble-agent'}}">
-          <view class="bubble-text">{{item.text}}</view>
-          <view wx:if="{{item.card}}" class="draft-card" data-idx="{{index}}" bindtap="onCardTap">
-            <view class="card-title">下单草稿已填好</view>
-            <view class="card-body">
-              <text class="card-item">{{item.card.category_name}} ×{{item.card.quantity}}</text>
-              <text class="card-price">{{item.card.price_text}}</text>
+        <view class="msg-col {{item.from === 'user' ? 'col-user' : ''}}">
+          <view class="bubble {{item.from === 'user' ? 'bubble-user' : 'bubble-agent'}}">
+            <view class="bubble-text" user-select="true">{{item.text}}</view>
+          </view>
+
+          <!-- 估价草稿卡：点击预填下单页 -->
+          <view wx:if="{{item.card}}" class="m-card draft-card" data-idx="{{index}}" bindtap="onCardTap">
+            <view class="dc-lead">按今天{{dateText ? '（' + dateText + '）' : ''}}价目帮您估算：</view>
+            <view class="dc-row">
+              <text>{{item.card.category_name}} × {{item.card.quantity}}</text>
+              <text class="dc-amt">{{item.card.price_text || ''}}</text>
             </view>
-            <view class="card-action">{{item.cardAction || '点这张卡片 → 预填下单页'}}</view>
+            <view class="btn btn-p dc-btn">{{item.cardAction || '带入清单去下单'}}</view>
+          </view>
+
+          <!-- 查单卡：点击跳订单详情 -->
+          <view wx:if="{{item.order_card}}" class="m-card order-card-ai" data-id="{{item.order_card.order_id}}" bindtap="onOrderCardTap">
+            <view class="oa-top">
+              <text class="oa-no">预约单 {{item.order_card.order_no}}</text>
+              <text class="badge badge-p">{{item.order_card.status_text}}</text>
+            </view>
+            <view class="oa-line" wx:if="{{item.order_card.time_slot}}">{{item.order_card.time_slot}}{{item.order_card.verify_code ? '（码 ' + item.order_card.verify_code + '）' : ''}}</view>
+            <view class="oa-bottom">
+              <text wx:if="{{item.order_card.amount_text}}" class="oa-amt">金额 ¥{{item.order_card.amount_text}}</text>
+              <view class="oa-go">查看订单详情 <image class="ic-xs" src="{{icons.chevronR}}" mode="aspectFit" /></view>
+            </view>
+          </view>
+
+          <!-- 域外问题：快捷动作按钮 -->
+          <view wx:if="{{item.out_of_domain}}" class="quick-actions">
+            <view class="btn btn-s qa-btn" bindtap="goSellDoor">去上门收</view>
+            <view class="btn btn-o qa-btn" bindtap="goSellStation">去送到站</view>
           </view>
         </view>
       </view>
-      <view wx:if="{{typing}}" class="typing">正在输入<text class="typing-dots">…</text></view>
+
+      <view wx:if="{{typing}}" class="msg-row msg-row-agent">
+        <view class="bubble bubble-agent typing-bubble">正在输入…</view>
+      </view>
     </view>
     <view id="end-{{messages.length}}" class="chat-end"></view>
   </scroll-view>
 
   <view class="input-bar">
-    <input
-      class="chat-input"
-      value="{{input}}"
-      placeholder="问一句，比如：旧空调多少钱"
-      confirm-type="send"
-      bindinput="onInput"
-      bindconfirm="onSend"
-    />
-    <view class="send-btn" bindtap="onSend">发送</view>
+    <view class="input-pill">
+      <input
+        class="chat-input"
+        value="{{input}}"
+        placeholder="问一句，比如：旧空调多少钱"
+        confirm-type="send"
+        bindinput="onInput"
+        bindconfirm="onSend"
+      />
+    </view>
+    <view class="send-btn {{typing ? 'send-off' : ''}}" bindtap="onSend" aria-label="发送">
+      <image class="send-ic" src="{{icons.send}}" mode="aspectFit" />
+    </view>
   </view>
 </view>

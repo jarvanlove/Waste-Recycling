@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## [0.23.0-miniprogram-golden] - 2026-12-23
+
+### 功能
+- **小程序 7 个页面按用户批准的 `design-demos/polish-v1/`（第 5 轮精修稿，提交 `37aee11`）Golden 全面落地**：`home`/`sell`/`ask`/`orders`/`order-detail`/`mine`/`login` 四件套（js/wxml/wxss/json）统一纸感精工 2.0（纸白 `#FAFAF7`、松绿 `#2F5D3A`、主按钮 165° 松绿微渐变、圆角梯度 token `--r-xs..--r-lg`、衬线仅金额与品牌字），保留原生导航栏与原生 tabBar（6 个自绘 PNG 图标 `miniprogram/assets/tabbar/`），`UI_VISUAL_BASELINE.json` 与 `dir-1` baseline 不动；图标全部纯手写内联 SVG，零第三方图标库、零 emoji 图标
+- **首页 m1**：窄品牌头 + 120rpx 质感横幅 + 今日价目两列宫格（真实 `12月23日 已更新 / 沿用 M月D日 价目` 徽标、serif 两位小数价格、真实涨跌 ▲/▼/平，默认展示前 6 项并支持「查看全部 N 项」展开与胶囊大类切换横滑不折行）+ 问一问醒目入口卡 + 送到站拨打/导航双按钮 + 底部「上门收/送到站」固定主次按钮（46px 高）；`onShow` 仅 1 个 `/api/prices/today` 请求并保留 `_reqSeq` 竞态闸
+- **两步下单 m2/m3/m4**：第 1 步上门收/送到站分段 + 分类胶囊 + 勾选与 `0.5` 步进器/直输重量 + 已选横滑 chips（点 × 直删不反加）与实时预估总价；第 2 步确认预约（地址簿下拉自动拆出联系人与手机号、微信整段地址「一键粘贴」自动拆手机号/姓名/地址、预约三日期盒 × 三档时段——已过时段灰化不可选且不盲选、联系人/11 位手机号独立栏、备注 ≤200 字）；手机号缺失/格式错、地址缺失、时段已过及服务端 422 均在页面顶部常驻错误 banner、字段红框红字与底部固定栏上方摘要三处持久展示并滚至可见处（toast 只作辅助摘要），成功提交 `type/slot_date/time_slot/contact_name/contact_phone/remark/items` 后跳订单页
+- **问一问 m5**：统一导航标题「问一问」，静态欢迎气泡（不编涨跌幅、明示当前价目日期）+ 推荐问题 chips 点击即发；草稿卡严格三键 `sell_prefill` 预填跳下单；查单展示后端新增 `order_card` 结构化字段卡片（单号/状态徽标/时段/核销码/金额，点击跳详情）；域外回复带 `out_of_domain` 布尔字段（后端 `engine.py`/`ChatOut` 新增）并在气泡下展示「去上门收/去送到站」可点快捷按钮
+- **订单列表 m6 与详情 m7/m8**：列表四个分段 tab（全部/进行中 N/已完成/已取消）调 `/api/orders/mine` 的 `status` 与 `page/page_size` 并支持触底分页，保留已取消单（紧凑灰行不显金额），空态带「去卖废品」可点按钮，取消有 `showModal` 确认；详情含真实核销码 6 格大字（点击复制）+ 手机尾号提示、`created_at/accepted_at/done_at/cancelled_at` 真实时间轴、站长电话实时拉取 `/api/site` 一键拨打、单行单次 `qty × ¥price`、已完成展示明细原价/抹零 `discount_amount` 与实收金额、电子结算单纸面预览与「保存结算单图片」canvas 本地绘制（`utils/receipt-image.js` 纯函数）→ `canvasToTempFilePath` → `saveImageToPhotosAlbum`（相册拒绝引导 `wx.openSetting` 授权后重试）；完成后不显示已完成使命的核对码卡
+- **我的 m9 与登录 m10**：我的页真实昵称/手机号读写（`PUT /api/user/profile`）、地址簿分字段增改删（编辑/删除图标热区 88rpx=44px、删除二次确认）、联系站点一键拨打/导航与电话地址可复制、全宽「退出登录」确认后 `clearLogin()` 回登录页；登录页纸板参考价取公开 `/api/prices/today`（不写死），登录失败在页面内展示常驻 `.err-card`（服务端中文 `detail`）与「重新登录」按钮，不用瞬时 toast；`utils/request.js` 在 mock 401 时清失效 mock token 并 reject 明确中文原因
+- **长期截图 QA 托架 `qa/mp-harness/`**：`build_runtime.py`/`runtime.js` 在浏览器跑真实 WXML/WXSS/JS（精确模拟原生栏与 fixed 底栏相对原生 tabBar 的位置），`seed_demo.py`+`serve.py`+`capture.py` 一键建删隔离临时库、独立临时端口 uvicorn、真实 HTTP 造数、Playwright DOM 交互驱动 375×812 截图并自动输出布局/字号/热区实测 JSON
+
+### 设计原理
+- 严格先出 Golden 获批再改 UI：所有页面沿用已批准纸感精修方向与色板 token，不写死虚构人名/参考价/欠款数字，未实现的功能（订阅授权、欠款卡）宁缺不放假按钮
+- 表单校验错误「常驻可视 + 滚到位置」替代一闪而过的 toast，降低中老年居民漏看报错的概率；服务端 `detail` 直接透传到常驻错误条保证前后端同一口径
+- 截图证据全部来自真实前端代码 + 隔离临时库真实后端 API（绝不连开发库 8000），托架脚本移入 `qa/mp-harness/` 长期维护并 gitignore 其 `dist/` 构建产物
+
+### 注意事项
+- 刀 5（0.25.0）待接项：订单详情「开启微信提醒」按钮（需 `wx.requestSubscribeMessage` 与模板 ID）与「我的欠款」余额卡（需赊账台账查询接口）当前均只留注释位置，不放无响应假按钮或演示欠款假数据
+- 已登录用户打开登录页会 `reLaunch` 回首页；mock 开发模式下退出登录后回登录页点「微信一键登录」会重新生成新的 mock 身份（与真实微信账号登录语义区分）
+- 验收按用户铁令只看功能测试 + 构建 + 真实截图/Visual QA/accessibility 证据，未运行任何 review/Codex 复审：pytest **259 passed**（与基线 259 完全一致）、小程序全部 **22 个 `test-*.mjs`** 与 `check-structure.mjs` 通过（`70-test-suites.sh` 改为循环执行全部 `test-*.mjs`，不再漏跑新增测试）、管理端 `npm test`（8 文件 79 用例）与 `npm run build` 通过、隔离 `verify-orders.sh` 通过；5 个 U1 任务（`mp-home-u1`、`mp-order-flow-u1`、`ask-u1`、`mine-u1`、`mp-login-u1`）`ui check --phase close` 全部 `passed=True`
+
 ## [0.22.0-backend-foundation] - 2026-12-23
 
 ### 功能

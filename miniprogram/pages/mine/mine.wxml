@@ -1,79 +1,135 @@
 <view class="page">
-  <!-- 用户行（V1 mock 身份：无手机号授权，不显示尾号行） -->
-  <view class="user-row">
-    <view class="avatar">{{avatarText}}</view>
-    <view>
-      <view class="user-name">微信用户</view>
-    </view>
-  </view>
+  <view class="body">
+    <!-- 用户资料卡 -->
+    <view class="m-card user-card">
+      <view class="user-main">
+        <view class="avatar">{{avatarText}}</view>
+        <view class="u-info">
+          <view class="u-name">{{displayName}}</view>
+          <view class="u-phone" wx:if="{{phoneText}}" user-select="true">{{phoneText}}</view>
+          <view class="u-phone u-nophone" wx:else>未填写手机号，点编辑补充</view>
+        </view>
+        <view class="edit-chip" bindtap="onEditProfile">
+          <image class="ic-xs" src="{{icons.edit}}" mode="aspectFit" /> 编辑
+        </view>
+      </view>
 
-  <!-- 地址管理 -->
-  <view class="section-head">
-    <text class="section-title">地址管理</text>
-    <text class="section-note">{{addresses.length}} 条</text>
-  </view>
-  <view wx:if="{{loadFailed}}" class="state">地址加载失败，请稍后重试</view>
-  <view wx:for="{{addresses}}" wx:key="id" class="addr-row">
-    <view class="addr-top">
-      <text class="addr-tag">{{item.tag}}</text>
-      <text class="addr-text">{{item.text}}</text>
-      <text class="addr-del" data-id="{{item.id}}" bindtap="onDeleteAddress">×</text>
-    </view>
-    <view class="addr-contact">{{item.contact}}</view>
-  </view>
-
-  <!-- 新增地址：行内展开表单 -->
-  <block wx:if="{{adding}}">
-    <view class="addr-form">
-      <input class="form-input" placeholder="称呼（如 家 / 父母家）" value="{{form.tag}}" data-field="tag" bindinput="onFormInput" maxlength="8" />
-      <input class="form-input" placeholder="小区楼栋门牌" value="{{form.text}}" data-field="text" bindinput="onFormInput" maxlength="120" />
-      <input class="form-input" placeholder="联系人与电话" value="{{form.contact}}" data-field="contact" bindinput="onFormInput" maxlength="40" />
-      <view class="form-btns">
-        <button class="form-btn form-btn-solid" disabled="{{saving}}" bindtap="onAddSave">{{saving ? "保存中…" : "保存"}}</button>
-        <button class="form-btn form-btn-line" disabled="{{saving}}" bindtap="onAddCancel">取消</button>
+      <view wx:if="{{editingProfile}}" class="p-form">
+        <view class="field-label">昵称</view>
+        <view class="input-wrap">
+          <input class="plain-input" maxlength="32" placeholder="怎么称呼您" value="{{profileForm.nickname}}" data-field="nickname" bindinput="onProfileInput" />
+        </view>
+        <view class="field-label">手机号</view>
+        <view class="input-wrap">
+          <input class="plain-input" type="number" maxlength="11" placeholder="11 位手机号（选填）" value="{{profileForm.phone}}" data-field="phone" bindinput="onProfileInput" />
+        </view>
+        <view wx:if="{{profileMsg}}" class="form-msg">{{profileMsg}}</view>
+        <view class="form-btns">
+          <view class="btn btn-o form-btn" bindtap="onCancelProfile">取消</view>
+          <view class="btn btn-p form-btn {{savingProfile ? 'btn-dim' : ''}}" bindtap="onSaveProfile">{{savingProfile ? "保存中…" : "保存"}}</view>
+        </view>
       </view>
     </view>
-  </block>
-  <view wx:else class="add-addr" bindtap="onAddOpen">+ 新增地址</view>
-  <view class="addr-msg">{{msg}}</view>
 
-  <!-- 结算记录 -->
-  <view class="section-head">
-    <text class="section-title">结算记录</text>
-    <text class="section-note">线下结算 · 系统记账</text>
-  </view>
-  <view wx:if="{{recFailed}}" class="rec-empty">结算记录加载失败，稍后重试</view>
-  <view wx:elif="{{records.length === 0}}" class="rec-empty">○ 还没有结算记录</view>
-  <view wx:for="{{records}}" wx:key="index" class="rec-row">
-    <view>
-      <view class="rec-date">{{item.date}}</view>
-      <view class="rec-summary">{{item.summary}}</view>
-    </view>
-    <view class="rec-right">
-      <view class="rec-amount">¥{{item.amountText}}</view>
-      <view class="rec-method">{{item.methodText}}</view>
-    </view>
-  </view>
+    <!-- 我的欠款卡（刀 5 接赊账后端后落地，此处不放演示假金额） -->
 
-  <!-- 关于 -->
-  <view class="section-head">
-    <text class="section-title">关于</text>
-  </view>
-  <view class="about-row">
-    <text class="about-label">营业时间</text>
-    <text class="about-value">{{site.hours}}</text>
-  </view>
-  <view class="about-row">
-    <text class="about-label">站点地址</text>
-    <view class="about-value">
-      <view>{{site.addr}}</view>
-      <view>{{site.name}}</view>
+    <!-- 联系站点卡 -->
+    <view class="m-card st-card">
+      <view class="st-head">
+        <text class="st-title">联系{{site.name}}站点</text>
+        <text class="st-hours">{{hoursShort}}</text>
+      </view>
+      <view class="st-addr">{{site.addr}}</view>
+      <view class="st-phone" wx:if="{{site.phone}}" user-select="true">{{site.phone}}</view>
+      <view class="st-btns">
+        <view class="btn btn-s st-btn" bindtap="onCallSite">
+          <image class="ic-sm" src="{{icons.phone}}" mode="aspectFit" /> 一键拨打
+        </view>
+        <view class="btn btn-o st-btn" bindtap="onNavSite">
+          <image class="ic-sm" src="{{icons.nav}}" mode="aspectFit" /> 地图导航
+        </view>
+      </view>
+      <view wx:if="{{hint}}" class="hint-line">{{hint}}</view>
     </view>
-  </view>
-  <view class="about-row" wx:if="{{site.phone}}">
-    <text class="about-label">联系电话</text>
-    <text class="about-value">{{site.phone}}</text>
-  </view>
 
-  <view class="footnote">结算金额以实际称重日价目为准，站长付款后记账。</view>
+    <!-- 地址管理 -->
+    <view class="m-card addr-card">
+      <view class="addr-head">
+        <text class="st-title">收货地址</text>
+        <view class="add-btn" bindtap="onAddOpen">+ 新增地址</view>
+      </view>
+
+      <view wx:if="{{loadFailed}}" class="state-box" bindtap="loadAddresses">地址加载失败，点这里重试</view>
+      <view wx:elif="{{addressViews.length === 0 && !adding}}" class="empty-addr">还没有保存地址，新增后下单可一键带出</view>
+
+      <view wx:for="{{addressViews}}" wx:key="id" class="addr-row">
+        <view class="addr-info">
+          <view class="addr-line1">
+            <text class="tag-pill">{{item.tag}}</text>
+            <text class="addr-text">{{item.text}}</text>
+          </view>
+          <view class="addr-contact" wx:if="{{item.contactLine}}">{{item.contactLine}}</view>
+        </view>
+        <view class="addr-ops">
+          <view class="icon-btn" data-id="{{item.id}}" bindtap="onEditAddress" aria-label="编辑地址">
+            <image class="op-ic" src="{{icons.edit}}" mode="aspectFit" />
+          </view>
+          <view class="icon-btn" data-id="{{item.id}}" catchtap="onDeleteAddress" aria-label="删除地址">
+            <image class="op-ic" src="{{icons.trash}}" mode="aspectFit" />
+          </view>
+        </view>
+      </view>
+
+      <!-- 新增 / 编辑地址行内表单 -->
+      <view wx:if="{{adding}}" class="addr-form">
+        <view class="field-label">地址称呼</view>
+        <view class="input-wrap">
+          <input class="plain-input" placeholder="如：家 / 父母家" maxlength="8" value="{{form.tag}}" data-field="tag" bindinput="onFormInput" />
+        </view>
+        <view class="field-label">详细地址</view>
+        <view class="input-wrap">
+          <input class="plain-input" placeholder="小区楼栋门牌（如 阳光花园 3 栋 502）" maxlength="120" value="{{form.text}}" data-field="text" bindinput="onFormInput" />
+        </view>
+        <view class="form-two">
+          <view class="f-col-name">
+            <view class="field-label">联系人</view>
+            <view class="input-wrap">
+              <input class="plain-input" placeholder="姓名" maxlength="32" value="{{form.contact_name}}" data-field="contact_name" bindinput="onFormInput" />
+            </view>
+          </view>
+          <view class="f-col-phone">
+            <view class="field-label">手机号</view>
+            <view class="input-wrap">
+              <input class="plain-input" type="number" placeholder="11 位手机号" maxlength="11" value="{{form.phone}}" data-field="phone" bindinput="onFormInput" />
+            </view>
+          </view>
+        </view>
+        <view class="form-btns">
+          <view class="btn btn-o form-btn" bindtap="onAddCancel">取消</view>
+          <view class="btn btn-p form-btn {{saving ? 'btn-dim' : ''}}" bindtap="onAddSave">{{saving ? "保存中…" : "保存"}}</view>
+        </view>
+      </view>
+      <view wx:if="{{msg}}" class="addr-msg {{formMsgOk ? 'msg-ok' : ''}}">{{msg}}</view>
+    </view>
+
+    <!-- 结算记录 -->
+    <view class="m-card rec-card">
+      <view class="addr-head">
+        <text class="st-title">结算记录</text>
+        <text class="rec-note">线下结算 · 系统记账</text>
+      </view>
+      <view wx:if="{{recFailed}}" class="empty-addr">结算记录加载失败，稍后重试</view>
+      <view wx:elif="{{records.length === 0}}" class="empty-addr">还没有结算记录</view>
+      <view wx:for="{{records}}" wx:key="index" class="rec-row">
+        <view class="rec-l">
+          <view class="rec-summary">{{item.summary}}</view>
+          <view class="rec-date">{{item.date}} · {{item.methodText}}</view>
+        </view>
+        <view class="serif rec-amount">¥{{item.amountText}}</view>
+      </view>
+    </view>
+
+    <view class="btn btn-o logout-btn" bindtap="onLogout">退出登录</view>
+    <view class="footnote">结算金额以实际称重日价目为准，站长付款后记账。</view>
+  </view>
 </view>

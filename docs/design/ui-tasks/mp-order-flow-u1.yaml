@@ -1,30 +1,46 @@
 schema_version: 1
 id: mp-order-flow-u1
-title: 小程序下单页/订单列表/订单详情按已批准 dir-1 原型实现
+title: 小程序卖废品/订单列表/订单详情（0.23.0）按已批准 polish-v1 Golden m2/m3/m4/m6/m7/m8 实现
 ui_level: U1
 stage: verification
 created_at: '2026-12-02T17:07:03+08:00'
-updated_at: '2026-12-02T17:11:01+08:00'
+updated_at: '2026-12-23T12:43:03+08:00'
 scope:
-  routes: []
+  routes:
+  - pages/sell/sell
+  - pages/orders/orders
+  - pages/order-detail/order-detail
   states:
   - default
-  - loading
-  - empty
+  - picked
+  - booking
   - error
+  - empty
+  - ongoing
+  - done
+  - cancelled
   viewports:
-  - 1440x900
-  - 390x844
+  - 375x812
 design_authority:
-  owner: TODO
-  sources: []
-  approved_direction: ''
+  owner: 用户本人
+  sources:
+  - design-demos/polish-v1/mp.html
+  - design-demos/polish-v1/shots/final/m2.png
+  - design-demos/polish-v1/shots/final/m3.png
+  - design-demos/polish-v1/shots/final/m4.png
+  - design-demos/polish-v1/shots/final/m6.png
+  - design-demos/polish-v1/shots/final/m7.png
+  - design-demos/polish-v1/shots/final/m8.png
+  - docs/design/decisions/2026-12-23-polish-v1-design-rfc.md
+  approved_direction: dir-1-liubai-trust
+  approval_note: 用户原话「设计稿通过，开始刀 3」（2026-12-23）；polish-v1 终稿为 Approved Golden，保留 dir-1
+    baseline
 visual_direction:
   id: dir-1-liubai-trust
   name: 留白信任
   tier: approved-baseline
   selection: project_baseline
-  selection_note: ''
+  selection_note: 3A 深度精修延续 dir-1 留白信任，不另起方向，baseline_change=false
   baseline_change: false
 skill_governance:
   requested_skill: ''
@@ -43,10 +59,19 @@ approvals:
   release: pending
 evidence:
   screenshots:
-  - qa/orders-flow/impl-sell.png
-  visual_qa_report: qa/orders-flow/visual-qa.md
+  - docs/design/qa/mp-order-flow-u1/m2-sell-pick.png
+  - docs/design/qa/mp-order-flow-u1/m3-sell-booking.png
+  - docs/design/qa/mp-order-flow-u1/m4-sell-phone-error.png
+  - docs/design/qa/mp-order-flow-u1/m3b-sell-station.png
+  - docs/design/qa/mp-order-flow-u1/m6-orders-list.png
+  - docs/design/qa/mp-order-flow-u1/m6b-orders-empty.png
+  - docs/design/qa/mp-order-flow-u1/m7-order-detail-accepted.png
+  - docs/design/qa/mp-order-flow-u1/m8-order-detail-done.png
+  - docs/design/qa/mp-order-flow-u1/m8b-receipt-preview.png
+  - docs/design/qa/mp-order-flow-u1/m8c-saved-receipt-image.png
+  visual_qa_report: docs/design/qa/mp-order-flow-u1/visual-qa.md
   accessibility_reports:
-  - qa/orders-flow/accessibility.md
+  - docs/design/qa/mp-order-flow-u1/accessibility.md
   notes: []
 requirements:
   requires_ui_contract: true

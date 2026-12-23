@@ -1,63 +1,107 @@
 <view class="page">
-  <!-- 首屏：照片 + 标语 + 日期行（原型 MpHomeScreen） -->
-  <view class="hero-wrap">
-    <image class="hero-img" src="/assets/hero.jpg" mode="aspectFill" />
-    <view class="tagline">家里的废品，</view>
-    <view class="tagline">今天值多少钱？</view>
-    <view class="date-line">{{dateText}}</view>
-  </view>
-
-  <view class="section-head">
-    <text class="section-title">今日价目</text>
-    <text class="section-date">{{sectionDate}}</text>
-    <text class="section-badge">{{badgeText}}</text>
-  </view>
-
-  <view wx:if="{{tabs.length > 1}}" class="tabs">
-    <view
-      wx:for="{{tabs}}"
-      wx:key="*this"
-      class="tab {{activeTab === item ? 'tab-on' : ''}}"
-      data-tab="{{item}}"
-      bindtap="onTab"
-    >
-      {{item}}
-      <view wx:if="{{activeTab === item}}" class="tab-underline"></view>
+  <!-- 窄品牌头：原生导航栏承担状态栏/胶囊，页内只做精简品牌行 -->
+  <view class="home-head">
+    <view class="home-brand">
+      <view class="home-logo">{{siteInitial}}</view>
+      <view>
+        <view class="home-title">{{site.name || '仓笑'}}</view>
+        <view class="home-hours">{{hoursShort ? '营业中　' + hoursShort : (site.hours || '')}}</view>
+      </view>
     </view>
   </view>
 
-  <view wx:if="{{loading}}" class="state">加载中…</view>
-  <view wx:elif="{{loadFailed || groups.length === 0}}" class="state">
-    今日价目暂未更新，请稍后再来
-  </view>
+  <view class="body">
+    <!-- 紧凑质感横幅 -->
+    <view class="hero-mini">
+      <image class="hero-img" src="/assets/hero.jpg" mode="aspectFill" />
+      <view class="hero-mask">
+        <view class="hero-t1">家里的废品，今天值多少钱？</view>
+        <view class="hero-t2">明码实价　按称重当日价目结算</view>
+      </view>
+    </view>
 
-  <view wx:else>
-    <view wx:for="{{groups}}" wx:key="parent_name">
-      <view class="cat-label">{{item.parent_name}}</view>
-      <view wx:for="{{item.items}}" wx:for-item="p" wx:key="category_id" class="row">
-        <text class="row-name">{{p.category_name}}</text>
-        <view class="row-price-wrap">
-          <text class="row-price">¥{{p.priceText}}</text>
-          <text class="row-unit">/{{p.unit}}</text>
-          <text wx:if="{{p.chgText}}" class="row-chg {{p.chgUp ? 'chg-up' : 'chg-down'}}">{{p.chgText}}</text>
+    <!-- 今日价目卡：双列宫格首屏可见 -->
+    <view class="m-card price-card">
+      <view class="price-head">
+        <view class="price-head-l">
+          <text class="price-title">今日价目</text>
+          <text wx:if="{{badgeText}}" class="badge badge-p">{{badgeText}}</text>
+        </view>
+        <text class="price-unit-note">单位：元</text>
+      </view>
+      <scroll-view wx:if="{{tabs.length > 1}}" scroll-x enhanced show-scrollbar="{{false}}" class="pill-scroll">
+        <view class="pill-row">
+          <text
+            wx:for="{{tabs}}"
+            wx:key="*this"
+            class="cat-pill {{activeTab === item ? 'cat-pill-on' : ''}}"
+            data-tab="{{item}}"
+            bindtap="onTab"
+          >{{item}}</text>
+        </view>
+      </scroll-view>
+      <view wx:if="{{loading}}" class="state-box">价目加载中…</view>
+      <view wx:elif="{{loadFailed || groups.length === 0}}" class="state-box" bindtap="loadPrices">
+        今日价目暂未加载出来，点这里重试
+      </view>
+      <view wx:else class="price-grid-wrap">
+        <view class="price-grid-inner">
+        <view wx:for="{{visibleItems}}" wx:for-item="p" wx:key="category_id" class="price-cell">
+          <view class="cell-name">{{p.category_name}}</view>
+          <view class="cell-line">
+            <view class="cell-p">
+              <text class="serif cell-price">¥{{p.priceText}}</text>
+              <text class="cell-unit">/{{p.unit}}</text>
+            </view>
+            <text wx:if="{{p.chgShort}}" class="cell-chg {{p.chgFlat ? 'chg-flat' : (p.chgUp ? 'chg-up' : 'chg-down')}}">{{p.chgShort}}</text>
+          </view>
+        </view>
+        </view>
+        <view
+          wx:if="{{activeTab === '全部' && totalCount > 6}}"
+          class="price-more"
+          bindtap="onToggleExpand"
+        >{{expanded ? '收起价目' : '查看全部 ' + totalCount + ' 项'}} {{expanded ? '⌃' : '›'}}</view>
+      </view>
+    </view>
+
+    <!-- 问一问醒目入口卡 -->
+    <view class="m-card ask-card" bindtap="goAsk">
+      <view class="ask-icbox"><image class="ask-ic" src="{{icons.chatWhite}}" mode="aspectFit" /></view>
+      <view class="ask-txt">
+        <view class="ask-t1">问一问　AI 帮您估价查单</view>
+        <view class="ask-t2">“旧空调能卖多少？” 说一句就有数</view>
+      </view>
+      <image class="ic" src="{{icons.chevronR}}" mode="aspectFit" />
+    </view>
+
+    <!-- 送到站服务卡 -->
+    <view class="m-card station-card">
+      <view class="st-top">
+        <view class="st-title"><image class="ic-sm" src="{{icons.pin}}" mode="aspectFit" /> 送到站　{{site.name}}</view>
+        <text class="badge badge-p">营业中</text>
+      </view>
+      <view class="st-addr">{{site.addr}}{{hoursShort ? '（' + hoursShort + '）' : ''}}</view>
+      <view class="st-btns">
+        <view class="btn btn-s st-btn" bindtap="onCallSite">
+          <image class="ic-sm" src="{{icons.phone}}" mode="aspectFit" /> 拨打站长电话
+        </view>
+        <view class="btn btn-o st-btn" bindtap="onNavSite">
+          <image class="ic-sm" src="{{icons.nav}}" mode="aspectFit" /> 地图导航去站里
         </view>
       </view>
     </view>
-    <view class="footnote">
-      <view>价格每日更新，报价以实际称重日为准。</view>
-      <view>家电按台一口价，其余按公斤计。</view>
-    </view>
+
+    <view class="foot-note">价格为今日参考价，最终按实际称重当日价目结算。</view>
   </view>
 
-  <!-- 底部固定操作区：上门收 / 送到站 / 问一问 -->
-  <view class="footer-box">
-    <view class="btn-row">
-      <view class="btn-base btn-primary" bindtap="goSellDoor">上门收</view>
-      <view class="btn-base btn-ghost" bindtap="goSellStation">送到站</view>
+  <!-- 底部主/次按钮（原生 tabBar 上方） -->
+  <view class="footer-fixed">
+    <view class="btn btn-p main-btn" bindtap="goSellDoor">
+      <image class="ic" src="{{icons.navWhite}}" mode="aspectFit" /> 上门收
     </view>
-    <view class="agent-line" bindtap="goAsk">
-      <text>不知道值多少？</text>
-      <text class="agent-link">问一问 →</text>
+    <view class="btn btn-s main-btn" bindtap="goSellStation">
+      <image class="ic" src="{{icons.scale}}" mode="aspectFit" /> 送到站
     </view>
   </view>
 </view>

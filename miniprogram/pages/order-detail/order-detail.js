@@ -1,64 +1,105 @@
 const { request } = require("../../utils/request.js");
-const { statusMeta, methodLine, timeText, settleMethodText } = require("../../utils/order-view.js");
-const { siteOf } = require("../../utils/site.js");
+const { statusMeta, typeLabel, detailHeroLine, buildTimeline, qtyDetailText, phoneTail, vcodeList, discountAmountText, settleMethodText } = require("../../utils/order-view.js");
+const { buildReceiptModel, layoutReceipt, drawReceiptOps } = require("../../utils/receipt-image.js");
+const { callSitePhone } = require("../../utils/site-actions.js");
+const { siteOf, loadSite } = require("../../utils/site.js");
+const { ICONS } = require("../../utils/icons.js");
 
-function trimWeight(weight) {
-  const n = Number(weight);
-  return Number.isFinite(n) ? String(n) : String(weight);
+function money2(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n.toFixed(2) : "0.00";
 }
 
 Page({
   data: {
+    icons: ICONS,
     view: null,
+    site: null,
     loading: true,
     loadFailed: false,
     cancelling: false,
+    savingImage: false,
   },
+
   onLoad(options) {
     this._id = options && options.id;
   },
+
   onShow() {
+    const app = typeof getApp === "function" ? getApp() : null;
+    this._site = siteOf(app ? app.globalData : null);
+    this.setData({ site: this._site });
+    if (app && app.globalData) {
+      loadSite(app.globalData).then((fresh) => {
+        if (!fresh) return;
+        this._site = fresh;
+        const view = this.data.view;
+        if (view && view.receiptModel && this._order) {
+          this.setData({ site: fresh, "view.receiptModel": buildReceiptModel(this._order, fresh) });
+        } else {
+          this.setData({ site: fresh });
+        }
+      }).catch(() => {});
+    }
     this.loadOrder();
   },
+
   loadOrder() {
     if (!this._id) {
       this.setData({ loading: false, loadFailed: true });
-      return;
+      return Promise.resolve();
     }
     const seq = (this._reqSeq = (this._reqSeq || 0) + 1);
     this.setData({ loading: true, loadFailed: false });
-    request({ url: `/api/orders/${this._id}` })
+    return request({ url: `/api/orders/${this._id}` })
       .then((order) => {
         if (seq !== this._reqSeq) return;
+        const site = this._site || null;
         const meta = statusMeta(order.status);
-        // 进度：已下单 → 已接单（送到站为"到站确认"）→ 已完成；已取消不显示进度
-        const reached = { pending: 1, accepted: 2, done: 3 }[order.status] || 0;
-        const steps = [
-          { label: "已下单", time: timeText(order.created_at) },
-          { label: order.type === "dropoff" ? "到站确认" : "已接单", time: "" },
-          { label: "已完成", time: "" },
-        ].map((s, i) => Object.assign({}, s, { done: i < reached }));
+        const isDone = order.status === "done";
+        const isCancel = order.status === "cancelled";
+        const gross = order.gross_amount != null
+          ? Number(order.gross_amount)
+          : (order.items || []).reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+        const paid = isDone ? (order.settled_amount != null ? order.settled_amount : order.total_estimated) : order.total_estimated;
+        const methodText = settleMethodText(order.settle_method);
+        const receiptModel = (isDone || order.settled_amount != null) ? buildReceiptModel(order, site) : null;
+        this._order = order;
+        let heroTitle = meta.label;
+        if (isDone) heroTitle = "已完成　货款已结清";
+        else if (order.status === "accepted") heroTitle = order.type === "pickup" ? "已接单　师傅按时上门" : "已接单　到站报码称重";
+        else if (isCancel) heroTitle = "订单已取消";
+
         this.setData({
           view: {
             id: order.id,
             status: order.status,
             statusLabel: meta.label,
-            statusCls: meta.cls,
+            isDone,
+            isCancel,
+            canCancel: order.status === "pending",
+            heroTitle,
+            heroLine: detailHeroLine(order),
+            typeText: typeLabel(order),
             no: order.order_no,
-            method: methodLine(order, siteOf(getApp().globalData).name),
-            address: order.address,
-            steps,
-            cancelled: order.status === "cancelled",
-            items: (order.items || []).map((it) => ({
+            vcode: vcodeList(order.verify_code),
+            tail: phoneTail(order.contact_phone),
+            timeline: buildTimeline(order),
+            rows: (order.items || []).map((it) => ({
               category_name: it.category_name,
-              qtyText: it.pricing_type === "unit" ? `×${it.quantity}` : `${trimWeight(it.weight)}kg`,
-              priceText: it.unit_price,
-              amount: it.amount,
+              qtyText: qtyDetailText(it),
+              amount: `¥${money2(it.amount)}`,
             })),
-            total: order.settled_amount || order.total_estimated,
-            settled: !!order.settled_amount,
-            settleMethodText: settleMethodText(order.settle_method),
-            createdTime: timeText(order.created_at),
+            showGross: isDone && (gross > 0 || (order.discount_amount != null)),
+            grossText: `¥${money2(gross)}`,
+            discountText: discountAmountText(order),
+            totalLabel: isDone ? "实收金额" : "预估合计",
+            totalText: `¥${money2(paid)}`,
+            methodText,
+            settledTimeText: receiptModel ? receiptModel.timeText : "",
+            remark: order.remark || "",
+            address: order.address || "",
+            receiptModel,
           },
           loading: false,
           loadFailed: false,
@@ -69,26 +110,147 @@ Page({
         this.setData({ view: null, loading: false, loadFailed: true });
       });
   },
+
+  onCallSite() {
+    callSitePhone(this.data.site && this.data.site.phone);
+  },
+
+  onCopyCode() {
+    if (!this.data.view || !this.data.view.vcode.length) return;
+    if (typeof wx.setClipboardData === "function") {
+      wx.setClipboardData({
+        data: this.data.view.vcode.join(""),
+        success: () => { if (typeof wx.showToast === "function") wx.showToast({ title: "核销码已复制", icon: "none" }); },
+      });
+    }
+  },
+
   onCancel() {
-    if (this.data.cancelling || !this.data.view) return;
-    wx.showModal({
-      title: "取消订单",
-      content: "确定取消这一单吗？",
-      confirmColor: "#2F5D3A",
-      success: (res) => {
-        if (!res.confirm) return;
-        this.setData({ cancelling: true });
-        request({ url: `/api/orders/${this._id}/cancel`, method: "POST" })
-          .then(() => {
-            this.setData({ cancelling: false });
-            this.loadOrder();
-          })
-          .catch((err) => {
-            this.setData({ cancelling: false });
-            const detail = err && err.data && err.data.detail;
-            wx.showToast({ title: typeof detail === "string" ? detail : "取消失败", icon: "none" });
-          });
-      },
+    if (this.data.cancelling || !this.data.view) return Promise.resolve();
+    return new Promise((resolve) => {
+      wx.showModal({
+        title: "取消订单",
+        content: "确定取消这一单吗？",
+        confirmColor: "#2F5D3A",
+        success: (res) => {
+          if (!res.confirm) { resolve(); return; }
+          this.setData({ cancelling: true });
+          request({ url: `/api/orders/${this._id}/cancel`, method: "POST" })
+            .then(() => {
+              this.setData({ cancelling: false });
+              return this.loadOrder();
+            })
+            .then(() => resolve())
+            .catch((err) => {
+              const detail = err && err.data && err.data.detail;
+              this.setData({ cancelling: false });
+              if (typeof wx.showToast === "function") {
+                wx.showToast({ title: typeof detail === "string" ? detail : "取消失败，请稍后重试", icon: "none" });
+              }
+              resolve();
+            });
+        },
+        fail: () => resolve(),
+      });
+    });
+  },
+
+  onShareAppMessage() {
+    return {
+      title: "仓笑电子结算单 · 明码实价心里有数",
+      path: this.data.view ? `/pages/order-detail/order-detail?id=${this.data.view.id}` : "/pages/home/home",
+    };
+  },
+
+  onSaveReceipt() {
+    const model = this.data.view && this.data.view.receiptModel;
+    if (!model || this.data.savingImage) return Promise.resolve();
+    if (typeof wx.createSelectorQuery !== "function") {
+      if (typeof wx.showToast === "function") wx.showToast({ title: "当前环境不支持生成图片", icon: "none" });
+      return Promise.resolve();
+    }
+    this.setData({ savingImage: true });
+    const layout = layoutReceipt(model);
+    return new Promise((resolve) => {
+      wx.createSelectorQuery()
+        .in(this)
+        .select("#receiptCanvas")
+        .fields({ node: true, size: true })
+        .exec((res) => {
+          const node = res && res[0] && res[0].node;
+          if (!node) {
+            this.setData({ savingImage: false });
+            if (typeof wx.showToast === "function") wx.showToast({ title: "画布未就绪，请稍后再试", icon: "none" });
+            resolve();
+            return;
+          }
+          node.width = layout.width;
+          node.height = layout.height;
+          const ctx = node.getContext("2d");
+          drawReceiptOps(ctx, layout);
+          wx.canvasToTempFilePath({
+            canvas: node,
+            width: layout.width,
+            height: layout.height,
+            destWidth: layout.width,
+            destHeight: layout.height,
+            success: (r) => {
+              this._saveToAlbum(r.tempFilePath).then(resolve);
+            },
+            fail: () => {
+              this.setData({ savingImage: false });
+              if (typeof wx.showToast === "function") wx.showToast({ title: "生成图片失败，请重试", icon: "none" });
+              resolve();
+            },
+          }, this);
+        });
+    });
+  },
+
+  _saveToAlbum(filePath) {
+    return new Promise((resolve) => {
+      wx.saveImageToPhotosAlbum({
+        filePath,
+        success: () => {
+          this.setData({ savingImage: false });
+          if (typeof wx.showToast === "function") wx.showToast({ title: "已保存到相册", icon: "success" });
+          resolve(true);
+        },
+        fail: (err) => {
+          const msg = (err && err.errMsg) || "";
+          if (/auth deny|authorize|permission/i.test(msg) && typeof wx.showModal === "function") {
+            wx.showModal({
+              title: "需要相册权限",
+              content: "保存电子结算单需要允许写入相册，请在设置中开启后重试。",
+              confirmText: "去设置",
+              confirmColor: "#2F5D3A",
+              success: (m) => {
+                if (!m.confirm || typeof wx.openSetting !== "function") {
+                  this.setData({ savingImage: false });
+                  resolve(false);
+                  return;
+                }
+                wx.openSetting({
+                  success: (s) => {
+                    if (s.authSetting && s.authSetting["scope.writePhotosAlbum"]) {
+                      this._saveToAlbum(filePath).then(resolve);
+                    } else {
+                      this.setData({ savingImage: false });
+                      resolve(false);
+                    }
+                  },
+                  fail: () => { this.setData({ savingImage: false }); resolve(false); },
+                });
+              },
+              fail: () => { this.setData({ savingImage: false }); resolve(false); },
+            });
+          } else {
+            this.setData({ savingImage: false });
+            if (typeof wx.showToast === "function") wx.showToast({ title: "保存失败，请重试", icon: "none" });
+            resolve(false);
+          }
+        },
+      });
     });
   },
 });

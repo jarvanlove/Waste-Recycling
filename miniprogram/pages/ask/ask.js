@@ -1,8 +1,11 @@
 const { request } = require("../../utils/request.js");
+const { ICONS } = require("../../utils/icons.js");
 
 Page({
   data: {
-    messages: [], // {from: 'user'|'agent', text, card?}
+    icons: ICONS,
+    chips: ["旧空调报价", "今日纸价", "查我的订单"],
+    messages: [], // {from: 'user'|'agent', text, card?, order_card?, out_of_domain?}
     usedCards: {}, // 消息 index → 已点
     input: "",
     typing: false,
@@ -25,6 +28,13 @@ Page({
     this.setData({ input: e.detail.value });
   },
 
+  onChipTap(e) {
+    const q = e.currentTarget.dataset.q;
+    if (!q) return;
+    this.setData({ input: q });
+    return this.onSend();
+  },
+
   _scrollBottom() {
     this.setData({ scrollInto: `end-${this.data.messages.length}` });
   },
@@ -42,16 +52,23 @@ Page({
     try {
       reply = await request({ url: "/api/agent/chat", method: "POST", data: { message: text } });
     } catch (err) {
+      const msg = (err && err.message && err.message.indexOf("Mock") !== -1) ? err.message : "没问成，请稍后再试";
       this.setData({
         typing: false,
-        messages: this.data.messages.concat([{ from: "agent", text: "没问成，请稍后再试" }]),
+        messages: this.data.messages.concat([{ from: "agent", text: msg }]),
       });
       this._scrollBottom();
       return;
     }
     this.setData({
       typing: false,
-      messages: this.data.messages.concat([{ from: "agent", text: reply.reply, card: reply.card || null }]),
+      messages: this.data.messages.concat([{
+        from: "agent",
+        text: reply.reply,
+        card: reply.card || null,
+        order_card: reply.order_card || null,
+        out_of_domain: reply.out_of_domain === true,
+      }]),
     });
     this._scrollBottom();
   },
@@ -70,5 +87,21 @@ Page({
       [`messages.${idx}.cardAction`]: "已填进下单页",
     });
     wx.navigateTo({ url: "/pages/sell/sell" });
+  },
+
+  onOrderCardTap(e) {
+    const id = e.currentTarget.dataset.id;
+    if (id != null && id !== "") {
+      wx.navigateTo({ url: `/pages/order-detail/order-detail?id=${id}` });
+    } else {
+      wx.switchTab({ url: "/pages/orders/orders" });
+    }
+  },
+
+  goSellDoor() {
+    wx.navigateTo({ url: "/pages/sell/sell?mode=door" });
+  },
+  goSellStation() {
+    wx.navigateTo({ url: "/pages/sell/sell?mode=station" });
   },
 });

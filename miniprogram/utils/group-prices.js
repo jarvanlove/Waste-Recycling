@@ -3,7 +3,7 @@
 function fmtPrice(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return String(value);
-  return Number.isInteger(n) ? String(n) : n.toFixed(2);
+  return n.toFixed(2);
 }
 
 function withDisplay(item) {
@@ -13,11 +13,16 @@ function withDisplay(item) {
   const d = Math.round((cur - prev) * 100) / 100;
   if (!Number.isFinite(d) || d === 0) {
     out.chgText = "";
+    out.chgShort = "";
     out.chgUp = false;
+    out.chgFlat = Number.isFinite(d) && d === 0;
   } else {
     out.chgText = `${d > 0 ? "▲" : "▼"} 较昨日 ${d > 0 ? "+" : "-"}${Math.abs(d).toFixed(2)}`;
+    out.chgShort = `${d > 0 ? "▲" : "▼"}${Math.abs(d).toFixed(2)}`;
     out.chgUp = d > 0;
+    out.chgFlat = false;
   }
+  if (out.chgFlat) out.chgShort = "平";
   return out;
 }
 

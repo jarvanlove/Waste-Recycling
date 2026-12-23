@@ -1,61 +1,154 @@
 const { request } = require("../../utils/request.js");
 const { groupPrices } = require("../../utils/group-prices.js");
-const { togglePick, setQty, buildItems, estimatedTotal, topMovers, lineAmountText, validateForSubmit, resolveSubmitAddress, reconcileAddrSel, applyPrefill, MANUAL_ADDRESS } = require("../../utils/order-form.js");
+const {
+  togglePick, setQty, buildItems, estimatedTotal, topMovers, lineAmountText,
+  validateForSubmit, applyPrefill, MANUAL_ADDRESS,
+  stepQty, buildDateOptions, buildSlotsForDate, defaultBookingSelection,
+  parsePastedAddress, addressFieldsFromBook, validateBookingForm,
+} = require("../../utils/order-form.js");
 const { loadSite } = require("../../utils/site.js");
+const { callSitePhone, navigateToSite } = require("../../utils/site-actions.js");
+const { ICONS } = require("../../utils/icons.js");
 const config = require("../../config.js");
 
 Page({
   data: {
-    groups: [],
-    movers: [],
-    dateText: "",
-    badgeText: "",
+    icons: ICONS,
+    manualValue: MANUAL_ADDRESS,
+    step: 1, // 1=选品卖废品 | 2=确认预约
     mode: "home", // home=上门收 | station=送到站
-    slots: config.SLOTS.map((s) => ({ label: s, day: s.slice(0, 4), time: s.slice(5) })),
-    slot: config.SLOTS[1],
-    address: "",
-    addresses: [],
-    addrSel: null, // 选中地址 id；null=未初始化，MANUAL_ADDRESS = 其他地址（手输）
-    site: config.SITE,
-    hint: "",
+    allGroups: [],
+    groups: [],
+    rows: [],
+    tabs: ["全部"],
+    activeTab: "全部",
+    movers: [],
+    pickedList: [],
+    pickedCount: 0,
     total: "0.00",
     canSubmit: false,
     submitting: false,
     msg: "",
     loading: true,
     loadFailed: false,
+    dateOptions: [],
+    dateIndex: 0,
+    slotDate: "",
+    slotOptions: [],
+    timeSlot: "",
+    address: "",
+    contact_name: "",
+    contact_phone: "",
+    remark: "",
+    addresses: [],
+    addrSel: MANUAL_ADDRESS,
+    addressTag: "",
+    addrListOpen: false,
+    errorTitle: "",
+    errorMsg: "",
+    errorSummary: "",
+    errorField: "",
+    site: config.SITE,
+    hint: "",
   },
+
   onLoad(options) {
-    // 首页「上门收 / 送到站」入口预选回收方式
     if (options && options.mode === "station") this.setData({ mode: "station" });
     if (options && options.mode === "door") this.setData({ mode: "home" });
-    // 问一问草稿预填：storage 交接，价目加载完成后消费（防价目未到丢预填）。
-    // 0.12.0 起按 category_id 消费（名字仅展示）；sell_prefill 是一次性钥匙——
-    // 存在即清除（含旧版仅名字的脏数据），防代码回滚后旧格式复活误消费
+    const now = new Date();
+    const def = defaultBookingSelection(now);
+    const dateOptions = buildDateOptions(now);
+    this.setData({
+      dateOptions,
+      dateIndex: def.dateIndex,
+      slotDate: def.slotDate,
+      slotOptions: buildSlotsForDate(def.slotDate, now),
+      timeSlot: def.timeSlot,
+    });
+    // 问一问草稿预填：一次性 storage 交接，价目到达后按 category_id 消费
     const prefill = wx.getStorageSync("sell_prefill");
     if (prefill) {
       wx.removeStorageSync("sell_prefill");
       if (prefill.category_id != null) this._prefill = prefill;
     }
   },
+
   onShow() {
     this.loadPrices();
     this.loadAddresses();
-    loadSite(getApp().globalData).then((site) => this.setData({ site }));
+    if (typeof getApp === "function") {
+      const app = getApp();
+      if (app && app.globalData) loadSite(app.globalData).then((site) => this.setData({ site }));
+    }
+    this.loadProfileDefaults();
+    this._refreshSlotsNow();
   },
-  loadAddresses() {
-    // 地址簿拉取失败不阻塞下单：静默落回手输。
-    // 选择按地址 id 调和：手输内容/显式手输粘住，已选地址消失转手输重选（不静默改投）。
-    request({ url: "/api/addresses" })
+
+  _setNavTitle(title) {
+    if (typeof wx.setNavigationBarTitle === "function") {
+      wx.setNavigationBarTitle({ title });
+    }
+  },
+
+  _scrollTop() {
+    if (typeof wx.pageScrollTo === "function") wx.pageScrollTo({ scrollTop: 0, duration: 0 });
+  },
+
+  _toast(text) {
+    if (typeof wx.showToast === "function") wx.showToast({ title: text, icon: "none" });
+  },
+
+  _refreshSlotsNow() {
+    const now = new Date();
+    const dateOptions = buildDateOptions(now);
+    let dateIndex = this.data.dateIndex;
+    if (!dateOptions[dateIndex]) dateIndex = 0;
+    const slotDate = dateOptions[dateIndex].date;
+    const slotOptions = buildSlotsForDate(slotDate, now);
+    let timeSlot = this.data.timeSlot;
+    const cur = slotOptions.find((s) => s.label === timeSlot);
+    if (!cur || !cur.available) {
+      const first = slotOptions.find((s) => s.available);
+      timeSlot = first ? first.label : "";
+    }
+    this.setData({ dateOptions, dateIndex, slotDate, slotOptions, timeSlot });
+  },
+
+  loadProfileDefaults() {
+    request({ url: "/api/user/profile" })
       .then((body) => {
-        const items = body.items || [];
-        this.setData({
-          addresses: items,
-          addrSel: reconcileAddrSel(items, this.data.addrSel, this.data.address),
-        });
+        if (!body) return;
+        const patch = {};
+        if (!this._phoneTouched && !this.data.contact_phone && body.phone) patch.contact_phone = body.phone;
+        if (!this._nameTouched && !this.data.contact_name && body.nickname) patch.contact_name = body.nickname;
+        if (Object.keys(patch).length) this.setData(patch);
       })
       .catch(() => {});
   },
+
+  loadAddresses() {
+    request({ url: "/api/addresses" })
+      .then((body) => {
+        const items = body.items || [];
+        let addrSel = this.data.addrSel;
+        let patch = { addresses: items };
+        if (addrSel == null || (addrSel === MANUAL_ADDRESS && !this.data.address) || (addrSel !== MANUAL_ADDRESS && !items.some((a) => String(a.id) === String(addrSel)))) {
+          addrSel = items.length ? items[0].id : MANUAL_ADDRESS;
+          patch.addrSel = addrSel;
+          patch.addressTag = "";
+          if (addrSel !== MANUAL_ADDRESS && !this.data.address) {
+            const fields = addressFieldsFromBook(items.find((a) => a.id === addrSel));
+            patch.address = fields.text;
+            if (!this._nameTouched && fields.contact_name) patch.contact_name = fields.contact_name;
+            if (!this._phoneTouched && fields.phone) patch.contact_phone = fields.phone;
+            patch.addressTag = (items.find((a) => a.id === addrSel) || {}).tag || "";
+          }
+        }
+        this.setData(patch);
+      })
+      .catch(() => {});
+  },
+
   loadPrices() {
     const seq = (this._reqSeq = (this._reqSeq || 0) + 1);
     this.setData({ loading: true, loadFailed: false });
@@ -64,8 +157,6 @@ Page({
         if (seq !== this._reqSeq) return;
         const items = data.items || [];
         this._allGroups = groupPrices(items);
-        // 0.12.0 起 priceMap 以 category_id 为键（值带 category_name 供报错/预填文案反查）：
-        // 同名品类（夹具层）互不串行，勾选态/明细/预填全程 id 主键
         this._priceMap = {};
         for (const item of items) {
           this._priceMap[item.category_id] = {
@@ -76,25 +167,17 @@ Page({
             pricing_type: item.pricing_type,
           };
         }
-        const eff = data.effective_date ? new Date(`${data.effective_date}T00:00:00`) : null;
-        this.setData({
-          movers: topMovers(items),
-          dateText: eff ? `${eff.getMonth() + 1}月${eff.getDate()}日` : "",
-          badgeText: data.effective_date && data.effective_date === data.date ? "今日已更新" : "沿用昨日价目",
-          loading: false,
-          loadFailed: false,
-        });
+        const tabs = ["全部"].concat(this._allGroups.map((g) => g.parent_name));
+        const activeTab = tabs.indexOf(this.data.activeTab) >= 0 ? this.data.activeTab : "全部";
+        this.setData({ movers: topMovers(items), tabs, activeTab, loading: false, loadFailed: false });
         this._refresh();
-        // 消费问一问预填（价目已就位，品类 id 不在价目则静默丢弃——价目已换语义）
         if (this._prefill) {
           const before = Object.keys(this._picked || {}).length;
           this._picked = applyPrefill(this._picked || {}, this._prefill, this._priceMap);
           const applied = Object.keys(this._picked).length > before;
           const prefillName = (this._priceMap[this._prefill.category_id] || {}).category_name;
           this._prefill = null;
-          if (applied && prefillName) {
-            this.setData({ msg: `已按「问一问」草稿预填：${prefillName}` });
-          }
+          if (applied && prefillName) this.setData({ msg: `已按「问一问」草稿预填：${prefillName}` });
           this._refresh();
         }
       })
@@ -102,13 +185,14 @@ Page({
         if (seq !== this._reqSeq) return;
         this._allGroups = [];
         this._priceMap = {};
-        this.setData({ groups: [], loading: false, loadFailed: true });
+        this.setData({ groups: [], rows: [], loading: false, loadFailed: true });
       });
   },
-  // picked(id→qty) → 视图模型：勾选态、估重输入、小计、预估总额
+
   _refresh() {
     const picked = this._picked || {};
-    const groups = (this._allGroups || []).map((g) => ({
+    const priceMap = this._priceMap || {};
+    const allGroups = (this._allGroups || []).map((g) => ({
       parent_name: g.parent_name,
       items: g.items.map((it) => {
         const qty = picked[it.category_id];
@@ -116,90 +200,308 @@ Page({
         const n = parseFloat(qty);
         return Object.assign({}, it, {
           on,
+          isUnit: it.pricing_type === "unit",
           qty: on ? qty : "",
-          qtyLabel: it.pricing_type === "unit" ? "数量" : "估重",
           sub: on && Number.isFinite(n) && n > 0 ? `约 ¥${lineAmountText(it.unit_price, n)}` : "",
         });
       }),
     }));
+    const groups = this.data.activeTab === "全部"
+      ? allGroups
+      : allGroups.filter((g) => g.parent_name === this.data.activeTab);
+    const rows = [];
+    groups.forEach((g) => g.items.forEach((it) => rows.push(it)));
+    const pickedList = [];
+    Object.keys(picked).forEach((id) => {
+      const meta = priceMap[id];
+      const n = parseFloat(picked[id]);
+      if (!meta || !Number.isFinite(n) || n <= 0) return;
+      const unit = meta.unit || (meta.pricing_type === "unit" ? "台" : "kg");
+      pickedList.push({
+        id: meta.category_id,
+        name: meta.category_name,
+        label: `${meta.category_name} ${picked[id]}${unit}`,
+      });
+    });
     this.setData({
+      allGroups,
       groups,
-      total: estimatedTotal(picked, this._priceMap || {}),
-      canSubmit: buildItems(picked, this._priceMap || {}).length > 0 && !this.data.submitting,
+      rows,
+      pickedList,
+      pickedCount: pickedList.length,
+      total: estimatedTotal(picked, priceMap),
+      canSubmit: buildItems(picked, priceMap).length > 0 && !this.data.submitting,
     });
   },
+
+  onTab(e) {
+    this.setData({ activeTab: e.currentTarget.dataset.tab || "全部" });
+    this._refresh();
+  },
+
   onToggle(e) {
     this._picked = togglePick(this._picked || {}, e.currentTarget.dataset.id);
     this.setData({ msg: "" });
     this._refresh();
   },
+
+  onStepQty(e) {
+    const ds = e.currentTarget.dataset;
+    const id = ds.id;
+    const meta = (this._priceMap || {})[id];
+    const isUnit = meta && meta.pricing_type === "unit";
+    this._picked = stepQty(this._picked || {}, id, Number(ds.dir) || 1, isUnit);
+    this._refresh();
+  },
+
   onQtyInput(e) {
     this._picked = setQty(this._picked || {}, e.currentTarget.dataset.id, e.detail.value);
     this._refresh();
   },
+
+  onRemoveChip(e) {
+    const id = e.currentTarget.dataset.id;
+    const next = Object.assign({}, this._picked);
+    delete next[id];
+    this._picked = next;
+    this._refresh();
+  },
+
   onMode(e) {
     this.setData({ mode: e.currentTarget.dataset.mode });
   },
-  onSlot(e) {
-    this.setData({ slot: e.currentTarget.dataset.slot });
+
+  onBackStep() {
+    this.setData({ step: 1, errorMsg: "", errorTitle: "", errorSummary: "", errorField: "" });
+    this._setNavTitle("卖废品");
+    this._scrollTop();
   },
-  onAddressInput(e) {
-    this.setData({ address: e.detail.value });
+
+  onNext() {
+    const picked = this._picked || {};
+    const priceMap = this._priceMap || {};
+    const items = buildItems(picked, priceMap);
+    if (items.length === 0) {
+      this._showError("还差一项信息就能提交", "请先勾选要卖的品类并填好估重 / 数量", "", "请先勾选品类和数量");
+      return;
+    }
+    const invalid = validateForSubmit(picked, priceMap);
+    if (invalid) {
+      this._showError("还差一项信息就能提交", invalid, "", invalid);
+      return;
+    }
+    this._refreshSlotsNow();
+    this.setData({ step: 2, msg: "", errorMsg: "", errorTitle: "", errorSummary: "", errorField: "" });
+    this._setNavTitle("确认预约");
+    this._scrollTop();
   },
+
+  onToggleAddrList() {
+    this.setData({ addrListOpen: !this.data.addrListOpen });
+  },
+
   onAddrSelect(e) {
-    this.setData({ addrSel: e.currentTarget.dataset.sel });
+    const sel = e.currentTarget.dataset.sel;
+    if (sel === MANUAL_ADDRESS || sel === "manual") {
+      this.setData({ addrSel: MANUAL_ADDRESS, addressTag: "", addrListOpen: false });
+      return;
+    }
+    const found = (this.data.addresses || []).find((a) => String(a.id) === String(sel));
+    if (!found) return;
+    const fields = addressFieldsFromBook(found);
+    this._phoneTouched = true;
+    this._nameTouched = true;
+    this.setData({
+      addrSel: found.id,
+      addressTag: found.tag || "",
+      address: fields.text,
+      contact_name: fields.contact_name,
+      contact_phone: fields.phone,
+      addrListOpen: false,
+      errorField: "",
+      errorMsg: "",
+      errorTitle: "",
+      errorSummary: "",
+    });
+  },
+
+  onPasteAddress() {
+    if (typeof wx.getClipboardData !== "function") {
+      this._toast("当前环境不支持读取剪贴板，请手动输入");
+      return;
+    }
+    wx.getClipboardData({
+      success: (res) => {
+        const raw = (res && res.data) || "";
+        if (!String(raw).trim()) {
+          this._toast("剪贴板是空的，先去微信复制整段地址");
+          return;
+        }
+        const parsed = parsePastedAddress(raw);
+        const patch = { addrSel: MANUAL_ADDRESS, addressTag: "", addrListOpen: false, hint: "" };
+        if (parsed.text) {
+          patch.address = parsed.text;
+          this._clearFieldErrorIf("address");
+        }
+        if (parsed.contact_name) patch.contact_name = parsed.contact_name;
+        if (parsed.phone) {
+          patch.contact_phone = parsed.phone;
+          this._phoneTouched = true;
+        }
+        if (this.data.errorField === "contact_phone" && parsed.phone) this._clearFieldErrorIf("contact_phone");
+        this.setData(patch);
+        this._toast(parsed.phone ? "已识别地址与手机号，请核对" : "已粘贴地址文本，请补全手机号");
+      },
+      fail: () => this._toast("读取剪贴板失败，请手动粘贴或输入"),
+    });
+  },
+
+  _clearFieldErrorIf(field) {
+    if (this.data.errorField === field) {
+      this.setData({ errorField: "", errorMsg: "", errorTitle: "", errorSummary: "" });
+    }
+  },
+
+  onAddressInput(e) {
+    this._clearFieldErrorIf("address");
+    this.setData({ address: e.detail.value, addrSel: MANUAL_ADDRESS });
+  },
+  onContactNameInput(e) {
+    this._nameTouched = true;
+    this.setData({ contact_name: e.detail.value });
+  },
+  onPhoneInput(e) {
+    this._phoneTouched = true;
+    this._clearFieldErrorIf("contact_phone");
+    const digits = String(e.detail.value || "").replace(/\D/g, "").slice(0, 11);
+    this.setData({ contact_phone: digits });
+  },
+  onRemarkInput(e) {
+    this._clearFieldErrorIf("remark");
+    this.setData({ remark: e.detail.value });
+  },
+
+  onDateSelect(e) {
+    const idx = Number(e.currentTarget.dataset.index);
+    const d = this.data.dateOptions[idx];
+    if (!d) return;
+    const slotOptions = buildSlotsForDate(d.date, new Date());
+    const first = slotOptions.find((s) => s.available);
+    this.setData({ dateIndex: idx, slotDate: d.date, slotOptions, timeSlot: first ? first.label : "" });
+    this._clearFieldErrorIf("time_slot");
+  },
+
+  onSlotSelect(e) {
+    const label = e.currentTarget.dataset.label;
+    const slot = (this.data.slotOptions || []).find((s) => s.label === label);
+    if (!slot) return;
+    if (!slot.available) {
+      this._toast("该时段已过，请选择其他时间");
+      return;
+    }
+    this.setData({ timeSlot: slot.label });
+    this._clearFieldErrorIf("time_slot");
+  },
+
+  onCallSite() {
+    callSitePhone(this.data.site && this.data.site.phone);
+  },
+  onNavSite() {
+    const r = navigateToSite(this.data.site);
+    if (r === "copied") this.setData({ hint: "地址已复制，粘贴到地图即可导航" });
   },
   onCopyAddr() {
+    if (typeof wx.setClipboardData !== "function") return;
     wx.setClipboardData({
       data: `${this.data.site.name} ${this.data.site.addr}`,
       success: () => this.setData({ hint: "地址已复制，粘贴到地图即可导航" }),
     });
   },
+
+  _showError(title, detail, field, summary) {
+    this.setData({
+      errorTitle: title,
+      errorMsg: detail,
+      errorSummary: summary || detail,
+      errorField: field || "",
+    });
+    this._scrollTop();
+    if (summary || detail) this._toast(summary || detail);
+  },
+
   onSubmit() {
-    if (this.data.submitting) return;
+    if (this.data.submitting) return Promise.resolve();
     const picked = this._picked || {};
-    const items = buildItems(picked, this._priceMap || {});
+    const priceMap = this._priceMap || {};
+    const items = buildItems(picked, priceMap);
     if (items.length === 0) {
-      this.setData({ msg: "先勾选品类，并填写估重 / 数量" });
-      return;
+      this._showError("还差一项信息就能提交", "请先勾选要卖的品类并填好估重 / 数量", "", "请先勾选品类和数量");
+      this.setData({ step: 1 });
+      this._setNavTitle("卖废品");
+      return Promise.resolve();
     }
-    const invalid = validateForSubmit(picked, this._priceMap || {});
+    const invalid = validateForSubmit(picked, priceMap);
     if (invalid) {
-      this.setData({ msg: invalid });
-      return;
+      this._showError("还差一项信息就能提交", invalid, "", invalid);
+      return Promise.resolve();
     }
-    let homeAddress = null;
-    if (this.data.mode === "home") {
-      const resolved = resolveSubmitAddress(this.data.addresses, this.data.addrSel, this.data.address);
-      if (resolved.error) {
-        this.setData({ msg: resolved.error });
-        return;
+    if (this.data.mode === "station") {
+      const phone = (this.data.contact_phone || "").trim();
+      if (phone && !/^1\d{10}$/.test(phone)) {
+        this._showError("还差一项信息就能提交", "请填写 11 位手机号，或先清空手机号到站的报码核对", "contact_phone", "提交前请检查：联系手机号");
+        return Promise.resolve();
       }
-      homeAddress = resolved.address;
+      if ((this.data.remark || "").length > 200) {
+        this._showError("还差一项信息就能提交", "备注最多 200 字", "remark", "备注最多 200 字");
+        return Promise.resolve();
+      }
+    } else {
+      const v = validateBookingForm({
+        mode: this.data.mode,
+        address: this.data.address,
+        contact_phone: this.data.contact_phone,
+        slot_date: this.data.slotDate,
+        time_slot: this.data.timeSlot,
+        remark: this.data.remark,
+      }, new Date());
+      if (v) {
+        const summaryMap = {
+          address: "提交前请补全：详细地址",
+          contact_phone: "提交前请补全：联系手机号",
+          time_slot: "提交前请重选：上门时段",
+          remark: "请修改：备注内容",
+        };
+        this._showError("还差一项信息就能提交", v.message, v.field, summaryMap[v.field] || v.message);
+        return Promise.resolve();
+      }
     }
-    this.setData({ submitting: true, msg: "" });
-    request({
-      url: "/api/orders",
-      method: "POST",
-      data: {
-        type: this.data.mode === "home" ? "pickup" : "dropoff",
-        time_slot: this.data.mode === "home" ? this.data.slot : null,
-        address: homeAddress,
-        items,
-      },
-    })
+
+    const payload = {
+      type: this.data.mode === "home" ? "pickup" : "dropoff",
+      time_slot: this.data.mode === "home" ? this.data.timeSlot : null,
+      slot_date: this.data.mode === "home" ? this.data.slotDate : null,
+      address: this.data.mode === "home" ? (this.data.address || "").trim() : null,
+      contact_name: (this.data.contact_name || "").trim() || null,
+      contact_phone: (this.data.contact_phone || "").trim() || null,
+      remark: (this.data.remark || "").trim(),
+      items,
+    };
+    this.setData({ submitting: true, errorMsg: "", errorTitle: "", errorSummary: "", errorField: "", msg: "" });
+    return request({ url: "/api/orders", method: "POST", data: payload })
       .then(() => {
         this._picked = {};
+        this._phoneTouched = false;
+        this._nameTouched = false;
         this._refresh();
-        this.setData({ submitting: false });
+        this.setData({ submitting: false, step: 1, address: "", addressTag: "", addrSel: MANUAL_ADDRESS });
+        this._setNavTitle("卖废品");
         wx.switchTab({ url: "/pages/orders/orders" });
       })
       .catch((err) => {
-        const detail = err && err.data && err.data.detail;
-        this.setData({
-          submitting: false,
-          msg: typeof detail === "string" ? detail : "提交失败，请稍后重试",
-        });
+        const detail = (err && err.data && err.data.detail) || "提交未成功，请稍后重试";
+        const text = typeof detail === "string" ? detail : "提交未成功，请稍后重试";
+        this.setData({ submitting: false });
+        this._showError("提交未成功", text, "", "提交未成功，请查看提示");
       });
   },
 });

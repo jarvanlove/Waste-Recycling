@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "query": "开始刀3（0.23.0）：小程序按用户已批准设计稿 polish-v1（3A dir-1 精修）实现视觉与交互，含卖废品分步/真实时段/粘贴识别地址/核销码时间轴/问一问/我的资料退出/登录报错常驻与tabBar图标",
+  "task_id": "20261223T120505-3-0-23-0-4ae0fcc4",
+  "contract": {
+    "task_id": "20261223T120505-3-0-23-0-4ae0fcc4",
+    "required_kinds": [
+      "current_control",
+      "active_decision",
+      "open_risk"
+    ],
+    "max_age_days": {
+      "active_decision": 180,
+      "open_risk": 30
+    },
+    "max_cards": 6,
+    "token_budget": 6000,
+    "missing_policy": "block_for_p1_p0"
+  },
+  "l0": {
+    "git_head": "37aee11ca99d9f3043928ab0de889df872740a3d"
+  },
+  "l1_files": [
+    {
+      "path": "PRODUCT_SPEC.md",
+      "hash": "ad775e72994d036e8ebe8c57e0fb8648ce70ce57cae9af416a5f34039a98444d",
+      "authority": "L1"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "hash": "708362d475ec235a561dcc178d7b80d50f01c1f7a847bb4e095795d3c177c528",
+      "authority": "L1"
+    },
+    {
+      "path": "TASKS.md",
+      "hash": "01562022c44e634d4407e42e4b159b6af7c9691b74023d0a2a32d3019b9cacc3",
+      "authority": "L1"
+    }
+  ],
+  "project_memory": {
+    "path": "20_projects/active/waste-recycling/project.memory.md",
+    "hash": "ba41988da7f4f6f34902a1fe0fec2a1589d5644fd46404f8915692f86ef4c96f",
+    "trust_state": "trusted"
+  },
+  "cards": [],
+  "missing": [
+    "active_decision",
+    "open_risk"
+  ],
+  "conflicts": [],
+  "status": "missing",
+  "context": "# OTW Context Pack\n- query: 开始刀3（0.23.0）：小程序按用户已批准设计稿 polish-v1（3A dir-1 精修）实现视觉与交互，含卖废品分步/真实时段/粘贴识别地址/核销码时间轴/问一问/我的资料退出/登录报错常驻与tabBar图标\n- status: missing\n- token_budget: 6000\n- L1 controls: PRODUCT_SPEC.md@ad775e72994d, ARCHITECTURE.md@708362d475ec, TASKS.md@01562022c44e\n- project_memory: 20_projects/active/waste-recycling/project.memory.md@ba41988da7f4 [trusted]\n- PRODUCT_SPEC.md: Must have（V1，已全部落地，2026-12-08）：\n- ARCHITECTURE.md: - External integrations: 微信 `code2session`（错误 detail 不回传上游 `errmsg`）；问一问 LLM 多供应商主备 + 规则兜底；微信订阅消息模板 ID 将只放 `.env`（刀 5 接入，未配置时跳过外呼）。\n- TASKS.md: - 刀 2（0.22.0）后端地基已完成并本地提交待收：见下方 Done。当前主线等待用户对 `design-demos/polish-v1/` 高保真稿拍板，获批后进入刀 3/刀 4 UI 实现。\n- project_memory excerpt: -\n",
+  "budget": {
+    "limit": 6000,
+    "used": 294,
+    "max_cards": 6
+  },
+  "excluded": [],
+  "dropped": [],
+  "degradation": "missing",
+  "generated_at": "2026-12-23T04:05:17.236787+00:00",
+  "content_hash": "ee8fdca1d6ceeb8d1ba410a9e3aca44fd3e27b5673d2f1f069c21fe53904ce87"
+}

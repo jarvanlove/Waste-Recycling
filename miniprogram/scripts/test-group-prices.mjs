@@ -32,9 +32,13 @@ assert.equal(copper.chgUp, false);
 const ac = groups[2].items[0];
 assert.equal(ac.chgText, "", "无昨日价不显示涨跌");
 
-// 价格展示：整数不带小数（原型 fmtPrice）
+// 刀3：首页价目价格统一两位小数（0.80 / 150.00），短涨跌供双列宫格
 assert.equal(paper.priceText, "0.80");
-assert.equal(ac.priceText, "150");
+assert.equal(ac.priceText, "150.00");
+assert.equal(paper.chgShort, "▲0.10");
+assert.equal(newspaper.chgShort, "平");
+assert.equal(copper.chgShort, "▼2.00");
+assert.equal(ac.chgShort, "", "无昨日价短涨跌留空");
 
 assert.deepEqual(groupPrices([]), [], "空数组返回空");
 

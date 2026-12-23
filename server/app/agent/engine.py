@@ -176,7 +176,18 @@ def _answer_order(msg: str, order_no: str | None, order_lookup: OrderLookup) -> 
         if status:
             return {"reply": f"你目前没有{_STATUS_TEXT_CN[status]}的订单哦。可以到「订单」页查看进度。", "card": None}
         return {"reply": "你名下还没有订单哦。想卖废品可以点「上门收」预约师傅，或「送到站」直接过秤。", "card": None}
-    return {"reply": _format_order_row(rows[0], settled=wants_settled) + "可到「订单」页看明细。", "card": None}
+    row0 = rows[0]
+    amount_text = row0["settled_amount"] if row0.get("settled_amount") is not None else (row0.get("total_estimated") or "")
+    order_card = {
+        "order_id": row0.get("order_id"),
+        "order_no": row0["order_no"],
+        "status": row0["status"],
+        "status_text": row0["status_text"],
+        "time_slot": row0.get("time_slot"),
+        "verify_code": row0.get("verify_code"),
+        "amount_text": amount_text,
+    }
+    return {"reply": _format_order_row(row0, settled=wants_settled) + "可点击下方卡片看详情。", "card": None, "order_card": order_card}
 
 
 def answer(message: str, items: list[dict], order_lookup: OrderLookup | None = None) -> dict:
@@ -191,7 +202,7 @@ def answer(message: str, items: list[dict], order_lookup: OrderLookup | None = N
             return _answer_order(msg, order_no, order_lookup)
     hits = _match(msg, items) if items else []
     if _is_pure_out_of_domain(msg, hits):
-        return {"reply": _OUT_OF_DOMAIN_REPLY, "card": None}
+        return {"reply": _OUT_OF_DOMAIN_REPLY, "card": None, "out_of_domain": True}
     if hits:
         return _price_answer(msg, items)
     if not items:
@@ -282,7 +293,7 @@ def answer_with_llm(
         return answer(msg, items, order_lookup=order_lookup)
     hits = _match(msg, items) if items else []
     if _is_pure_out_of_domain(msg, hits):
-        return {"reply": _OUT_OF_DOMAIN_REPLY, "card": None}
+        return {"reply": _OUT_OF_DOMAIN_REPLY, "card": None, "out_of_domain": True}
     if not items:
         return answer(msg, items, order_lookup=order_lookup)
     result = _llm_reply(msg, items, client, provider="llm", order_lookup=order_lookup)
@@ -306,7 +317,7 @@ def answer_with_candidates(
         return answer(msg, items, order_lookup=order_lookup)
     hits = _match(msg, items) if items else []
     if _is_pure_out_of_domain(msg, hits):
-        return {"reply": _OUT_OF_DOMAIN_REPLY, "card": None}
+        return {"reply": _OUT_OF_DOMAIN_REPLY, "card": None, "out_of_domain": True}
     if not items:
         return answer(msg, items, order_lookup=order_lookup)
     for factory in factories:

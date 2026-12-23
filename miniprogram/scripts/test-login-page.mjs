@@ -91,7 +91,8 @@ globalThis.getApp = () => ({ globalData: { site: null } });
 require("../pages/login/login.js");
 assert.ok(pageConfig, "login.js 必须注册 Page");
 const page = Object.create({ ...pageConfig, setData(d) { Object.assign(this.data, d); } });
-page.data = { loading: false };
+config.MOCK_LOGIN = false;
+page.data = { loading: false, loginError: "" };
 
 calls.reLaunch = 0;
 wx.setStorageSync("session_token", "already-in");
@@ -107,16 +108,31 @@ assert.equal(wx.getStorageSync("openid"), "real-openid-9", "onLogin 成功后 op
 assert.equal(calls.reLaunch, 1, "onLogin 成功后必须 reLaunch 首页");
 assert.equal(page.data.loading, false, "登录结束 loading 必须复位");
 
-// onLogin 失败：toast 透出 detail，不跳页
+// onLogin 失败：常驻错误卡 loginError 透出 detail，不用一闪 toast，不跳页（0.23.0 Golden m10）
 clearLogin();
 calls.reLaunch = 0;
 calls.toast = 0;
 requestResult = { statusCode: 503, data: { detail: "服务端未配置微信凭据" } };
 await page.onLogin();
-assert.equal(calls.toast, 1, "失败必须 toast");
-assert.match(calls.toastTitle, /凭据/);
+assert.equal(calls.toast, 0, "失败不再用一闪 toast");
+assert.match(page.data.loginError, /凭据/);
+assert.equal(page.data.loading, false, "失败后 loading 复位");
 assert.equal(calls.reLaunch, 0, "失败不得跳页");
 assert.equal(wx.getStorageSync("openid"), "", "失败不得写 storage");
+// 再次登录成功：清掉旧错误卡
+requestResult = { statusCode: 200, data: { openid: "real-openid-9", token: "tok-9" } };
+await page.onLogin();
+assert.equal(page.data.loginError, "", "重新登录成功必须清空错误卡");
+assert.equal(calls.reLaunch, 1, "重登成功回首页");
+clearLogin();
+calls.reLaunch = 0;
+// mock 模式退出后重进：点登录生成 mock 身份回首页
+config.MOCK_LOGIN = true;
+await page.onLogin();
+assert.match(wx.getStorageSync("session_token"), /^mock-/, "mock 模式点登录恢复 mock 身份");
+assert.equal(calls.reLaunch, 1, "mock 模式登录后回首页");
+config.MOCK_LOGIN = false;
+clearLogin();
 
 // F11：HTTP 200 但 body 为 null/缺 openid → reject（否则 Promise 挂死，页面卡在「登录中」）
 requestResult = { statusCode: 200, data: null };

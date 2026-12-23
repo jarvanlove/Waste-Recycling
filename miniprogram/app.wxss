@@ -1,8 +1,186 @@
-/* 全局样式与主色 token（留白信任方向） */
+/* 仓笑 · 纸感精工 2.0（Approved Golden: design-demos/polish-v1/shared.css，px×2=rpx）
+   色板仅取纸白/松绿/墨黑与松绿同相推导、墨色 alpha 线；衬线仅金额与品牌字。 */
 page {
-  background: #fafaf7;
-  color: #1a1a18;
-  font-family: -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+  --paper: #fafaf7;
+  --board: #f2f2ee;
+  --surface: #ffffff;
+  --surface-soft: #f6f6f2;
+  --ink: #1a1a18;
+  --ink-2: #4a4842;
+  --ink-3: #6b6962;
+  --line: rgba(26, 26, 24, 0.1);
+  --line-soft: rgba(26, 26, 24, 0.06);
+  --pine: #2f5d3a;
+  --pine-deep: #234b2d;
+  --pine-tint: #edf3ee;
+  --pine-tint-2: #dfeadf;
+  --pine-grad: linear-gradient(165deg, #396f47 0%, #285332 100%);
+  --pine-shadow: 0 8rpx 28rpx rgba(47, 93, 58, 0.2);
+  --danger: #a8372b;
+  --danger-bg: #fbf0ee;
+  --ochre: #86651d;
+  --ochre-bg: #faf4e3;
+  --r-xs: 12rpx;
+  --r-sm: 20rpx;
+  --r-md: 28rpx;
+  --r-lg: 40rpx;
+  --r-pill: 999rpx;
+  --shadow-card: 0 2rpx 4rpx rgba(26, 26, 24, 0.03), 0 8rpx 36rpx rgba(26, 26, 24, 0.045);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Noto Sans SC", -apple-system, "PingFang SC", sans-serif;
+  font-size: 28rpx;
+  line-height: 1.5;
 }
 
-/* 主色 token：松绿 #2F5D3A；板面 #F4F4F1；圆角 R1 3px / R2 6px / R3 999px */
+.serif {
+  font-family: "Noto Serif SC", Georgia, serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--ink-3); }
+.soft { color: var(--ink-2); }
+.pine { color: var(--pine); }
+.danger { color: var(--danger); }
+.strong { font-weight: 600; }
+
+/* 卡片与按钮梯度 */
+.m-card {
+  background: var(--surface);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-card);
+  border: 2rpx solid var(--line-soft);
+  box-sizing: border-box;
+}
+
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  font-weight: 600;
+  border-radius: var(--r-sm);
+  white-space: nowrap;
+  padding: 0 24rpx;
+  line-height: 1.4;
+  min-height: 88rpx;
+  box-sizing: border-box;
+  transition: opacity 100ms ease-out, transform 80ms ease-out;
+}
+.btn::after { border: none; }
+.btn:active { opacity: 0.86; transform: scale(0.99); }
+.btn-p {
+  background: var(--pine-grad);
+  color: #ffffff;
+  box-shadow: var(--pine-shadow);
+}
+.btn-s { background: var(--pine-tint); color: var(--pine); }
+.btn-o {
+  background: #ffffff;
+  color: var(--ink-2);
+  border: 2rpx solid var(--line);
+  box-shadow: none;
+  font-weight: 500;
+}
+.btn-danger-o {
+  background: #ffffff;
+  color: var(--danger);
+  border: 2rpx solid rgba(168, 55, 43, 0.25);
+  font-weight: 500;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 24rpx;
+  font-weight: 500;
+  line-height: 1.4;
+  padding: 4rpx 16rpx;
+  border-radius: var(--r-pill);
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+.badge-p { background: var(--pine-tint); color: var(--pine); }
+.badge-solid { background: var(--pine); color: #ffffff; }
+.badge-gray { background: var(--surface-soft); color: var(--ink-3); border: 2rpx solid var(--line-soft); }
+.badge-red { background: var(--danger-bg); color: var(--danger); }
+.badge-ochre { background: var(--ochre-bg); color: var(--ochre); }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  font-size: 26rpx;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.seg {
+  display: flex;
+  background: var(--surface-soft);
+  padding: 6rpx;
+  border-radius: var(--r-sm);
+  border: 2rpx solid var(--line-soft);
+  box-sizing: border-box;
+}
+.seg-item {
+  flex: 1;
+  min-height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  border-radius: 16rpx;
+  font-size: 28rpx;
+  color: var(--ink-2);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.seg-on {
+  background: #ffffff;
+  color: var(--pine);
+  font-weight: 600;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  background: var(--surface-soft);
+  border: 3rpx solid transparent;
+  border-radius: var(--r-sm);
+  padding: 0 22rpx;
+  min-height: 84rpx;
+  font-size: 28rpx;
+  color: var(--ink);
+  box-sizing: border-box;
+}
+.field-err {
+  background: var(--danger-bg);
+  border-color: rgba(168, 55, 43, 0.45);
+}
+
+.ic { width: 32rpx; height: 32rpx; flex-shrink: 0; }
+
+/* 品类胶囊 */
+.cat-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10rpx 26rpx;
+  min-height: 56rpx;
+  font-size: 26rpx;
+  border-radius: var(--r-pill);
+  color: var(--ink-2);
+  background: var(--surface-soft);
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+.cat-pill-on { background: var(--pine); color: #ffffff; font-weight: 600; }
+
+/* 状态页通用 */
+.state-box { padding: 120rpx 48rpx; text-align: center; font-size: 28rpx; color: var(--ink-3); line-height: 1.8; }

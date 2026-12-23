@@ -1,29 +1,58 @@
-const { loginWithWechat, cachedIdentity } = require("../../utils/auth.js");
+const { loginWithWechat, cachedIdentity, ensureLogin, isMock } = require("../../utils/auth.js");
+const { request } = require("../../utils/request.js");
+const { siteOf } = require("../../utils/site.js");
+const config = require("../../config.js");
+const { ICONS } = require("../../utils/icons.js");
 
-// 真实微信登录页（0.13.0）：仅非 MOCK 模式可达（app.js 分流 + request 401 兜底）
 Page({
-  data: { loading: false },
+  data: {
+    icons: ICONS,
+    loading: false,
+    loginError: "",
+    paperPrice: "",
+    paperUnit: "kg",
+    site: config.SITE,
+  },
 
   onLoad() {
-    // 已有有效身份（如退出重进）：直接回首页，不滞留登录页；
-    // cachedIdentity 会清掉 mock→real 切换残留的 mock- 身份（F12），清理后停留本页
     if (cachedIdentity()) {
       wx.reLaunch({ url: "/pages/home/home" });
+      return;
     }
+    const app = typeof getApp === "function" ? getApp() : null;
+    this.setData({ site: siteOf(app ? app.globalData : null) });
+    // 纸板参考价取今日真实价目，拉不到则不显示价格（绝不写死假价格）
+    request({ url: "/api/prices/today" })
+      .then((res) => {
+        const items = (res && res.items) || [];
+        const paper = items.find((it) => String(it.category_name || "").indexOf("纸板") !== -1);
+        if (!paper) return;
+        const n = Number(paper.unit_price);
+        if (isFinite(n) && n > 0) {
+          this.setData({ paperPrice: n.toFixed(2), paperUnit: paper.unit || "kg" });
+        }
+      })
+      .catch(() => {});
   },
 
   onLogin() {
     if (this.data.loading) return Promise.resolve();
-    this.setData({ loading: true });
-    // 返回 Promise：便于测试 await 完整链路（真机环境无副作用）
+    this.setData({ loading: true, loginError: "" });
+    if (isMock()) {
+      // 开发 mock 模式：退出后点登录重新生成 mock 身份回首页
+      ensureLogin();
+      this.setData({ loading: false });
+      wx.reLaunch({ url: "/pages/home/home" });
+      return Promise.resolve();
+    }
     return loginWithWechat()
       .then(() => {
-        this.setData({ loading: false });
+        this.setData({ loading: false, loginError: "" });
         wx.reLaunch({ url: "/pages/home/home" });
       })
       .catch((err) => {
-        this.setData({ loading: false });
-        wx.showToast({ title: (err && err.message) || "登录失败，请重试", icon: "none" });
+        const detail = (err && err.data && err.data.detail) || (err && err.message) || "登录未成功，请稍后重试";
+        this.setData({ loading: false, loginError: String(detail) });
       });
   },
 });

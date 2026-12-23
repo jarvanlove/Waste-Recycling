@@ -37,6 +37,18 @@ if (tabBar.length < 2 || tabBar.length > 5) {
 if (appJson.tabBar?.selectedColor?.toLowerCase() !== "#2f5d3a") {
   fail(`selectedColor 应为 #2F5D3A，实际 ${appJson.tabBar?.selectedColor}`);
 }
+// 刀3：原生 tabBar 必须有本地 PNG 图标文件（iconPath 不支持 SVG）
+for (const item of tabBar) {
+  for (const key of ["iconPath", "selectedIconPath"]) {
+    const rel = item[key];
+    if (!rel || !existsSync(join(root, rel))) fail(`tabBar ${item.pagePath} 缺少有效 ${key} 文件`);
+  }
+}
+// 刀3：禁 emoji 图标与原生弹窗外的原生按钮默认边框残留
+for (const p of appJson.pages) {
+  const w = readFileSync(join(root, `${p}.wxml`), "utf8");
+  if (/[\u{1F300}-\u{1FAFF}]/u.test(w)) fail(`${p}.wxml 含 emoji 图标（违反自绘图标铁律）`);
+}
 
 // 0.12.0 审查锚：下单页选品必须按 category_id 绑定（data-id），不允许回退 name 键——
 // 页面级测试直注 dataset 绕不过 wxml，此处静态钉死绑定（同名品类防串的最后防线）

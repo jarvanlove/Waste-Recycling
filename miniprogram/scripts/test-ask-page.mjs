@@ -119,3 +119,40 @@ const AC_CARD = { category_id: 7, category_name: "旧空调", quantity: 1, price
 }
 
 console.log("OK: ask-page 断言通过");
+
+// --- 6. 0.23.0 刀3：推荐 chips 点击即发、查单卡跳详情、域外快捷动作 ---
+{
+  global.wx.switchTab = (opts) => navigations.push("tab:" + opts.url);
+  pending = [];
+  navigations = [];
+  const page = makePage();
+  page.onLoad();
+  pending.find((p) => p.url === "/api/prices/today").resolve({ date: "2026-12-23", effective_date: "2026-12-23" });
+  await flush();
+  assert.strictEqual(page.data.dateText, "12月23日", "有效价目日期显示 M月D日");
+
+  const chipP = page.onChipTap({ currentTarget: { dataset: { q: "查我的订单" } } });
+  assert.strictEqual(page.data.messages[0].text, "查我的订单", "点推荐 chip 立即作为用户消息发出");
+  assert.strictEqual(page.data.input, "", "发送后输入框清空");
+  pending.find((p) => p.url === "/api/agent/chat").resolve({
+    reply: "查到订单啦",
+    card: null,
+    order_card: { order_id: 42, order_no: "CX20261223008", status: "accepted", status_text: "已接单", time_slot: "今天 14:00–17:00", verify_code: "826419", amount_text: "16.00" },
+  });
+  await chipP;
+  assert.strictEqual(page.data.messages[1].order_card.order_id, 42, "查单卡透传 order_card");
+
+  page.onOrderCardTap({ currentTarget: { dataset: { id: 42 } } });
+  assert.deepStrictEqual(navigations, ["/pages/order-detail/order-detail?id=42"], "点查单卡跳详情");
+
+  page.setData({ input: "今天金价多少" });
+  const p2 = page.onSend();
+  pending.filter((p) => p.url === "/api/agent/chat").pop().resolve({ reply: "这个我真帮不上…", card: null, out_of_domain: true });
+  await p2;
+  assert.strictEqual(page.data.messages[3].out_of_domain, true, "域外标记透传");
+
+  page.goSellDoor();
+  page.goSellStation();
+  assert.deepStrictEqual(navigations.slice(1), ["/pages/sell/sell?mode=door", "/pages/sell/sell?mode=station"], "快捷按钮跳下单页带模式");
+}
+console.log("OK: ask-page 刀3扩展断言通过");

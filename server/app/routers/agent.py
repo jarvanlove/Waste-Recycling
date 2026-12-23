@@ -81,7 +81,9 @@ def _make_order_lookup(db: Session, user: User) -> OrderLookup:
             s = settle_by_order.get(o.id)
             slot = o.time_slot if o.time_slot and len(o.time_slot) <= 30 and _SAFE_TIME_SLOT_RE.match(o.time_slot) else None
             out.append({
+                "order_id": o.id,
                 "order_no": o.order_no,
+                "verify_code": o.verify_code,
                 "type": o.type,
                 "type_text": _ORDER_TYPE_TEXT.get(o.type, o.type),
                 "status": o.status,
@@ -144,9 +146,21 @@ class CardOut(BaseModel):
     price_text: str
 
 
+class OrderCardOut(BaseModel):
+    order_id: int | None = None
+    order_no: str
+    status: str
+    status_text: str
+    time_slot: str | None = None
+    verify_code: str | None = None
+    amount_text: str = ""
+
+
 class ChatOut(BaseModel):
     reply: str
     card: CardOut | None = None
+    order_card: OrderCardOut | None = None
+    out_of_domain: bool = False
 
 
 @router.post("/chat")

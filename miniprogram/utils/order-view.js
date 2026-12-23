@@ -64,4 +64,102 @@ function settleMethodText(method) {
   return SETTLE_METHOD_TEXT[method] || "";
 }
 
-module.exports = { statusMeta, summaryLine, methodLine, groupByStatus, timeText, amountView, settleMethodText };
+
+// ================= 刀 3（0.23.0）Golden m6/m7/m8 视图扩展 =================
+
+function statusBadgeCls(status) {
+  return { pending: "badge badge-ochre", accepted: "badge badge-solid", done: "badge badge-p", cancelled: "badge badge-gray" }[status] || "badge badge-gray";
+}
+
+function typeLabel(order) {
+  return order && order.type === "pickup" ? "上门收" : order && order.type === "walkin" ? "散客单" : "送到站";
+}
+
+function _pad2(n) { return String(n).padStart(2, "0"); }
+
+function _relAndMd(slotDate, now) {
+  const ref = now instanceof Date ? now : new Date();
+  const m = String(slotDate || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const target = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const base = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
+  const diff = Math.round((target - base) / 86400000);
+  const rel = diff === 0 ? "今天" : diff === 1 ? "明天" : diff === 2 ? "后天" : null;
+  const md = `${Number(m[2])}月${Number(m[3])}日`;
+  return { rel, md };
+}
+
+function bookingLine(order, now) {
+  if (order && order.type === "pickup") {
+    const info = _relAndMd(order.slot_date, now);
+    if (info) return `${info.rel || info.md} ${order.time_slot || ""} 上门`.replace(/\s+/g, " ").trim();
+    return `上门收 · ${order.time_slot || "待约时间"}`;
+  }
+  return "送到站 · 到站报核销码或手机尾号";
+}
+
+function detailHeroLine(order, now) {
+  if (!order) return "";
+  if (order.type === "pickup") {
+    const info = _relAndMd(order.slot_date, now);
+    if (info) return `预约${info.rel ? `${info.rel} ${info.md}` : info.md} ${order.time_slot || ""} 上门`;
+    return `预约 ${order.time_slot || "待约时间"} 上门`;
+  }
+  return "送到站 · 到站报核销码或手机尾号";
+}
+
+function summaryRich(order) {
+  return ((order && order.items) || []).map((it) => {
+    const unit = it.unit || (it.pricing_type === "unit" ? "台" : "kg");
+    return it.pricing_type === "unit"
+      ? `${it.category_name} × ${it.quantity}${unit}`
+      : `${it.category_name} ${trimWeight(it.weight)}${unit}`;
+  }).join("、");
+}
+
+function _money2(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n.toFixed(2) : String(v);
+}
+
+// 数量说明：12.5kg × ¥0.80/kg、1台 × ¥150.00/台（恰好一个乘号，单位用服务端下发 unit）
+function qtyDetailText(item) {
+  const unit = (item && item.unit) || (item && item.pricing_type === "unit" ? "台" : "kg");
+  const qty = item.pricing_type === "unit" ? item.quantity : trimWeight(item.weight);
+  return `${qty}${unit} × ¥${_money2(item.unit_price)}/${unit}`;
+}
+
+function phoneTail(phone) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  return digits.length >= 4 ? digits.slice(-4) : "";
+}
+
+function vcodeList(code) {
+  const s = String(code || "");
+  return /^\d{6}$/.test(s) ? s.split("") : [];
+}
+
+function buildTimeline(order) {
+  const created = { label: "提交订单", time: timeText(order.created_at), done: true };
+  if (order.status === "cancelled") {
+    return [created, { label: "订单已取消", time: order.cancelled_at ? timeText(order.cancelled_at) : "", done: true }];
+  }
+  const isDrop = order.type === "dropoff";
+  const label2 = isDrop ? "到站确认" : "站长已接单";
+  const done2 = order.status === "accepted" || order.status === "done";
+  const label3 = isDrop ? "称重结算" : "上门称重结算";
+  const done3 = order.status === "done";
+  return [
+    created,
+    { label: label2, time: order.accepted_at ? timeText(order.accepted_at) : (done2 ? "" : "待站长处理"), done: done2 },
+    { label: label3, time: order.done_at ? timeText(order.done_at) : (order.time_slot ? `预计 ${order.time_slot}` : "待称重结算"), done: done3 },
+  ];
+}
+
+function discountAmountText(order) {
+  const n = Number(order && order.discount_amount);
+  return Number.isFinite(n) && n > 0 ? `-¥${n.toFixed(2)}` : "";
+}
+
+module.exports = { statusMeta, summaryLine, methodLine, groupByStatus, timeText, amountView, settleMethodText, statusBadgeCls, typeLabel, bookingLine, detailHeroLine, summaryRich, qtyDetailText, phoneTail, vcodeList, buildTimeline, discountAmountText };
+
