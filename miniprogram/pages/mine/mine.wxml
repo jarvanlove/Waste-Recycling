@@ -15,6 +15,7 @@
       </view>
 
       <view wx:if="{{editingProfile}}" class="p-form">
+        <view class="form-title">编辑资料</view>
         <view class="field-label">昵称</view>
         <view class="input-wrap">
           <input class="plain-input" maxlength="32" placeholder="怎么称呼您" value="{{profileForm.nickname}}" data-field="nickname" bindinput="onProfileInput" />
@@ -106,6 +107,7 @@
 
       <!-- 新增 / 编辑地址行内表单 -->
       <view wx:if="{{adding}}" class="addr-form">
+        <view class="form-title">{{editingId != null ? '编辑地址' : '新增地址'}}</view>
         <view class="field-label">地址称呼</view>
         <view class="input-wrap">
           <input class="plain-input" placeholder="如：家 / 父母家" maxlength="8" value="{{form.tag}}" data-field="tag" bindinput="onFormInput" />

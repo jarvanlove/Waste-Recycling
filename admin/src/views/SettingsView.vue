@@ -8,9 +8,22 @@ function showNotice(type: "success" | "warn" | "error", text: string) {
 function closeNotice() {
   notice.value = null;
 }
-/* 分区锚点快捷跳转 */
-function jumpTo(id: string) {
-  document.getElementById(id)?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+/* 分区 Tab 切换：点哪个只展示哪个面板（键盘左右方向键可在 Tab 间移动） */
+type SettingsTabKey = "site" | "cat" | "llm";
+const activeTab = ref<SettingsTabKey>("site");
+function selectTab(key: SettingsTabKey) {
+  activeTab.value = key;
+}
+function onTabKeydown(e: KeyboardEvent, idx: number) {
+  const order: SettingsTabKey[] = ["site", "cat", "llm"];
+  let next = -1;
+  if (e.key === "ArrowRight") next = (idx + 1) % order.length;
+  else if (e.key === "ArrowLeft") next = (idx + order.length - 1) % order.length;
+  if (next >= 0) {
+    e.preventDefault();
+    selectTab(order[next]);
+    document.getElementById(`tab-${order[next]}`)?.focus();
+  }
 }
 import {
   createCategory,
@@ -458,10 +471,10 @@ onMounted(() => {
     </div>
 
     <div class="settings-body">
-      <div class="anchor-chips" role="group" aria-label="分区快捷跳转">
-        <button type="button" class="anchor-chip" data-test="anchor-site" @click="jumpTo('sec-site')">站点信息</button>
-        <button type="button" class="anchor-chip" data-test="anchor-cat" @click="jumpTo('sec-cat')">品类管理</button>
-        <button type="button" class="anchor-chip" data-test="anchor-llm" @click="jumpTo('sec-llm')">引擎配置</button>
+      <div class="settings-tabs" role="tablist" aria-label="设置分区">
+        <button type="button" role="tab" id="tab-site" class="settings-tab" :class="{ on: activeTab === 'site' }" :aria-selected="activeTab === 'site'" aria-controls="sec-site" data-test="tab-site" @click="selectTab('site')" @keydown="onTabKeydown($event, 0)">站点信息</button>
+        <button type="button" role="tab" id="tab-cat" class="settings-tab" :class="{ on: activeTab === 'cat' }" :aria-selected="activeTab === 'cat'" aria-controls="sec-cat" data-test="tab-cat" @click="selectTab('cat')" @keydown="onTabKeydown($event, 1)">品类管理</button>
+        <button type="button" role="tab" id="tab-llm" class="settings-tab" :class="{ on: activeTab === 'llm' }" :aria-selected="activeTab === 'llm'" aria-controls="sec-llm" data-test="tab-llm" @click="selectTab('llm')" @keydown="onTabKeydown($event, 2)">引擎配置</button>
       </div>
 
       <div v-if="notice" class="settings-notice" :class="'is-' + notice.type" role="status" data-test="settings-notice">
@@ -470,9 +483,9 @@ onMounted(() => {
       </div>
 
       <!-- 站点信息（原型「站长账号」按裁定改造：单例四字段表单） -->
-      <section id="sec-site" class="settings-card d-card" data-test="sec-site">
+      <section id="sec-site" v-show="activeTab === 'site'" role="tabpanel" aria-labelledby="tab-site" class="settings-card d-card" data-test="sec-site">
         <div class="card-head">站点信息</div>
-        <div class="site-form">
+        <div class="site-form site-grid">
           <label class="site-row">
             <span class="site-label">站点名称</span>
             <input v-model="site.name" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="仓笑" />
@@ -481,16 +494,20 @@ onMounted(() => {
             <span class="site-label">营业时间</span>
             <input v-model="site.hours" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="周一至周日 8:30–19:30" />
           </label>
-          <label class="site-row">
-            <span class="site-label">站点地址</span>
-            <input v-model="site.addr" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="填写门店详细地址（保存后小程序与登录页同步显示）" />
-          </label>
           <div class="site-field-block">
             <label class="site-row">
-              <span class="site-label">联系电话</span>
-              <input v-model="site.phone" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="选填，如 027-86881234 或手机号" />
+              <span class="site-label">站点地址</span>
+              <input v-model="site.addr" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="填写门店详细地址（保存后小程序与登录页同步显示）" />
             </label>
-            <div class="field-help phone-hint">填后小程序端可一键拨打，请填写有效座机或 11 位手机号</div>
+          </div>
+          <div class="site-field-block">
+            <label class="site-row phone-row">
+              <span class="site-label">联系电话</span>
+              <div class="site-input-wrap">
+                <input v-model="site.phone" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="选填，如 027-86881234 或手机号" />
+                <div class="field-help phone-hint">填后小程序端可一键拨打，请填写有效座机或 11 位手机号</div>
+              </div>
+            </label>
           </div>
           <div class="site-actions">
             <button class="btn-save" :disabled="!siteLoaded || siteSaving" @click="onSaveSite">
@@ -502,7 +519,7 @@ onMounted(() => {
       </section>
 
       <!-- 品类管理（大类分组 + modeTag + 添加品类；系统内置品类只读） -->
-      <section id="sec-cat" class="settings-card d-card" data-test="sec-cat">
+      <section id="sec-cat" v-show="activeTab === 'cat'" role="tabpanel" aria-labelledby="tab-cat" class="settings-card d-card" data-test="sec-cat">
         <div class="card-head">品类管理</div>
         <div v-if="catLoadError" class="state">品类加载失败，请确认后端已启动</div>
         <div v-else class="cat-table">
@@ -545,7 +562,7 @@ onMounted(() => {
       </section>
 
       <!-- 问一问引擎（0.13.0：主用供应商选定后另一家自动为备；key 在服务器 .env） -->
-      <section id="sec-llm" class="settings-card d-card" data-test="sec-llm">
+      <section id="sec-llm" v-show="activeTab === 'llm'" role="tabpanel" aria-labelledby="tab-llm" class="settings-card d-card" data-test="sec-llm">
         <div class="card-head">问一问引擎</div>
         <div v-if="llmLoadError" class="state">{{ llmLoadError }}</div>
         <div v-else-if="llm" class="site-form">
@@ -834,18 +851,28 @@ onMounted(() => {
 .settings-card { padding: 16px 18px; scroll-margin-top: 12px; }
 .card-head { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
 
-.anchor-chips { display: flex; gap: 8px; flex-wrap: wrap; }
-.anchor-chip {
-  min-height: 36px;
-  padding: 0 16px;
-  border-radius: var(--r-pill);
-  border: 1px solid var(--line);
-  background: #fff;
-  color: var(--ink-2);
-  font-size: 13px;
-  cursor: pointer;
+.settings-tabs {
+  display: inline-flex; align-self: flex-start; gap: 4px; flex-wrap: wrap;
+  background: var(--surface-soft); border: 1px solid var(--line-soft);
+  border-radius: 12px; padding: 4px;
 }
-.anchor-chip:hover { border-color: var(--pine); color: var(--pine); }
+.settings-tab {
+  min-height: 40px; padding: 0 24px; border-radius: 9px;
+  border: 1px solid transparent; background: transparent;
+  color: var(--ink-2); font-size: 14px; font-weight: 500; cursor: pointer;
+}
+.settings-tab:hover { color: var(--pine); }
+.settings-tab.on {
+  background: #ffffff; color: var(--pine); font-weight: 700;
+  border-color: var(--line-soft); box-shadow: 0 2px 6px rgba(26, 26, 24, 0.06);
+}
+.settings-tab:focus-visible { outline: 2px solid var(--pine); outline-offset: -2px; }
+.site-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 28px; }
+.site-grid .site-field-block,
+.site-grid .site-actions { grid-column: 1 / -1; }
+@media (max-width: 900px) {
+  .site-grid { grid-template-columns: minmax(0, 1fr); }
+}
 
 .settings-notice {
   display: flex;
@@ -979,7 +1006,11 @@ onMounted(() => {
 
 .field-help { font-size: 12px; color: var(--ink-3); line-height: 1.5; }
 .model-help { margin: -4px 0 8px 96px; }
-.phone-hint { padding-bottom: 8px; }
+.phone-hint { margin-top: 6px; padding-bottom: 2px; }
+.site-input-wrap { flex: 1; min-width: 0; }
+.site-input-wrap .site-input { width: 100%; flex: none; box-sizing: border-box; }
+.phone-row { align-items: flex-start; }
+.phone-row .site-label { line-height: 38px; }
 .label-nowrap { width: 104px; white-space: nowrap; }
 .mini-btn.llm-refresh-btn { height: 44px; padding: 0 20px; font-size: 14px; border-radius: var(--radius-control); border-color: var(--line); color: var(--ink); background: #fff; letter-spacing: 0.04em; }
 
@@ -1531,6 +1562,7 @@ onMounted(() => {
   .c-op { width: auto; margin-left: auto; }
   .site-row { flex-wrap: wrap; gap: 6px 10px; padding: 8px 0; }
   .site-label { width: 100%; }
+  .phone-row .site-label { line-height: 1.4; }
   .site-label.label-nowrap { width: 100%; }
   .site-input { width: 100%; flex: none; min-width: 0; }
   .chip-row, .model-help { margin-left: 0; }

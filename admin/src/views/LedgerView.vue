@@ -5,6 +5,7 @@ import {
   type Ledger, type LedgerKind, type LedgerQuery,
 } from "../api/ledger";
 import { fetchCategoryList, type CategoryItem } from "../api/categories";
+import DatePicker from "../components/DatePicker.vue";
 
 const ledger = ref<Ledger | null>(null);
 const errorMsg = ref("");
@@ -425,14 +426,13 @@ async function submitSale() {
     <div class="d-topbar">
       <div>
         <div class="d-title">流水账</div>
-        <div class="d-sub">收购支出、卖货收入、赊账与还款一目了然</div>
+        <div class="d-sub">收购支出、卖货收入、赊账与还款一目了然（{{ dateNote }}）</div>
       </div>
       <div class="head-right">
         <button class="d-btn d-btn-o export-btn" :disabled="exporting" @click="onExport">
           {{ exporting ? "导出中…" : exportCapped ? "导出最近 5000 条" : "导出 CSV" }}
         </button>
         <button class="d-btn d-btn-p sale-open-btn" @click="openSale">记一笔卖货</button>
-        <span class="module-note">{{ dateNote }}</span>
       </div>
     </div>
 
@@ -507,9 +507,9 @@ async function submitSale() {
         <div class="filter-group">
           <span class="filter-group-label" id="custom-range-label">自定义</span>
           <div class="date-inputs">
-            <input v-model="dateFrom" class="date-input" type="text" placeholder="开始 YYYY-MM-DD" aria-label="开始日期" aria-labelledby="custom-range-label" @keyup.enter="applyCustomRange" />
-            <span class="date-sep">—</span>
-            <input v-model="dateTo" class="date-input" type="text" placeholder="结束 YYYY-MM-DD" aria-label="结束日期" aria-labelledby="custom-range-label" @keyup.enter="applyCustomRange" />
+            <DatePicker v-model="dateFrom" placeholder="开始日期" aria-label="开始日期" aria-labelledby="custom-range-label" @change="applyCustomRange" />
+            <span class="date-sep">至</span>
+            <DatePicker v-model="dateTo" align="right" placeholder="结束日期" aria-label="结束日期" aria-labelledby="custom-range-label" @change="applyCustomRange" />
             <button type="button" class="filter-apply" @click="applyCustomRange">查询</button>
           </div>
         </div>
@@ -720,10 +720,7 @@ async function submitSale() {
   flex-wrap: wrap;
 }
 
-.module-note {
-  font-size: 13px;
-  color: var(--ink-3);
-}
+.head-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; flex-wrap: wrap; }
 
 .error-line {
   margin-top: 14px;
@@ -753,7 +750,6 @@ async function submitSale() {
 
 .export-btn:focus-visible,
 .seg-btn:focus-visible,
-.date-input:focus-visible,
 .filter-apply:focus-visible,
 .pager-btn:focus-visible {
   outline: 2px solid var(--pine, #2f5d3a);
@@ -809,21 +805,12 @@ async function submitSale() {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-.date-input {
-  width: 128px;
-  border: 1px solid var(--line, #d5d4cc);
-  border-radius: 8px;
-  background: var(--surface-soft, #f6f6f2);
-  color: var(--ink, #1a1a18);
-  font-size: 12px;
-  font-family: inherit;
-  padding: 6px 8px;
+  white-space: nowrap;
 }
 
 .date-sep {
-  color: var(--ink-soft, #55534c);
+  color: var(--ink-3, #55534c);
+  font-size: 12px;
 }
 
 .filter-apply,
@@ -875,9 +862,6 @@ async function submitSale() {
 }
 
 @media (max-width: 640px) {
-  .date-input {
-    width: 112px;
-  }
   .filter-bar {
     gap: 10px;
   }

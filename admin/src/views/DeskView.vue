@@ -171,7 +171,7 @@ const mixedHasInput = computed(() => Number(mixedWeight.value) > 0 && mixedAmoun
 const topSub = computed(() =>
   mode.value === "mixed"
     ? "整包估重谈一口价，入账后可在「库存 → 混装批次」拆包分拣"
-    : `今日价 · ${dateNote}，结算按称重当日价目，称重后点「确认付款」付款给居民`,
+    : `今日已结 ${summary.value?.count ?? 0} 单 · 已付 ¥${fmt(summary.value?.total ?? "0")}（按 ${dateNote} 价目结算）`,
 );
 
 const REMARK_REASONS = ["凑整抹零", "杂质偏多", "老主顾价"];
@@ -677,42 +677,58 @@ const fmtPrice = (v: string | number) => {
         <div class="weigh-stack">
         <!-- 中：称重 -->
           <div class="weigh-col d-card">
-          <div class="sel-name">
-            {{ selected?.category_name ?? "—" }}（{{ isPiece ? "按件计" : "按重计" }}）
+          <div class="sel-head-row">
+            <div class="sel-title-wrap">
+              <span class="sel-title">{{ selected?.category_name ?? "—" }}</span>
+              <span class="u-badge u-badge-pine sel-badge">{{ isPiece ? "按件计" : "按重计" }} · {{ selected?.unit ?? "kg" }}</span>
+            </div>
+            <span class="sel-today-price">今日单价 ¥{{ selected ? fmt(selected.unit_price) : "0.00" }}/{{ selected?.unit ?? "" }}</span>
           </div>
-          <div class="big-input-row">
-            <input
-              ref="qtyInput"
-              v-model="qty"
-              class="big-input"
-              type="text"
-              inputmode="decimal"
-              placeholder="0"
-              aria-label="称重重量"
-              :disabled="editLocked"
-              @keydown.enter="addLine"
-            />
-            <span class="big-unit">{{ selected?.unit ?? "kg" }}</span>
+          <div class="big-input-box">
+            <div class="big-input-tip-row">
+              <span>实际{{ isPiece ? "数量" : "称重" }}输入</span>
+              <span class="input-enter-tip">Enter 加入明细</span>
+            </div>
+            <div class="big-input-row">
+              <input
+                ref="qtyInput"
+                v-model="qty"
+                class="big-input"
+                type="text"
+                inputmode="decimal"
+                placeholder="0"
+                aria-label="称重重量"
+                :disabled="editLocked"
+                @keydown.enter="addLine"
+              />
+              <span class="big-unit">{{ selected?.unit ?? "kg" }}</span>
+            </div>
           </div>
-          <div class="step-row">
-            <template v-if="isPiece">
-              <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="applyStep(-1)">-1</button>
-              <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="applyStep(1)">+1</button>
-            </template>
-            <template v-else>
-              <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="applyStep(-0.5)">-0.5</button>
-              <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="applyStep(0.5)">+0.5</button>
-            </template>
-            <span class="step-hint">{{ isPiece ? "按件整数步进" : "公斤步进微调" }}</span>
+          <div class="step-price-row">
+            <div class="step-row">
+              <template v-if="isPiece">
+                <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="applyStep(-1)">-1</button>
+                <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="applyStep(1)">+1</button>
+              </template>
+              <template v-else>
+                <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="applyStep(-1)">-1</button>
+                <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="applyStep(-0.5)">-0.5</button>
+                <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="applyStep(0.5)">+0.5</button>
+                <button type="button" class="step-btn d-btn d-btn-o" :disabled="editLocked" @click="applyStep(1)">+1</button>
+              </template>
+            </div>
+            <div class="price-row price-inline">
+              <span>单价 ¥</span>
+              <input v-model="priceEdit" class="price-input" type="text" inputmode="decimal" :placeholder="selected ? fmt(selected.unit_price) : ''" aria-label="手改单价" :disabled="editLocked" @keydown.enter="addLine" />
+            </div>
           </div>
-          <div class="price-row">
-            <span>今日单价 ¥</span>
-            <input v-model="priceEdit" class="price-input" type="text" inputmode="decimal" :placeholder="selected ? fmt(selected.unit_price) : ''" aria-label="手改单价" :disabled="editLocked" @keydown.enter="addLine" />
-            <span>/ {{ selected?.unit ?? "" }}（可手改）</span>
+          <div class="amount-action-row">
+            <div class="amount-block">
+              <div class="amount-label">本行金额</div>
+              <div class="amount">¥{{ lineAmount }}</div>
+            </div>
+            <button class="add-btn d-btn d-btn-p" :disabled="editLocked || !selected" @click="addLine">加入明细</button>
           </div>
-          <div class="amount-label">本行金额</div>
-          <span class="amount">¥{{ lineAmount }}</span>
-          <button class="add-btn d-btn d-btn-p" :disabled="editLocked || !selected" @click="addLine">加入明细</button>
           <div v-if="msg" class="desk-msg u-banner-err" role="alert">{{ msg }}</div>
         </div>
 
@@ -882,12 +898,8 @@ const fmtPrice = (v: string | number) => {
                 {{ paying ? "入账中…" : (payMethod === 'credit' ? '确认赊账挂账' : '确认付款') }}
               </button>
               <div v-if="paying" class="pay-progress"><div class="pay-progress-bar"></div></div>
+              <div class="pay-foot-note">确认即付款入账 · 完成后可打印 80mm 小票</div>
             </template>
-
-            <div class="summary">
-              <span>今日摘要：已付 <span class="summary-num">{{ summary?.count ?? 0 }}</span> 单</span>
-              <span>已付 <span class="summary-num">¥ {{ fmt(summary?.total ?? "0") }}</span></span>
-            </div>
           </div>
         </div>
       </div>
@@ -1280,8 +1292,8 @@ const fmtPrice = (v: string | number) => {
 
 .cols {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr) 380px;
-  gap: 18px;
+  grid-template-columns: 252px minmax(0, 1fr) 390px;
+  gap: 16px;
   padding: 0 24px;
   align-items: start;
 }
@@ -1293,11 +1305,11 @@ const fmtPrice = (v: string | number) => {
 .cat-search-wrap { width: 100%; box-sizing: border-box; }
 .cat-search { font-size: 13px; }
 .cat-empty { padding: 16px 0; font-size: 13px; color: var(--ink-3); }
-.cat-group-label { font-size: 12px; color: var(--ink-3); font-weight: 600; padding: 12px 0 6px; }
+.cat-group-label { font-size: 12px; color: var(--ink-3); font-weight: 600; padding: 10px 0 4px; }
 
 .cat-item {
   display: flex; align-items: center; justify-content: space-between;
-  width: 100%; min-height: 42px; padding: 6px 10px; margin-bottom: 4px;
+  width: 100%; min-height: 38px; padding: 5px 10px; margin-bottom: 2px;
   border: 1px solid transparent; border-radius: 9px; background: transparent;
   color: var(--ink); font-size: 14px; cursor: pointer; text-align: left;
 }
@@ -1307,31 +1319,47 @@ const fmtPrice = (v: string | number) => {
 .cat-item-price { font-size: 13px; font-variant-numeric: tabular-nums; color: inherit; }
 
 .sel-name { font-size: 15px; font-weight: 600; color: var(--ink-2); }
-.big-input-row {
-  display: flex; align-items: baseline; gap: 10px;
-  margin-top: 10px; border: 1px solid var(--line); border-radius: 12px;
-  background: var(--surface-soft); padding: 8px 14px;
+.sel-head-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.sel-title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.sel-title { font-size: 18px; font-weight: 700; color: var(--ink); }
+.sel-badge { font-size: 12px; font-weight: 500; }
+.sel-today-price { font-size: 13px; color: var(--pine); font-weight: 600; font-variant-numeric: tabular-nums; }
+.big-input-box {
+  margin-top: 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface-soft); padding: 10px 14px 6px;
 }
-.big-input-row:focus-within { background: #fff; border-color: var(--pine); box-shadow: 0 0 0 3px rgba(47, 93, 58, 0.12); }
+.big-input-box:focus-within { background: #fff; border-color: var(--pine); box-shadow: 0 0 0 3px rgba(47, 93, 58, 0.12); }
+.big-input-tip-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--ink-3); }
+.input-enter-tip { color: var(--pine); font-weight: 500; }
+.big-input-row {
+  display: flex; align-items: baseline; gap: 10px; margin-top: 2px;
+}
 .big-input {
   flex: 1; min-width: 0; border: none; background: transparent;
   font-family: var(--font-serif, "Noto Serif SC", serif);
-  font-size: 54px; font-weight: 700; color: var(--ink); outline: none;
+  font-size: 48px; font-weight: 700; color: var(--ink); outline: none;
   font-variant-numeric: tabular-nums;
 }
-.big-unit { font-size: 18px; color: var(--ink-2); flex-shrink: 0; }
-.step-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
-.step-btn { min-height: 36px; height: 36px; padding: 0 16px; }
+.big-unit { font-size: 17px; color: var(--ink-2); flex-shrink: 0; }
+.step-price-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.step-row { display: flex; align-items: center; gap: 6px; margin-top: 0; flex-wrap: wrap; }
+.step-btn { min-height: 36px; height: 36px; min-width: 46px; padding: 0 10px; }
 .step-hint { font-size: 12px; color: var(--ink-3); }
-.price-row { display: flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 14px; color: var(--ink-2); flex-wrap: wrap; }
+.price-row { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 13px; color: var(--ink-2); flex-wrap: wrap; }
+.price-inline { margin-top: 0; white-space: nowrap; }
 .price-input {
-  width: 92px; border: 1px solid var(--line); border-radius: 8px; background: #fff;
-  font-size: 16px; color: var(--ink); text-align: center; padding: 6px 8px; outline: none;
+  width: 84px; border: 1px solid var(--line); border-radius: 8px; background: #fff;
+  font-size: 15px; color: var(--ink); text-align: center; padding: 6px 8px; outline: none;
 }
 .price-input:focus { border-color: var(--pine); }
-.amount-label { font-size: 12px; color: var(--ink-3); margin-top: 22px; }
-.amount { display: block; font-family: var(--font-serif, "Noto Serif SC", serif); font-size: 56px; font-weight: 700; color: var(--pine); line-height: 1.15; margin-top: 4px; font-variant-numeric: tabular-nums; }
-.add-btn { margin-top: 18px; width: 100%; }
+.amount-action-row {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
+  margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-soft);
+}
+.amount-label { font-size: 12px; color: var(--ink-3); margin-top: 0; }
+.amount { display: block; font-family: var(--font-serif, "Noto Serif SC", serif); font-size: 38px; font-weight: 700; color: var(--pine); line-height: 1.15; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.add-btn { margin-top: 0; width: auto; min-width: 132px; height: 44px; padding: 0 20px; flex-shrink: 0; }
+.pay-foot-note { margin-top: 8px; font-size: 12px; color: var(--ink-3); text-align: center; }
 .desk-msg { margin-top: 12px; font-size: 13px; }
 
 .cust-card { position: relative; }
@@ -1431,7 +1459,7 @@ const fmtPrice = (v: string | number) => {
 .mob-weigh .amount { font-size: 44px; }
 .mob-line-amt { margin-left: auto; font-size: 15px; font-weight: 700; color: var(--pine); }
 .mob-weigh .step-btn { min-height: 44px; height: 44px; min-width: 56px; }
-.mob-weigh .add-btn { margin-top: 12px; }
+.mob-weigh .add-btn { margin-top: 12px; width: 100%; }
 .mob-cust { padding: 12px 14px; margin-bottom: 10px; }
 .mob-bill-sheet { padding: 14px; margin-bottom: 10px; }
 .mob-pay-bar {

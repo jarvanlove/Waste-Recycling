@@ -1,28 +1,30 @@
 {
   "schema_version": 1,
-  "task_id": "20261223T172344-ux-0-26-0-87d902ef",
-  "task": "全量修复管理端与小程序端 UX/排版/视觉/交互清单问题并清理开发库测试残留数据（0.26.0）",
+  "task_id": "20261224T133156-tab-golden-7606dc9c",
+  "task": "修复小程序上门收/送到站页面与地址编辑按钮布局，管理端称重台/欠款空态/设置Tab切换/流水自绘日历，并逐页按 Golden 核验布局",
   "intent": "code_change",
   "status": "investigating",
   "risk": {
     "level": "P2",
-    "reasons": [],
-    "confirmed_by": null
+    "reasons": [
+      "normal local engineering change"
+    ],
+    "source": "deterministic-rule",
+    "confirmed_by": null,
+    "confirmed_at": null
   },
   "baseline": {
     "is_git_repository": true,
     "branch": "feat/0.25.0-business-loop",
-    "head": "4ed6abbc4fd0aa6e4f938ee432c957c411a573df",
+    "head": "8eec438daa303b997a62fe0475354c057aac61c6",
     "tracked_modified": [
-      "admin/src/views/SettingsView.vue",
       "miniprogram/config.js"
     ],
     "untracked": [],
     "path_hashes": {
-      "admin/src/views/SettingsView.vue": "497b01e1f434260065d9b1a6c04bb02f9c4f5c67aea7d93b8910a81282769c08",
       "miniprogram/config.js": "c3e8380e5d3aef49aac39a7a13c6df6efc6b53955e1e8a643d8255599e73efbc"
     },
-    "captured_at": "2026-12-23T17:23:44+08:00"
+    "captured_at": "2026-12-24T13:31:56+08:00"
   },
   "acceptance": [],
   "scope": {
@@ -44,7 +46,7 @@
       "stable_key": "initial-project-snapshot",
       "summary": "Initial project snapshot: 8 governed control files are present.",
       "evidence_refs": [
-        "git:4ed6abbc4fd0aa6e4f938ee432c957c411a573df",
+        "git:8eec438daa303b997a62fe0475354c057aac61c6",
         "control:PRODUCT_SPEC.md",
         "control:ARCHITECTURE.md",
         "control:TASKS.md",
@@ -58,17 +60,17 @@
     }
   ],
   "timestamps": {
-    "created_at": "2026-12-23T17:23:44+08:00",
-    "updated_at": "2026-12-23T17:23:53+08:00",
-    "status_changed_at": "2026-12-23T17:23:44+08:00"
+    "created_at": "2026-12-24T13:31:56+08:00",
+    "updated_at": "2026-12-24T13:31:58+08:00",
+    "status_changed_at": "2026-12-24T13:31:56+08:00"
   },
   "history": [
     {
       "from": "detected",
       "to": "investigating",
       "reason": "task detected",
-      "at": "2026-12-23T17:23:44+08:00"
+      "at": "2026-12-24T13:31:56+08:00"
     }
   ],
-  "context_receipt": "C:\\Work\\note\\CursorWorkSpace\\Waste-Recycling\\.obsidiantowiki\\context-receipts\\20261223T172344-ux-0-26-0-87d902ef.json"
+  "context_receipt": "C:\\Work\\note\\CursorWorkSpace\\Waste-Recycling\\.obsidiantowiki\\context-receipts\\20261224T133156-tab-golden-7606dc9c.json"
 }

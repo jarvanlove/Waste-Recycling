@@ -6,9 +6,10 @@
         <image class="ic-sm" src="{{mode === 'home' ? icons.navWhite : icons.nav}}" mode="aspectFit" /> 上门收
       </view>
       <view class="seg-item {{mode === 'station' ? 'seg-on' : ''}}" data-mode="station" bindtap="onMode">
-        <image class="ic-sm" src="{{mode === 'station' ? icons.navWhite : icons.scale}}" mode="aspectFit" /> 送到站
+        <image class="ic-sm" src="{{mode === 'station' ? icons.scaleWhite : icons.scale}}" mode="aspectFit" /> 送到站
       </view>
     </view>
+    <view class="mode-hint">{{mode === 'station' ? '送到站：看清站点地址与营业时间，拉到站称重结算（也可先电话确认）' : '上门收：填好上门地址与时段，师傅按约上门称重、现场结算'}}</view>
 
     <view class="pill-row">
       <text
@@ -75,26 +76,46 @@
 
   <!-- 第 2 步：确认预约 / 到站信息 -->
   <view wx:else class="body step2">
-    <!-- 送回站方式：站点卡 -->
-    <view wx:if="{{mode === 'station'}}" class="m-card st-card">
-      <view class="card-h"><text class="card-title">送到站　{{site.name}}</text><text class="badge badge-p">到店报码核对</text></view>
-      <view class="st-addr-line">地址：{{site.addr}}</view>
-      <view class="st-addr-line">营业时间：{{site.hours}}</view>
-      <view class="st-addr-line" user-select="true">站长电话：{{site.phone || '暂未填写'}}</view>
-      <view class="st-actions">
-        <view class="btn btn-s st-action-btn" bindtap="onCallSite">拨打电话</view>
-        <view class="btn btn-o st-action-btn" bindtap="onNavSite">导航 / 复制地址</view>
+    <view class="step2-bar">
+      <view class="back-step" bindtap="onBackStep">‹ 上一步改选品（已选 {{pickedCount}} 项）</view>
+      <view class="mode-switch-mini">
+        <view class="msm-item {{mode === 'home' ? 'msm-on' : ''}}" data-mode="home" bindtap="onMode">上门收</view>
+        <view class="msm-item {{mode === 'station' ? 'msm-on' : ''}}" data-mode="station" bindtap="onMode">送到站</view>
       </view>
-      <view wx:if="{{hint}}" class="hint-line">{{hint}}</view>
-      <view class="st-tip">到站后向站长报 6 位核销码或手机尾号即可称重结算</view>
-      <view class="field-label">联系电话（选填）</view>
-      <view class="input-wrap {{errorField === 'contact_phone' ? 'field-err' : ''}}">
-        <image class="ic-sm" src="{{icons.phone}}" mode="aspectFit" />
-        <input class="plain-input" type="number" maxlength="11" placeholder="方便站长必要时联系您" value="{{contact_phone}}" bindinput="onPhoneInput" />
-      </view>
-      <view class="field-label">备注给站长（选填）</view>
-      <textarea class="remark-input" maxlength="200" placeholder="如：有几台旧风扇一起带过去" value="{{remark}}" bindinput="onRemarkInput" />
     </view>
+
+    <!-- 送回站方式：站点卡 -->
+    <block wx:if="{{mode === 'station'}}">
+      <view class="m-card st-card">
+        <view class="card-h"><text class="card-title">送到站　{{site.name}}</text><text class="badge badge-p">到店报码核对</text></view>
+        <view wx:if="{{site.addr}}" class="st-addr-line">地址：{{site.addr}}</view>
+        <view wx:else class="st-addr-miss">站点详细地址暂未填写，可先拨打电话或联系站长确认位置</view>
+        <view class="st-addr-line">营业时间：{{site.hours}}</view>
+        <view class="st-addr-line" user-select="true">站长电话：{{site.phone || '暂未填写'}}</view>
+        <view class="st-actions">
+          <view class="btn btn-s st-action-btn" bindtap="onCallSite">拨打电话</view>
+          <view class="btn btn-o st-action-btn" bindtap="onNavSite">导航 / 复制地址</view>
+        </view>
+        <view wx:if="{{hint}}" class="hint-line">{{hint}}</view>
+        <view class="st-tip">到站后向站长报 6 位核销码或手机尾号即可称重结算</view>
+      </view>
+
+      <view class="m-card form-card">
+        <view class="card-h"><text class="card-title">联系与备注</text><text class="card-sub">选填</text></view>
+        <view class="field-label">联系电话</view>
+        <view class="input-wrap {{errorField === 'contact_phone' ? 'field-err' : ''}}">
+          <image class="ic-sm" src="{{icons.phone}}" mode="aspectFit" />
+          <input class="plain-input" type="number" maxlength="11" placeholder="方便站长必要时联系您（11 位手机号）" value="{{contact_phone}}" bindinput="onPhoneInput" />
+        </view>
+        <view class="field-label">备注给站长</view>
+        <textarea class="remark-input" maxlength="200" placeholder="如：有几台旧风扇一起带过去" value="{{remark}}" bindinput="onRemarkInput" />
+      </view>
+
+      <view class="shield-note">
+        <image class="ic-sm" src="{{icons.shield}}" mode="aspectFit" />
+        <text>已选 {{pickedCount}} 项品类，到站后按实际称重与当日价结算</text>
+      </view>
+    </block>
 
     <!-- 上门收方式：地址 + 时段 -->
     <block wx:else>
@@ -225,11 +246,11 @@
         <view class="foot-sum">已选 {{pickedCount}} 项　<text class="muted">{{total === "0.00" ? "填估重算价" : "预估"}}</text></view>
         <view class="serif foot-total">¥{{total}}</view>
       </view>
-      <view class="btn btn-p next-btn {{!canSubmit ? 'btn-dim' : ''}}" bindtap="onNext">下一步：填预约 ›</view>
+      <view class="btn btn-p next-btn {{!canSubmit ? 'btn-dim' : ''}}" bindtap="onNext">{{mode === 'station' ? '下一步：到站信息 ›' : '下一步：预约上门 ›'}}</view>
     </view>
     <view wx:else class="foot-row">
       <view class="foot-info">
-        <view class="foot-sum muted">预估合计</view>
+        <view class="foot-sum muted">{{mode === 'station' ? '预估（到站实称）' : '预估合计'}}</view>
         <view class="serif foot-total">¥{{total}}</view>
       </view>
       <view class="btn btn-p next-btn {{submitting ? 'btn-dim' : ''}}" bindtap="onSubmit">{{submitting ? "提交中…" : (mode === 'home' ? '提交预约' : '提交到站单')}}</view>

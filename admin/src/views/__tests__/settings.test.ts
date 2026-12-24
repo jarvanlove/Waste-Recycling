@@ -214,20 +214,28 @@ describe("SettingsView", () => {
     expect(sysRow.findAll("button").length).toBe(0);
   });
 
-  it("站点信息区块在品类管理上方且提供分区锚点跳转", async () => {
+  it("设置分区为真实 Tab 切换：点哪个只展示哪个面板", async () => {
     const wrapper = mountView();
     await flushPromises();
-    // 三个分区卡片按 站点信息 -> 品类管理 -> 引擎配置 顺序渲染
-    const sectionIds = wrapper.findAll("section.settings-card").map((s) => s.attributes("id"));
-    expect(sectionIds).toEqual(["sec-site", "sec-cat", "sec-llm"]);
-    expect(wrapper.find("[data-test='anchor-site']").exists()).toBe(true);
-    expect(wrapper.find("[data-test='anchor-cat']").exists()).toBe(true);
-    expect(wrapper.find("[data-test='anchor-llm']").exists()).toBe(true);
-    expect(wrapper.find("#sec-site.settings-card").exists()).toBe(true);
-    expect(wrapper.find("#sec-cat.settings-card").exists()).toBe(true);
-    expect(wrapper.find("#sec-llm.settings-card").exists()).toBe(true);
-    // 点击锚点不抛错（jsdom 无 scrollIntoView，走可选链保护）
-    await wrapper.find("[data-test='anchor-llm']").trigger("click");
+    const disp = (sel: string) => (wrapper.find(sel).element as HTMLElement).style.display;
+    // 默认只显示站点信息面板
+    expect(disp("#sec-site")).not.toBe("none");
+    expect(disp("#sec-cat")).toBe("none");
+    expect(disp("#sec-llm")).toBe("none");
+    expect(wrapper.find("[data-test='tab-site']").attributes("aria-selected")).toBe("true");
+
+    // 切到品类管理：只显示品类面板
+    await wrapper.find("[data-test='tab-cat']").trigger("click");
+    expect(disp("#sec-site")).toBe("none");
+    expect(disp("#sec-cat")).not.toBe("none");
+    expect(disp("#sec-llm")).toBe("none");
+    expect(wrapper.find("[data-test='tab-cat']").attributes("aria-selected")).toBe("true");
+
+    // 切到引擎配置：只显示引擎面板
+    await wrapper.find("[data-test='tab-llm']").trigger("click");
+    expect(disp("#sec-site")).toBe("none");
+    expect(disp("#sec-cat")).toBe("none");
+    expect(disp("#sec-llm")).not.toBe("none");
   });
 
   it("页面内状态条可手动关闭", async () => {

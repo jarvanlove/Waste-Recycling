@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "query": "修复小程序上门收/送到站页面与地址编辑按钮布局，管理端称重台/欠款空态/设置Tab切换/流水自绘日历，并逐页按 Golden 核验布局",
+  "task_id": "20261224T133156-tab-golden-7606dc9c",
+  "contract": {
+    "task_id": "20261224T133156-tab-golden-7606dc9c",
+    "required_kinds": [
+      "current_control",
+      "active_decision",
+      "open_risk"
+    ],
+    "max_age_days": {
+      "active_decision": 180,
+      "open_risk": 30
+    },
+    "max_cards": 6,
+    "token_budget": 6000,
+    "missing_policy": "block_for_p1_p0"
+  },
+  "l0": {
+    "git_head": "8eec438daa303b997a62fe0475354c057aac61c6"
+  },
+  "l1_files": [
+    {
+      "path": "PRODUCT_SPEC.md",
+      "hash": "207962d8ba435004f06ba8f0d17f25dd075f9b83a918e7d11753bc56e49d5026",
+      "authority": "L1"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "hash": "42248b7c5a2764f032189f2632ae8adf67b779bf18cff79aef6a1f23a66c432e",
+      "authority": "L1"
+    },
+    {
+      "path": "TASKS.md",
+      "hash": "589923738c5ca5522a1791d875fb24e9c144e9e735a04c6bedc231e41903b451",
+      "authority": "L1"
+    }
+  ],
+  "project_memory": {
+    "path": "20_projects/active/waste-recycling/project.memory.md",
+    "hash": "3d194bf091c06300d593f9588f6205637ef0c6322851d74505ae18861241bb16",
+    "trust_state": "trusted"
+  },
+  "cards": [],
+  "missing": [
+    "active_decision",
+    "open_risk"
+  ],
+  "conflicts": [],
+  "status": "missing",
+  "context": "# OTW Context Pack\n- query: 修复小程序上门收/送到站页面与地址编辑按钮布局，管理端称重台/欠款空态/设置Tab切换/流水自绘日历，并逐页按 Golden 核验布局\n- status: missing\n- token_budget: 6000\n- L1 controls: PRODUCT_SPEC.md@207962d8ba43, ARCHITECTURE.md@42248b7c5a27, TASKS.md@589923738c5c\n- project_memory: 20_projects/active/waste-recycling/project.memory.md@3d194bf091c0 [trusted]\n- PRODUCT_SPEC.md: - 订单看板：管理员接单/取消（明示取消不发微信通知），卡片展示电话一键复制/`tel:` 拨打、备注、核销码与逾期置顶；支持自绘弹窗改期（日期+三档 listbox）与「历史订单」tab（状态/关键字/起止日期/分页/详情展开/带鉴权 CSV 导出）\n- ARCHITECTURE.md: - `scripts/db/temp_db.py` 是 verify/pytest 的唯一临时库入口：基于 `DATABASE_URL` 的连接信息在 `postgres` 管理库建库，执行 Alembic head 与品类种子，返回显式临时库 URL。\n- TASKS.md: - 用本机微信开发者工具 `C:\\Work\\application\\微信web开发者工具\\cli.bat` 自动做一轮小程序原生编译与平台兼容冒烟（canvas 2d 结算单导出、tabBar PNG、scroll-view/input、WXSS），修好问题后向用户交付「导入步骤 + `.env` 准备项 + 重点业务验收动线」一次测透材料。\n- project_memory excerpt: - 0.26.0 双端 UX 全量修复与开发库假数据清理已完成收口，等待用户本机浏览器（http://127.0.0.1:5173）与微信开发者工具实机验收。\n",
+  "budget": {
+    "limit": 6000,
+    "used": 437,
+    "max_cards": 6
+  },
+  "excluded": [],
+  "dropped": [],
+  "degradation": "missing",
+  "generated_at": "2026-12-24T05:31:58.822655+00:00",
+  "content_hash": "8b4db81d03f080c5fad755477879f6553e587d8c6b88cc3dcb14994edc263495"
+}

@@ -8,13 +8,14 @@ let pageConfig = null;
 globalThis.Page = (cfg) => { pageConfig = cfg; };
 let lastSwitchTab = "";
 const toasts = [];
+const navTitles = [];
 globalThis.wx = {
   getStorageSync: (k) => (k in storage ? storage[k] : ""),
   setStorageSync: (k, v) => { storage[k] = v; },
   removeStorageSync: (k) => { delete storage[k]; },
   pageScrollTo: () => {},
   showToast: (o) => toasts.push(o.title),
-  setNavigationBarTitle: () => {},
+  setNavigationBarTitle: (o) => navTitles.push(o.title),
   switchTab: (opts) => { lastSwitchTab = opts.url; },
   getClipboardData: (opts) => opts.success({ data: "王女士 阳光花园3栋2单元502室 138 5712 8890" }),
 };
@@ -187,3 +188,39 @@ const PRICE_BODY = {
 }
 
 console.log("OK: sell-booking 两步预约/报错/粘贴/提交断言通过");
+
+// --- 4. 上门收 vs 送到站入口区分、导航标题与上一步/第2步切换 ---
+{
+  navTitles.length = 0;
+  const pDoor = makePage();
+  pDoor.onLoad({ mode: "door" });
+  assert.equal(navTitles[navTitles.length - 1], "上门收", "door 入口导航标题为上门收");
+  const bDoor = pending.length;
+  pDoor.loadPrices();
+  pending[bDoor].resolve(PRICE_BODY);
+  await flush();
+  pDoor.onToggle({ currentTarget: { dataset: { id: 1 } } });
+  pDoor.onQtyInput({ currentTarget: { dataset: { id: 1 } }, detail: { value: "5" } });
+  pDoor.onNext();
+  assert.equal(pDoor.data.step, 2);
+  assert.equal(navTitles[navTitles.length - 1], "确认上门预约", "door 第2步标题");
+  pDoor.onMode({ currentTarget: { dataset: { mode: "station" } } });
+  assert.equal(pDoor.data.mode, "station", "第2步就地切换送到站");
+  assert.equal(navTitles[navTitles.length - 1], "确认送到站", "切到送到站后第2步标题同步");
+  pDoor.onBackStep();
+  assert.equal(pDoor.data.step, 1, "上一步回选品页");
+  assert.equal(navTitles[navTitles.length - 1], "送到站", "回退后标题随当前模式");
+  assert.ok(Object.keys(pDoor._picked).length > 0, "回退保留已勾选品类");
+
+  const pStation = makePage();
+  pStation.onLoad({ mode: "station" });
+  assert.equal(navTitles[navTitles.length - 1], "送到站", "station 入口导航标题为送到站");
+  const bSt = pending.length;
+  pStation.loadPrices();
+  pending[bSt].resolve(PRICE_BODY);
+  await flush();
+  pStation.onToggle({ currentTarget: { dataset: { id: 1 } } });
+  pStation.onQtyInput({ currentTarget: { dataset: { id: 1 } }, detail: { value: "6" } });
+  pStation.onNext();
+  assert.equal(navTitles[navTitles.length - 1], "确认送到站", "station 第2步标题");
+}

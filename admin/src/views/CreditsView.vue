@@ -196,65 +196,83 @@ async function onExport() {
 
       <div class="sum-row cr-sum">
         <div class="d-card sum-cell">
-          <div class="sum-label">当前挂账总额</div>
+          <div class="sum-info">
+            <div class="sum-label">当前挂账总额</div>
+            <div class="sum-sub">赊账未付累计净额</div>
+          </div>
           <div class="sum-value ochre">¥{{ list.total_balance }}</div>
-          <div class="sum-sub">赊账未付累计净额</div>
         </div>
         <div class="d-card sum-cell">
-          <div class="sum-label">有欠款客户</div>
+          <div class="sum-info">
+            <div class="sum-label">有欠款客户</div>
+            <div class="sum-sub">已结清客户自动移出列表</div>
+          </div>
           <div class="sum-value">{{ list.customer_count }} <span class="unit">人</span></div>
-          <div class="sum-sub">已结清客户自动移出列表</div>
         </div>
         <div class="d-card sum-cell">
-          <div class="sum-label">本月已收还款</div>
+          <div class="sum-info">
+            <div class="sum-label">本月已收还款</div>
+            <div class="sum-sub">计入现金净结余，不重复计收入</div>
+          </div>
           <div class="sum-value pine">¥{{ list.month_repaid || "0.00" }}</div>
-          <div class="sum-sub">计入现金净结余，不重复计收入</div>
         </div>
       </div>
 
-      <div class="cr-cols">
+      <!-- 0 欠款客户：统一一张空态引导卡，不再左右两张高度不齐的空卡 -->
+      <section v-if="!loading && list.customer_count === 0" class="d-card cr-empty-all" aria-label="暂无欠款客户引导">
+        <div class="cr-guide">
+          <div class="cr-guide-badge" aria-hidden="true">账</div>
+          <div class="cr-guide-title">暂无欠款客户</div>
+          <p class="cr-guide-text">欠款来自称重结算台选择「赊账挂账」结算后自动挂账。客户在称重台报手机号、结算时选「赊账挂账」，即在此生成往来账本并自动归集余额。</p>
+          <button type="button" class="d-btn d-btn-p cr-guide-btn" @click="router.push('/desk')">去称重结算台</button>
+        </div>
+      </section>
+
+      <div v-else class="cr-cols">
         <section class="d-card cr-left" aria-label="欠款客户列表">
           <div class="cr-card-head">
             <h2>欠款客户（按余额排序）</h2>
-          </div>
-          <div class="cr-search-wrap">
-            <UiIcon name="search" :size="15" />
-            <input
-              v-model="keyword"
-              type="text"
-              class="u-input cr-search"
-              placeholder="搜索姓名或手机号"
-              aria-label="搜索欠款客户"
-            />
+            <div class="cr-search-wrap">
+              <UiIcon name="search" :size="15" />
+              <input
+                v-model="keyword"
+                type="text"
+                class="u-input cr-search"
+                placeholder="搜姓名或手机号"
+                aria-label="搜索欠款客户"
+              />
+            </div>
           </div>
           <div v-if="loading" class="cr-empty">加载中…</div>
-          <div v-else-if="filteredItems.length === 0" class="cr-empty">暂无欠款客户</div>
-          <div v-else class="cr-list">
-            <button
-              v-for="c in filteredItems"
-              :key="c.customer_key"
-              type="button"
-              class="cr-cust"
-              :class="{ on: c.customer_key === selectedKey }"
-              :aria-pressed="c.customer_key === selectedKey"
-              @click="selectCustomer(c.customer_key)"
-            >
-              <div class="cr-cust-main">
-                <div class="cr-cust-name">{{ c.customer_name || "未留姓名" }}</div>
-                <div class="cr-cust-phone">{{ fmtPhone(c.phone) }} · 最近挂账 {{ fmtTime(c.last_debit_at) }}</div>
-              </div>
-              <div class="cr-cust-amt">¥{{ c.balance }}</div>
-            </button>
-          </div>
+          <template v-else-if="filteredItems.length === 0">
+            <div class="cr-empty">{{ keyword.trim() ? "没有匹配的欠款客户，换个姓名或手机号试试" : "暂无欠款客户" }}</div>
+          </template>
+          <template v-else>
+            <div class="cr-list-head" aria-hidden="true">
+              <span>客户 / 联系电话</span><span>欠款余额</span>
+            </div>
+            <div class="cr-list">
+              <button
+                v-for="c in filteredItems"
+                :key="c.customer_key"
+                type="button"
+                class="cr-cust"
+                :class="{ on: c.customer_key === selectedKey }"
+                :aria-pressed="c.customer_key === selectedKey"
+                @click="selectCustomer(c.customer_key)"
+              >
+                <div class="cr-cust-main">
+                  <div class="cr-cust-name">{{ c.customer_name || "未留姓名" }}</div>
+                  <div class="cr-cust-phone">{{ fmtPhone(c.phone) }} · 最近挂账 {{ fmtTime(c.last_debit_at) }}</div>
+                </div>
+                <div class="cr-cust-amt">¥{{ c.balance }}</div>
+              </button>
+            </div>
+          </template>
         </section>
 
-        <section class="d-card cr-right" aria-label="客户往来账本" :class="{ 'cr-right-empty': !detail && list.customer_count > 0 }">
-          <div v-if="list.customer_count === 0" class="cr-guide">
-            <div class="cr-guide-title">暂无欠款客户</div>
-            <p class="cr-guide-text">欠款来自称重结算台选择「赊账」结算后自动挂账。客户在称重台报手机号、结算时选「赊账」，即在此生成往来账本。</p>
-            <button type="button" class="d-btn d-btn-p cr-guide-btn" @click="router.push('/desk')">去称重结算台</button>
-          </div>
-          <template v-else-if="detail">
+        <section class="d-card cr-right" aria-label="客户往来账本" :class="{ 'cr-right-empty': !detail }">
+          <template v-if="detail">
             <div class="cr-ledger-head">
               <div>
                 <h2>{{ detail.customer_name || "欠款客户" }} 往来账本</h2>
@@ -349,19 +367,21 @@ async function onExport() {
 .cr-topbar .d-btn { display: inline-flex; align-items: center; gap: 6px; }
 .cr-body { padding: 18px 22px 32px; }
 .cr-banner { padding: 10px 14px; border-radius: var(--r-sm); margin-bottom: 12px; font-size: 14px; }
-.cr-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 16px; }
-.sum-cell { padding: 16px 18px; }
-.sum-label { font-size: 13px; color: var(--ink-2); }
-.sum-value { font-family: var(--serif); font-size: 28px; font-weight: 700; margin-top: 6px; font-variant-numeric: tabular-nums; }
-.sum-value .unit { font-size: 15px; font-family: var(--sans); font-weight: 500; }
+.cr-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 18px; }
+.sum-cell { padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sum-label { font-size: 14px; font-weight: 600; color: var(--ink); }
+.sum-value { font-family: var(--serif); font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sum-value .unit { font-size: 14px; font-family: var(--sans); font-weight: 500; }
 .sum-value.ochre { color: var(--ochre); }
 .sum-value.pine { color: var(--pine); }
 .sum-sub { font-size: 12px; color: var(--ink-3); margin-top: 4px; }
-.cr-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.cr-empty-all { padding: 40px 24px 44px; }
+.cr-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
 .cr-card-head h2, .cr-ledger-head h2 { margin: 0; font-size: 17px; font-weight: 700; }
-.cr-left { overflow: hidden; }
-.cr-card-head { padding: 16px 18px 10px; }
-.cr-search-wrap { display: flex; align-items: center; gap: 8px; margin: 0 16px 12px; padding: 0 12px; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: #fff; color: var(--ink-3); }
+.cr-left { overflow: hidden; display: flex; flex-direction: column; }
+.cr-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 18px; border-bottom: 1px solid var(--hairline-soft); }
+.cr-list-head { display: flex; justify-content: space-between; padding: 8px 18px; background: var(--surface-soft); color: var(--ink-3); font-size: 12px; border-bottom: 1px solid var(--hairline-soft); }
+.cr-search-wrap { display: flex; align-items: center; gap: 6px; width: 240px; max-width: 100%; padding: 0 12px; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: #fff; color: var(--ink-3); }
 .cr-search { border: none; box-shadow: none; background: transparent; height: 40px; padding: 0; font-size: 14px; flex: 1; min-width: 0; }
 .cr-search:focus { outline: none; }
 .cr-search-wrap:focus-within { border-color: var(--pine); }
@@ -378,7 +398,7 @@ async function onExport() {
 .cr-left, .cr-right { min-width: 0; }
 .cr-right { padding: 18px; }
 .cr-right .cr-guide { padding: 16px 8px; }
-.cr-right-empty { display: flex; align-items: center; justify-content: center; min-height: 180px; }
+.cr-right-empty { display: flex; align-items: center; justify-content: center; min-height: 220px; }
 .cr-ledger-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
 .cr-phone-line { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-2); margin-top: 6px; }
 .cr-link { background: none; border: none; color: var(--pine); font-size: 13px; cursor: pointer; padding: 4px 2px; text-decoration: underline; }
@@ -407,18 +427,19 @@ async function onExport() {
 .cr-rec-amt { font-family: var(--serif); font-weight: 700; font-size: 18px; color: var(--ochre); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cr-rec-amt.credit { color: var(--pine); }
 .cr-empty { text-align: center; color: var(--ink-3); font-size: 14px; padding: 28px 16px; }
-.cr-empty-side { padding-top: 80px; }
+.cr-empty-side { padding: 32px 16px; flex: 1; display: flex; align-items: center; justify-content: center; }
 /* 0 客户引导卡 */
-.cr-guide { padding: 32px 24px; text-align: center; }
+.cr-guide { text-align: center; max-width: 520px; margin: 0 auto; }
+.cr-guide-badge { width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 16px; background: var(--pine-tint); color: var(--pine); font-size: 24px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
 .cr-guide-title { font-size: 17px; font-weight: 700; }
 .cr-guide-text { font-size: 13px; color: var(--ink-2); line-height: 1.7; margin: 10px auto 18px; max-width: 340px; }
 .cr-guide-btn { min-width: 200px; }
 /* 0 数据导出禁用：实色浅灰底 + 深灰字，保持 ≥4.5:1 对比 */
 .cr-export-disabled,
 .cr-export-disabled:disabled {
-  background: #E4E8E1;
-  border-color: var(--line);
-  color: var(--ink-2);
+  background: #F3F4F0;
+  border-color: var(--line-soft);
+  color: #555B53;
   opacity: 1;
   cursor: not-allowed;
   box-shadow: none;
@@ -435,7 +456,8 @@ async function onExport() {
   .cr-left, .cr-right { width: 100%; max-width: 100%; }
   .cr-card-head, .cr-ledger-head, .cr-rec { overflow-wrap: anywhere; }
   .cr-sum { grid-template-columns: 1fr; gap: 10px; }
-  .sum-value { font-size: 24px; }
+  .sum-value { font-size: 22px; }
+  .cr-search-wrap { width: 100%; }
   .repay-input-row { flex-wrap: wrap; }
   .repay-input-box { flex: 1 1 100%; width: 100%; }
   .repay-input { width: 0; }

@@ -1,0 +1,84 @@
+{
+  "db_before": {
+    "orders": 0,
+    "order_items": 0,
+    "settlements": 0,
+    "sales": 0,
+    "inventory_flows": 0,
+    "price_change_logs": 0,
+    "credit_records": 0,
+    "mixed_batches": 0,
+    "mixed_batch_items": 0,
+    "mixed_batch_sorts": 0,
+    "users": 1,
+    "addresses": 0
+  },
+  "pages": {
+    "desk_empty": {
+      "docW": 1440,
+      "winW": 1440,
+      "small": [],
+      "smallCount": 0,
+      "lowOp": []
+    },
+    "desk_bill": {
+      "docW": 1440,
+      "winW": 1440,
+      "small": [],
+      "smallCount": 0,
+      "lowOp": []
+    },
+    "credits_empty": {
+      "docW": 1440,
+      "winW": 1440,
+      "small": [],
+      "smallCount": 0,
+      "lowOp": []
+    },
+    "credits_mock": {
+      "docW": 1440,
+      "winW": 1440,
+      "small": [],
+      "smallCount": 0,
+      "lowOp": []
+    },
+    "settings_tab_llm": {
+      "docW": 1440,
+      "winW": 1440,
+      "small": [],
+      "smallCount": 0,
+      "lowOp": []
+    },
+    "ledger_range": {
+      "docW": 1440,
+      "winW": 1440,
+      "small": [],
+      "smallCount": 0,
+      "lowOp": []
+    }
+  },
+  "mobile": {
+    "settings": {
+      "docW": 390,
+      "winW": 390
+    },
+    "ledger": {
+      "docW": 390,
+      "winW": 390
+    }
+  },
+  "db_after": {
+    "orders": 0,
+    "order_items": 0,
+    "settlements": 0,
+    "sales": 0,
+    "inventory_flows": 0,
+    "price_change_logs": 0,
+    "credit_records": 0,
+    "mixed_batches": 0,
+    "mixed_batch_items": 0,
+    "mixed_batch_sorts": 0,
+    "users": 1,
+    "addresses": 0
+  }
+}

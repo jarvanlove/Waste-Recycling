@@ -1,0 +1,65 @@
+{
+  "mp-sell-door-step1": {
+    "bodyScrollW": 375,
+    "bodyClientW": 375,
+    "docScrollW": 375,
+    "below12px": 0,
+    "navText": "上门收"
+  },
+  "mp-sell-door-step2": {
+    "bodyScrollW": 375,
+    "bodyClientW": 375,
+    "docScrollW": 375,
+    "below12px": 0,
+    "navText": "确认上门预约"
+  },
+  "mp-sell-switch-station-step2": {
+    "bodyScrollW": 375,
+    "bodyClientW": 375,
+    "docScrollW": 375,
+    "below12px": 0,
+    "navText": "确认送到站"
+  },
+  "mp-sell-station-noaddr-step2": {
+    "bodyScrollW": 375,
+    "bodyClientW": 375,
+    "docScrollW": 375,
+    "below12px": 0,
+    "navText": "确认送到站"
+  },
+  "mp-sell-station-step1": {
+    "bodyScrollW": 375,
+    "bodyClientW": 375,
+    "docScrollW": 375,
+    "below12px": 0,
+    "navText": "送到站"
+  },
+  "mp-sell-station-step2": {
+    "bodyScrollW": 375,
+    "bodyClientW": 375,
+    "docScrollW": 375,
+    "below12px": 0,
+    "navText": "确认送到站"
+  },
+  "mp-mine-addr-add": {
+    "bodyScrollW": 375,
+    "bodyClientW": 375,
+    "docScrollW": 375,
+    "below12px": 0,
+    "navText": "我的"
+  },
+  "mp-mine-addr-edit": {
+    "bodyScrollW": 375,
+    "bodyClientW": 375,
+    "docScrollW": 375,
+    "below12px": 0,
+    "navText": "我的"
+  },
+  "mp-mine-profile-edit": {
+    "bodyScrollW": 375,
+    "bodyClientW": 375,
+    "docScrollW": 375,
+    "below12px": 0,
+    "navText": "我的"
+  }
+}

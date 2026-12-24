@@ -119,7 +119,7 @@ describe("LedgerView 原型结构", () => {
     const wrapper = mountView();
     await flushPromises();
     expect(wrapper.text()).toContain("本周暂无收支流水");
-    expect(wrapper.find("svg rect").exists()).toBe(false);
+    expect(wrapper.find(".week-chart rect").exists()).toBe(false);
   });
 
   it("formats time column as 今天/昨天/M月D日", async () => {
@@ -136,7 +136,7 @@ describe("LedgerView 原型结构", () => {
     await flushPromises();
     expect(wrapper.text()).toContain("本周收支");
     expect(wrapper.text()).toContain("收货支出");
-    const rects = wrapper.findAll("svg rect");
+    const rects = wrapper.findAll(".week-chart rect");
     expect(rects.length).toBe(LEDGER.week.length * 2);
     // 双零天不渲染负高度：所有 rect 高度 >= 0
     for (const r of rects) expect(Number(r.attributes("height"))).toBeGreaterThanOrEqual(0);
@@ -434,6 +434,37 @@ describe("LedgerView 原型结构", () => {
     expect(fetchLedger).toHaveBeenLastCalledWith({
       date_from: "2026-12-01", date_to: "2026-12-03", kind: "all", page: 1, page_size: 20,
     });
+  });
+
+  it("opens custom DatePicker calendar, navigates months, picks a day and applies range", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const fromCalBtn = wrapper.findAll(".dp-cal-btn")[0]!;
+    expect(wrapper.find(".dp-pop").exists()).toBe(false);
+
+    await fromCalBtn.trigger("click");
+    expect(wrapper.find(".dp-pop").exists()).toBe(true);
+    expect(wrapper.findAll(".dp-day").length).toBe(42);
+
+    // 切到上个月再点当月 15 号
+    await wrapper.findAll(".dp-nav")[0]!.trigger("click");
+    const target = wrapper.findAll(".dp-day").find((b) => !b.classes("muted") && b.text() === "15")!;
+    await target.trigger("click");
+    await flushPromises();
+
+    expect(wrapper.find(".dp-pop").exists()).toBe(false);
+    const fromVal = (wrapper.findAll(".date-input")[0]!.element as HTMLInputElement).value;
+    expect(fromVal).toMatch(/^\d{4}-\d{2}-15$/);
+    expect(fetchLedger).toHaveBeenLastCalledWith(
+      expect.objectContaining({ date_from: fromVal, kind: "all" }),
+    );
+
+    // Esc 关闭日历
+    const calBtns = wrapper.findAll(".dp-cal-btn");
+    await calBtns[1]!.trigger("click");
+    expect(wrapper.findAll(".dp-pop").length).toBe(1);
+    await wrapper.findAll(".dp")[1]!.trigger("keydown", { key: "Escape" });
+    expect(wrapper.findAll(".dp-pop").length).toBe(0);
   });
 
   it("paginates merged ledger rows with boundary buttons disabled", async () => {

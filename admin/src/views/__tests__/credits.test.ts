@@ -101,7 +101,7 @@ describe("CreditsView 欠款管理", () => {
     await flushPromises();
 
     // 引导卡：说明欠款来源 + 主按钮跳转称重结算台
-    expect(wrapper.text()).toContain("欠款来自称重结算台选择「赊账」结算后自动挂账");
+    expect(wrapper.text()).toContain("欠款来自称重结算台选择「赊账挂账」结算后自动挂账");
     const guideBtn = wrapper.findAll("button").find((b) => b.text() === "去称重结算台")!;
     expect(guideBtn.exists()).toBe(true);
     await guideBtn.trigger("click");

@@ -397,7 +397,8 @@ describe("DeskView 原型结构", () => {
     await flushPromises();
     expect((wrapper.find(".big-input").element as HTMLInputElement).value).toBe("5.5");
     expect((wrapper.find(".price-input").element as HTMLInputElement).value).toBe("0.70");
-    expect(wrapper.text()).toContain("纸板（按重计）");
+    expect(wrapper.find(".sel-title").text()).toBe("纸板");
+    expect(wrapper.find(".sel-badge").text()).toContain("按重计");
 
     // 锁单后点明细行不回填
     (createSettlement as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("network"));
@@ -640,10 +641,11 @@ describe("DeskView 原型结构", () => {
   it("drops the duplicate topbar chip and switches subtitle/guide by mode", async () => {
     const wrapper = mountView();
     await flushPromises();
-    // 右上「今日已付」胶囊已移除，今日摘要只在右下卡
+    // 右上「今日已付」胶囊已移除，今日摘要提至顶栏副标（对齐 Golden a5）
     expect(wrapper.find(".desk-summary-chip").exists()).toBe(false);
-    expect(wrapper.find(".summary").exists()).toBe(true);
-    expect(wrapper.text()).toContain("今日摘要");
+    expect(wrapper.find(".weigh-col .add-btn").exists()).toBe(true);
+    expect(wrapper.text()).toContain("今日已结");
+    expect(wrapper.text()).toContain("已付 ¥");
 
     await wrapper.findAll(".mode-btn").find((b) => b.text() === "混装一口价")!.trigger("click");
     expect(wrapper.text()).toContain("整包估重谈一口价，入账后可在「库存 → 混装批次」拆包分拣");

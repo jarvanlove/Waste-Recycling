@@ -53,8 +53,10 @@ Page({
   },
 
   onLoad(options) {
-    if (options && options.mode === "station") this.setData({ mode: "station" });
-    if (options && options.mode === "door") this.setData({ mode: "home" });
+    const optMode = options && options.mode;
+    if (optMode === "station") this.setData({ mode: "station" });
+    if (optMode === "door") this.setData({ mode: "home" });
+    this._setNavTitle(optMode === "station" ? "送到站" : optMode === "door" ? "上门收" : "卖废品");
     const now = new Date();
     const def = defaultBookingSelection(now);
     const dateOptions = buildDateOptions(now);
@@ -274,13 +276,24 @@ Page({
     this._refresh();
   },
 
+  _step1Title() {
+    return this.data.mode === "station" ? "送到站" : this.data.mode === "home" ? "上门收" : "卖废品";
+  },
+
+  _step2Title() {
+    return this.data.mode === "station" ? "确认送到站" : "确认上门预约";
+  },
+
   onMode(e) {
-    this.setData({ mode: e.currentTarget.dataset.mode });
+    const nextMode = e.currentTarget.dataset.mode;
+    if (nextMode !== "home" && nextMode !== "station") return;
+    this.setData({ mode: nextMode, errorMsg: "", errorTitle: "", errorSummary: "", errorField: "", hint: "" });
+    this._setNavTitle(this.data.step === 2 ? this._step2Title() : this._step1Title());
   },
 
   onBackStep() {
     this.setData({ step: 1, errorMsg: "", errorTitle: "", errorSummary: "", errorField: "" });
-    this._setNavTitle("卖废品");
+    this._setNavTitle(this._step1Title());
     this._scrollTop();
   },
 
@@ -299,7 +312,7 @@ Page({
     }
     this._refreshSlotsNow();
     this.setData({ step: 2, msg: "", errorMsg: "", errorTitle: "", errorSummary: "", errorField: "" });
-    this._setNavTitle("确认预约");
+    this._setNavTitle(this._step2Title());
     this._scrollTop();
   },
 
@@ -416,6 +429,7 @@ Page({
   onNavSite() {
     const r = navigateToSite(this.data.site);
     if (r === "copied") this.setData({ hint: "地址已复制，粘贴到地图即可导航" });
+    else if (r === "empty") this.setData({ hint: "站长暂未填写详细地址，可先拨打电话确认站点位置" });
   },
   onCopyAddr() {
     if (typeof wx.setClipboardData !== "function") return;
@@ -448,7 +462,7 @@ Page({
     if (checkedCount === 0) {
       this._showError("还差一项信息就能提交", "请先勾选要卖的品类", "", "请先勾选品类");
       this.setData({ step: 1 });
-      this._setNavTitle("卖废品");
+      this._setNavTitle(this._step1Title());
       return Promise.resolve();
     }
     const invalid = validateForSubmit(picked, priceMap);
@@ -456,7 +470,7 @@ Page({
       this._showError("还差一项信息就能提交", invalid || "请填写已选品类的估重 / 数量", "", invalid || "请补全估重");
       if (this.data.step !== 1) {
         this.setData({ step: 1 });
-        this._setNavTitle("卖废品");
+        this._setNavTitle(this._step1Title());
       }
       return Promise.resolve();
     }

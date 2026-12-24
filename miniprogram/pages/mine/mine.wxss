@@ -52,22 +52,26 @@
 .icon-btn:active { background: var(--surface-soft); }
 .op-ic { width: 38rpx; height: 38rpx; }
 
-.addr-form { margin: 16rpx 24rpx 16rpx; padding: 24rpx; background: var(--surface-soft); border-radius: 24rpx; }
+.addr-form { margin: 16rpx 28rpx 8rpx; padding: 20rpx 22rpx 24rpx; background: var(--surface-soft); border-radius: 24rpx; border: 2rpx solid var(--line-soft); box-sizing: border-box; }
+.form-title { font-size: 28rpx; font-weight: 600; color: var(--ink); margin-bottom: 6rpx; }
+.form-title + .field-label { margin-top: 12rpx; }
 .field-label { font-size: 26rpx; color: var(--ink-2); margin: 14rpx 0 10rpx; }
 .field-label:first-child { margin-top: 0; }
 .input-wrap {
   background: #ffffff; border: 2rpx solid var(--line-soft); border-radius: 20rpx;
-  min-height: 88rpx; padding: 0 22rpx; display: flex; align-items: center;
+  min-height: 88rpx; padding: 0 22rpx; display: flex; align-items: center; box-sizing: border-box; width: 100%;
 }
-.plain-input { flex: 1; height: 84rpx; font-size: 28rpx; }
+.plain-input { flex: 1; min-width: 0; height: 84rpx; font-size: 28rpx; }
 .form-two { display: flex; gap: 16rpx; }
-.f-col-name { width: 200rpx; flex-shrink: 0; }
-.f-col-phone { flex: 1; }
+.f-col-name { width: 180rpx; flex-shrink: 0; }
+.f-col-phone { flex: 1; min-width: 0; }
 
-.form-btns { display: flex; justify-content: flex-end; gap: 16rpx; margin-top: 24rpx; }
-.form-btn { min-width: 160rpx; min-height: 88rpx; font-size: 28rpx; border-radius: 20rpx; padding: 0 28rpx; }
-.btn-dim { opacity: 0.7; }
-.p-form { margin-top: 24rpx; border-top: 2rpx solid var(--line-soft); padding-top: 8rpx; }
+/* 取消 / 保存：等宽并排撑满表单，与「一键拨打 / 地图导航」双按钮语言一致 */
+.form-btns { display: flex; gap: 16rpx; margin-top: 28rpx; }
+.form-btn { flex: 1; min-width: 0; min-height: 88rpx; font-size: 28rpx; border-radius: 20rpx; padding: 0 16rpx; box-sizing: border-box; }
+.btn-dim { opacity: 1; }
+.btn-p.btn-dim { background: #5a7a63; color: #ffffff; box-shadow: none; }
+.p-form { margin-top: 24rpx; border-top: 2rpx solid var(--line-soft); padding-top: 20rpx; }
 .form-msg { font-size: 24rpx; color: var(--danger); margin-top: 14rpx; }
 .addr-msg { padding: 8rpx 28rpx 20rpx; font-size: 26rpx; color: var(--danger); }
 .msg-ok { color: var(--pine); }
