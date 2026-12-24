@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "query": "修复称重台桌面三栏失衡与小程序图片图标原生默认尺寸撑破布局",
+  "task_id": "20261224T161832-task-803483c0",
+  "contract": {
+    "task_id": "20261224T161832-task-803483c0",
+    "required_kinds": [
+      "current_control",
+      "active_decision",
+      "open_risk"
+    ],
+    "max_age_days": {
+      "active_decision": 180,
+      "open_risk": 30
+    },
+    "max_cards": 6,
+    "token_budget": 6000,
+    "missing_policy": "block_for_p1_p0"
+  },
+  "l0": {
+    "git_head": "9aa12193c5620b0c5d5cc451c939ddd365837e08"
+  },
+  "l1_files": [
+    {
+      "path": "PRODUCT_SPEC.md",
+      "hash": "170f9d429bb2c715011a948ab2427a9b470b249c1924d530243632111ae8f3b2",
+      "authority": "L1"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "hash": "aa343147034086b471a2fef6736746dc4eea7a1e20520db7083329a0cd7060df",
+      "authority": "L1"
+    },
+    {
+      "path": "TASKS.md",
+      "hash": "6977b00593bd03cce4171b2900e487f5f3ddefe50557be51d39fd970cafe376e",
+      "authority": "L1"
+    }
+  ],
+  "project_memory": {
+    "path": "20_projects/active/waste-recycling/project.memory.md",
+    "hash": "96491c65b8ffe8f59945057b1b89e062584c8809c19bfcef4a5c9a9129ea7bd6",
+    "trust_state": "trusted"
+  },
+  "cards": [],
+  "missing": [
+    "active_decision",
+    "open_risk"
+  ],
+  "conflicts": [],
+  "status": "missing",
+  "context": "# OTW Context Pack\n- query: 修复称重台桌面三栏失衡与小程序图片图标原生默认尺寸撑破布局\n- status: missing\n- token_budget: 6000\n- L1 controls: PRODUCT_SPEC.md@170f9d429bb2, ARCHITECTURE.md@aa3431470340, TASKS.md@6977b00593bd\n- project_memory: 20_projects/active/waste-recycling/project.memory.md@96491c65b8ff [trusted]\n- PRODUCT_SPEC.md: - Name: Waste-Recycling（仓笑 · 废品回收站数字化系统）\n- ARCHITECTURE.md: - TODO: document project runtime and framework shape.\n- TASKS.md: - 0.28.0 双端 UI 降噪与去术语化已完成收口（见下方 Done）。下一步：用户浏览器 Ctrl+F5 刷新验收管理端（各页左上角不再重复菜单名、流水 4 格数字条与首屏 9 行、中文导出/日期/引擎配置），在微信开发者工具重新编译验收小程序（首页营业时间状态行、「小助手帮您估价查单」、卖品精简模式切换）。\n- project_memory excerpt: - 0.26.0 双端 UX 全量修复与开发库假数据清理已完成收口，等待用户本机浏览器（http://127.0.0.1:5173）与微信开发者工具实机验收。\n",
+  "budget": {
+    "limit": 6000,
+    "used": 317,
+    "max_cards": 6
+  },
+  "excluded": [],
+  "dropped": [],
+  "degradation": "missing",
+  "generated_at": "2026-12-24T08:18:32.709614+00:00",
+  "content_hash": "e8a81503aa1d9129fce0099e4739698c164f5940cb579d7ed14c360a094b0e8c"
+}

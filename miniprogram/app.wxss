@@ -147,6 +147,10 @@ page {
   box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
 }
 
+/* 全局小图标显式尺寸（微信原生 <image> 默认 320×240px，缺宽高会撑破容器；各页 wxss 可覆盖） */
+.ic-xs { width: 26rpx; height: 26rpx; flex-shrink: 0; vertical-align: middle; }
+.ic-sm { width: 28rpx; height: 28rpx; flex-shrink: 0; vertical-align: middle; }
+
 .field {
   display: flex;
   align-items: center;

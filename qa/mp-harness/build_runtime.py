@@ -85,7 +85,9 @@ window.__requireFrom = __requireFrom;
         #page-root { min-height: 100%; box-sizing: border-box; }
         #page-root > .page { box-sizing: border-box; min-height: 100%; }
         #page-root > .page > .body { box-sizing: border-box; }
+        /* 模拟微信原生 <image> 默认 320px×240px；低 specificity 让任何显式宽高类覆盖 */
         .wx-page image, .wx-page img { display: block; }
+        img { width: 320px; height: 240px; }
         button { font-family: inherit; appearance: none; -webkit-appearance: none; border: none; margin: 0; line-height: 1.4; padding: 0 12px; } button::after { border: none; }
         input, textarea { border: none; outline: none; background: transparent; font-family: inherit; padding: 0; margin: 0; box-sizing: border-box; }
         textarea { resize: none; }

@@ -66,6 +66,7 @@ Do not update this file for routine implementation details, refactors, or bug fi
 
 | Date | Change | Reason | Impact |
 |---|---|---|---|
+| 2026-12-24 | 0.28.1 称重台桌面三栏等高对齐与首屏内固定收款区、小程序全局图标尺寸兜底修复原生 `<image>` 默认 320×240 撑破 | 用户走查指出称重台不对称与上门收/送到站顶部白框异常 | 纯展示层修复，无 schema/接口变更 |
 | 2026-12-24 | 0.28.0 双端 UI 降噪与去术语化（删页内重复菜单标题、流水 8 卡合 4 格数字条、全中文话术与自绘日历日期、立 UI 硬规则） | 用户裁定菜单已表达位置不应重复、无用元素与英文术语导致臃肿疲劳 | 纯展示层收敛，无 schema/接口契约变更 |
 | 2026-12-24 | 0.27.0 三项功能包（累加防呆与结算红冲、免估重看货单与可点参照卡、欠款账龄催款复制与自助改密码）及双端辅助文案精简 | 用户选定三项优化组合并给出 4 条 UI 精简原则 | 产品范围扩展结算红冲/免估重/自助改密 |
 | 2026-11-26 | Project control files initialized | Attach project to ObsidianToWiki AI workflow | Documentation/control-plane only |

@@ -575,6 +575,15 @@ describe("DeskView 原型结构", () => {
     expect(pushSpy).toHaveBeenCalledWith({ path: "/desk", query: { order: "31" } });
   });
 
+  it("renders desktop workstation with aligned container and internal list wrappers", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.find(".desk-container > .cols").exists()).toBe(true);
+    expect(wrapper.find(".cat-col .cat-list-wrap").exists()).toBe(true);
+    expect(wrapper.find(".bill-col .bill-card .bill-list-wrap").exists()).toBe(true);
+    expect(wrapper.find(".desk-mobile").exists()).toBe(false);
+  });
+
   it("renders mobile single-flow layout with collapsible bill drawer and single pay button", async () => {
     const origMatchMedia = window.matchMedia;
     window.matchMedia = ((q: string) => ({

@@ -727,6 +727,7 @@ const fmtPrice = (v: string | number) => {
     <!-- 桌面三栏（≥769px） -->
     <template v-if="!isMobile">
     <div class="desk-page desk-desktop">
+      <div class="desk-container">
       <div class="d-topbar desk-topbar">
         <div class="topbar-summary">{{ topSub }}</div>
         <div class="topbar-right">
@@ -744,21 +745,23 @@ const fmtPrice = (v: string | number) => {
           <div class="cat-search-wrap u-input">
             <input v-model="catQuery" class="cat-search" type="text" placeholder="搜索品类或大类" aria-label="搜索品类或大类" />
           </div>
-          <div v-if="filteredGroups.length === 0" class="cat-empty">无匹配品类</div>
-          <div v-for="g in filteredGroups" :key="g.name">
-            <div class="cat-group-label">{{ g.name }}</div>
-            <button
-              v-for="it in g.items"
-              :key="it.category_id"
-              type="button"
-              class="cat-item"
-              :class="{ 'cat-item-on': selected?.category_id === it.category_id }"
-              :disabled="editLocked"
-              @click="pick(it)"
-            >
-              <span>{{ it.category_name }}</span>
-              <span class="cat-item-price">¥{{ fmt(it.unit_price) }}/{{ it.unit }}</span>
-            </button>
+          <div class="cat-list-wrap">
+            <div v-if="filteredGroups.length === 0" class="cat-empty">无匹配品类</div>
+            <div v-for="g in filteredGroups" :key="g.name">
+              <div class="cat-group-label">{{ g.name }}</div>
+              <button
+                v-for="it in g.items"
+                :key="it.category_id"
+                type="button"
+                class="cat-item"
+                :class="{ 'cat-item-on': selected?.category_id === it.category_id }"
+                :disabled="editLocked"
+                @click="pick(it)"
+              >
+                <span>{{ it.category_name }}</span>
+                <span class="cat-item-price">¥{{ fmt(it.unit_price) }}/{{ it.unit }}</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -925,17 +928,19 @@ const fmtPrice = (v: string | number) => {
 
             <template v-else>
               <div v-if="voidDoneMsg" class="void-done-tip u-banner-ok" role="status">{{ voidDoneMsg }}</div>
-              <div v-if="bill.length === 0" class="bill-empty">还没有明细 — 称重后点「加入明细」</div>
-              <div v-if="billLocked" class="locked-note">
-                结算结果未明，账单已锁定 — 请勿改单。点「确认付款」原样重试（安全，不会重复入账），或「再开一单」放弃本单。
-              </div>
-              <div v-for="l in bill" :key="l.key" class="bill-row">
-                <button type="button" class="bill-edit" :disabled="editLocked" title="点击回填称重栏修正" @click="editLine(l)">
-                  <span class="bill-name">{{ l.name }}</span>
-                  <span class="bill-qty">{{ l.qty }}{{ l.unit }} × ¥{{ fmtPrice(l.price) }}</span>
-                  <span class="bill-amt">¥{{ fmt(l.amount) }}</span>
-                </button>
-                <button class="bill-del" type="button" title="删除此行" :disabled="editLocked" @click="removeLine(l.key)">×</button>
+              <div class="bill-list-wrap">
+                <div v-if="bill.length === 0" class="bill-empty">还没有明细 — 称重后点「加入明细」</div>
+                <div v-if="billLocked" class="locked-note">
+                  结算结果未明，账单已锁定 — 请勿改单。点「确认付款」原样重试（安全，不会重复入账），或「再开一单」放弃本单。
+                </div>
+                <div v-for="l in bill" :key="l.key" class="bill-row">
+                  <button type="button" class="bill-edit" :disabled="editLocked" title="点击回填称重栏修正" @click="editLine(l)">
+                    <span class="bill-name">{{ l.name }}</span>
+                    <span class="bill-qty">{{ l.qty }}{{ l.unit }} × ¥{{ fmtPrice(l.price) }}</span>
+                    <span class="bill-amt">¥{{ fmt(l.amount) }}</span>
+                  </button>
+                  <button class="bill-del" type="button" title="删除此行" :disabled="editLocked" @click="removeLine(l.key)">×</button>
+                </div>
               </div>
 
               <div class="disc-box">
@@ -1006,6 +1011,7 @@ const fmtPrice = (v: string | number) => {
             </template>
           </div>
         </div>
+      </div>
       </div>
     </div>
 
@@ -1396,18 +1402,24 @@ const fmtPrice = (v: string | number) => {
 <style scoped>
 .desk-root { background: var(--board); min-height: calc(100vh - 1px); }
 .desk-page { padding-bottom: 28px; }
-.desk-topbar { margin-bottom: 12px; }
+.desk-container { max-width: 1440px; margin: 0 auto; padding: 0 24px; box-sizing: border-box; }
+.desk-topbar { margin-bottom: 12px; padding: 4px 0; min-height: 44px; background: transparent; border-bottom: none; }
 .topbar-summary { font-size: 13px; color: var(--ink-2); font-weight: 500; }
 
 .cols {
   display: grid;
-  grid-template-columns: 252px minmax(0, 1fr) 390px;
+  grid-template-columns: 248px minmax(0, 1fr) 420px;
   gap: 16px;
-  padding: 0 24px;
-  align-items: start;
+  padding: 0;
+  align-items: stretch;
 }
+.desk-container > .cols { height: calc(100vh - 116px); min-height: 560px; max-height: 860px; grid-template-rows: minmax(0, 1fr); }
+.cat-col { display: flex; flex-direction: column; min-height: 0; }
+.cat-list-wrap { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .cat-col, .weigh-col, .bill-card, .cust-card { padding: 16px; box-sizing: border-box; }
-.bill-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.bill-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.bill-col .bill-card { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.bill-list-wrap { flex: 1; min-height: 80px; overflow-y: auto; scrollbar-width: thin; }
 .weigh-stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .col-head { font-size: 15px; font-weight: 700; margin-bottom: 12px; color: var(--ink); }
 .col-head-sm { font-size: 14px; font-weight: 700; color: var(--ink); }
@@ -1584,7 +1596,8 @@ const fmtPrice = (v: string | number) => {
 .mob-spacer { height: 12px; }
 
 @media (max-width: 1180px) and (min-width: 769px) {
-  .cols { grid-template-columns: 220px minmax(0, 1fr) 330px; gap: 12px; padding: 0 14px; }
+  .desk-container { padding: 0 14px; }
+  .cols { grid-template-columns: 200px minmax(0, 1fr) 300px; gap: 12px; padding: 0; }
   .big-input { font-size: 44px; }
 }
 
@@ -1595,7 +1608,7 @@ const fmtPrice = (v: string | number) => {
 .mode-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .mob-mode-seg { margin-top: 10px; width: 100%; }
 .mob-mode-seg .mode-btn { flex: 1; min-height: 40px; padding: 6px 8px; font-size: 13px; }
-.mixed-cols { grid-template-columns: minmax(0, 1fr) 380px; }
+.mixed-cols { grid-template-columns: minmax(0, 1fr) 420px; max-width: 1440px; margin: 0 auto; padding: 0 24px; box-sizing: border-box; }
 .mixed-main-card { padding: 20px 22px; }
 .col-head-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .mixed-sub { margin: 8px 0 18px; font-size: 13px; }
