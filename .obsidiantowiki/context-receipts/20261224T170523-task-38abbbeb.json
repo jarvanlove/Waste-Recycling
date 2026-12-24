@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "query": "称重台桌面撑满首屏高度消除底部灰边空白",
+  "task_id": "20261224T170523-task-38abbbeb",
+  "contract": {
+    "task_id": "20261224T170523-task-38abbbeb",
+    "required_kinds": [
+      "current_control",
+      "active_decision",
+      "open_risk"
+    ],
+    "max_age_days": {
+      "active_decision": 180,
+      "open_risk": 30
+    },
+    "max_cards": 6,
+    "token_budget": 6000,
+    "missing_policy": "block_for_p1_p0"
+  },
+  "l0": {
+    "git_head": "65909f99d96c42f4d4ec1f1080ddb40cba83273e"
+  },
+  "l1_files": [
+    {
+      "path": "PRODUCT_SPEC.md",
+      "hash": "77ac6d886d6098d9f8f4194fd31e5813a04731c4cccfdda5e4d197562b2a9a95",
+      "authority": "L1"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "hash": "aa343147034086b471a2fef6736746dc4eea7a1e20520db7083329a0cd7060df",
+      "authority": "L1"
+    },
+    {
+      "path": "TASKS.md",
+      "hash": "7436df8a8fc3640f146aa1e8c435d311c519fc55e5f0ac8f33d721f418eac245",
+      "authority": "L1"
+    }
+  ],
+  "project_memory": {
+    "path": "20_projects/active/waste-recycling/project.memory.md",
+    "hash": "9c15d3a7f37723465b9335b8a21d2f59ec540db85e8f135bb1a62a1100b9a351",
+    "trust_state": "trusted"
+  },
+  "cards": [],
+  "missing": [
+    "active_decision",
+    "open_risk"
+  ],
+  "conflicts": [],
+  "status": "missing",
+  "context": "# OTW Context Pack\n- query: 称重台桌面撑满首屏高度消除底部灰边空白\n- status: missing\n- token_budget: 6000\n- L1 controls: PRODUCT_SPEC.md@77ac6d886d60, ARCHITECTURE.md@aa3431470340, TASKS.md@7436df8a8fc3\n- project_memory: 20_projects/active/waste-recycling/project.memory.md@9c15d3a7f377 [trusted]\n- PRODUCT_SPEC.md: - Name: Waste-Recycling（仓笑 · 废品回收站数字化系统）\n- ARCHITECTURE.md: - TODO: document project runtime and framework shape.\n- TASKS.md: - 0.28.2 称重台桌面改两区布局已完成收口（见下方 Done）。下一步：用户浏览器 Ctrl+F5 验收称重结算台（无两侧灰边、无内嵌滚动条、左品类完整平铺、右上加权与客户并排、右下明细与结算两栏且底边对齐），小程序 0.28.1 图标修复继续在微信开发者工具重新编译验收。\n- project_memory excerpt: - 0.26.0 双端 UX 全量修复与开发库假数据清理已完成收口，等待用户本机浏览器（http://127.0.0.1:5173）与微信开发者工具实机验收。\n",
+  "budget": {
+    "limit": 6000,
+    "used": 295,
+    "max_cards": 6
+  },
+  "excluded": [],
+  "dropped": [],
+  "degradation": "missing",
+  "generated_at": "2026-12-24T09:05:23.565860+00:00",
+  "content_hash": "1f96e70421d58b884a1abc2d62f53fb56fb7420486e56cad081066ee9483973d"
+}

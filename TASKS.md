@@ -2,7 +2,7 @@
 
 ## Now
 
-- 0.28.2 称重台桌面改两区布局已完成收口（见下方 Done）。下一步：用户浏览器 Ctrl+F5 验收称重结算台（无两侧灰边、无内嵌滚动条、左品类完整平铺、右上加权与客户并排、右下明细与结算两栏且底边对齐），小程序 0.28.1 图标修复继续在微信开发者工具重新编译验收。
+- 0.28.3 称重台桌面撑满首屏高度已完成收口（见下方 Done）。下一步：用户浏览器 Ctrl+F5 验收称重结算台底部贴合屏幕、无下方灰底空白带。
 
 ## 0.21.0 收口记录
 
@@ -19,6 +19,7 @@
 
 ## Done
 
+- 2026-12-24: 0.28.3 称重台桌面撑满首屏高度（针对用户 1915×935 实拍即约 90% 浏览器缩放、CSS 视口约 2128×1039 时卡片下方留出约 200 CSS px 灰底空白的问题：`.desk-workspace` 改 `align-items: stretch` 与 `min-height: calc(100vh - 84px)`，`.cat-list-wrap` 与左侧品类组按比例分配高度且分组标题行 `auto`、按钮行 `minmax(50px, 1fr)`，`.weigh-col` 的 `.big-input-box` 弹性增高，结算面板拆 5 个功能块 `space-between` 分布；在 1920×1080、1440×900、2128×1039 三视口实测左右底边统一贴到 `vh - 16`、`docH <= vh` 无纵向溢出、结算面板最大块间距 ≤44px、开发库 12 表零变化，390 手机布局未变；vitest 138 passed、vite build 通过）
 - 2026-12-24: 0.28.2 称重台桌面两区布局重做（按用户反馈推翻 0.28.1 三栏等高内嵌滚动方案：去掉 `.desk-container` 1440px 居中与两侧大灰边、去掉 `.cat-list-wrap`/`.bill-list-wrap` 内嵌滚动与底部裁切、去掉右卡中间空白洞；改为左 360px 品类通栏两列 53px 按钮完整平铺（奇数尾项通栏），右侧 `.desk-side-top` 称重与客户卡并排且 `.walkin-body` 居中、下方 `.bill-card > .bill-main-grid` 明细列表与 360px 浅底结算面板左右分栏，`.total-break` 去掉 `margin-top: auto`；1440 与 1920 视口左右主体底边差约 3px、确认付款首屏可见、手机 390 未变；vitest 17 文件 138 passed、vite build 与产物密钥检查通过、Playwright 几何断言全过且开发库 12 表零变化）
 - 2026-12-24: 0.28.1 称重台桌面三栏对称与小程序图标尺寸修复（称重台 `.desk-container` 居中 max-width 1440px 与顶栏边缘对齐、列宽 248/弹性/420、`.cols` 等高且限首屏高度、`.cat-list-wrap` 与 `.bill-list-wrap` 卡内滚动、收款区成组固定底部且确认付款 1440×900 首屏可见；`app.wxss` 全局补 `.ic-xs` 26rpx 与 `.ic-sm` 28rpx 宽高修复 `sell` 顶部胶囊 248px 大白框与 `order-detail` 图标撑破；mp-harness 模拟微信原生 `<image>` 320×240 默认尺寸；新增 `test-image-size-rules.mjs` 校验 36 个 `<image>` 宽高与 vitest 工作台结构断言；vitest 17 文件 138 passed、vite build 通过、pytest 278 passed、mjs 22/22 且 config.js SHA-256 未变；Playwright 实测 1920×1080 与 1440×900 左右卡底边差 0px、确认付款按钮首屏内、小程序 `.mode-seg` 高 52px 图标 14×14 无溢出、开发库 12 表零变化且 MP 临时库已 drop）
 - 2026-12-24: 0.28.0 双端 UI 降噪与去术语化（管理端 7 业务页删同名 `.d-title`/副标、左栏删 `.d-user` 身份块、手机统一外壳 `.mob-bar` 标题；流水 8 KPI 卡合并为 4 格 `.sum-strip` 数字条首屏完整露出 9 行、去公式行/分组标签/大空态框、空态不画图例；「导出表格」中文文案、历史订单与改期接自绘 `DatePicker` 中文 placeholder 与中文报错、引擎配置「密钥状态/AI 密钥/AI」与型号 chips 自绘折叠区、后端引擎报错中文话术；小程序首页压缩为营业时间状态行与「小助手帮您估价查单」、卖品删 `.mode-hint`、`statusMeta`/`methodLabel` 中文兜底；`UI_CONTRACT.md` 立 4 条硬规则；vitest 17 文件 137 passed（含模板禁词扫描）、vite build 通过、pytest 278 passed、小程序 mjs 21/21（含新增 UI 文案规则脚本）；管理端实拍 1440/390 与小程序隔离临时库 375 截图逐张核对无重复标题无溢出且开发库 12 张业务表行数零变化）

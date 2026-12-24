@@ -944,7 +944,7 @@ const fmtPrice = (v: string | number) => {
             </div>
 
             <div class="bill-pay-panel">
-              <div class="disc-box">
+              <div class="disc-box disc-blk">
                 <div class="disc-head-row">
                   <span class="field-label">抹零金额</span>
                   <div class="disc-chips">
@@ -967,7 +967,9 @@ const fmtPrice = (v: string | number) => {
                     @blur="moneyBlur($event, (v) => (discountText = v))"
                   />
                 </div>
-                <div class="disc-head-row remark-head-row">
+              </div>
+              <div class="remark-blk">
+                <div class="disc-head-row">
                   <span class="field-label">议价说明</span>
                   <div class="remark-chips">
                     <button
@@ -983,17 +985,19 @@ const fmtPrice = (v: string | number) => {
                 </div>
                 <input v-model="remarkText" class="remark-input u-plain-input" type="text" maxlength="200" placeholder="选填，不改金额" aria-label="议价说明" :disabled="editLocked" />
               </div>
-
-              <div class="total-break">
-                <div class="tb-row"><span>原价合计</span><span>¥ {{ total }}</span></div>
-                <div v-if="Number(discountText || 0) > 0" class="tb-row disc"><span>抹零优惠</span><span>-¥{{ amounts.discountText }}</span></div>
+              <div class="total-blk">
+                <div class="total-break">
+                  <div class="tb-row"><span>原价合计</span><span>¥ {{ total }}</span></div>
+                  <div v-if="Number(discountText || 0) > 0" class="tb-row disc"><span>抹零优惠</span><span>-¥{{ amounts.discountText }}</span></div>
+                </div>
+                <div class="total-row">
+                  <span class="total-label">实付</span>
+                  <span class="total-num">¥ {{ amounts.netText }}</span>
+                </div>
               </div>
-              <div class="total-row">
-                <span class="total-label">实付</span>
-                <span class="total-num">¥ {{ amounts.netText }}</span>
-              </div>
 
-              <div class="field-label">结算方式</div>
+              <div class="method-blk">
+                <div class="field-label">结算方式</div>
               <div class="radio-row" :class="{ 'radio-row-locked': editLocked }">
                 <button type="button" class="radio-item" :disabled="editLocked" @click="!editLocked && (payMethod = 'wechat_transfer')">
                   <span class="rdot" :class="{ on: payMethod === 'wechat_transfer' }"></span>
@@ -1007,6 +1011,7 @@ const fmtPrice = (v: string | number) => {
                   <span class="rdot" :class="{ on: payMethod === 'credit' }"></span>
                   赊账挂账
                 </button>
+                </div>
               </div>
 
               <button class="pay-btn d-btn d-btn-p" :disabled="bill.length === 0 || paying" @click="confirmPay">
@@ -1407,22 +1412,23 @@ const fmtPrice = (v: string | number) => {
 <style scoped>
 .desk-root { background: var(--board); min-height: calc(100vh - 1px); }
 .desk-page { padding-bottom: 28px; }
+.desk-desktop { padding-bottom: 12px; }
 .desk-topbar { margin-bottom: 12px; padding: 4px 24px; min-height: 44px; background: transparent; border-bottom: none; box-sizing: border-box; }
 .topbar-summary { font-size: 13px; color: var(--ink-2); font-weight: 500; }
 
 .cols { display: grid; gap: 16px; }
-.desk-workspace { grid-template-columns: 360px minmax(0, 1fr); gap: 16px; padding: 0 24px 24px; align-items: start; }
-.cat-col { padding: 14px; box-sizing: border-box; }
+.desk-workspace { grid-template-columns: 360px minmax(0, 1fr); gap: 16px; padding: 0 24px; align-items: stretch; box-sizing: border-box; min-height: calc(100vh - 84px); }
+.cat-col { padding: 14px; box-sizing: border-box; display: flex; flex-direction: column; }
 .cat-col .col-head { margin-bottom: 10px; }
 .cat-search-wrap { margin-bottom: 10px; }
-.cat-list-wrap { display: block; overflow: visible; }
-.cat-list-wrap > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; row-gap: 5px; }
+.cat-list-wrap { flex: 1; display: flex; flex-direction: column; overflow: visible; }
+.cat-list-wrap > div { flex: 1 1 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; column-gap: 8px; row-gap: 5px; grid-auto-rows: minmax(50px, 1fr); }
 .cat-list-wrap .cat-item:nth-child(even):last-child { grid-column: 1 / -1; }
-.cat-group-label { grid-column: 1 / -1; font-size: 12px; line-height: 16px; color: var(--ink-3); font-weight: 600; padding: 8px 2px 3px; }
+.cat-group-label { grid-column: 1 / -1; align-self: end; font-size: 12px; line-height: 16px; color: var(--ink-3); font-weight: 600; padding: 8px 2px 5px; }
 .cat-list-wrap > div:first-child .cat-group-label { padding-top: 2px; }
 .cat-item {
   display: flex; align-items: center; justify-content: space-between; gap: 4px;
-  width: 100%; height: 53px; min-height: 53px; padding: 0 12px; margin-bottom: 0;
+  width: 100%; height: auto; min-height: 48px; padding: 0 12px; margin-bottom: 0;
   border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft);
   color: var(--ink); font-size: 14px; cursor: pointer; text-align: left; box-sizing: border-box;
 }
@@ -1432,10 +1438,13 @@ const fmtPrice = (v: string | number) => {
 .cat-item-price { font-size: 12px; font-variant-numeric: tabular-nums; color: inherit; white-space: nowrap; }
 
 .desk-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.desk-side-top { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.desk-side-top { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); gap: 14px; align-items: stretch; flex: 1 0 auto; }
+.desk-side > .bill-card { flex: 2 0 auto; display: flex; flex-direction: column; }
+.desk-side > .bill-card > .bill-main-grid { flex: 1; }
 .cat-col, .weigh-col, .bill-card, .cust-card { padding: 16px; box-sizing: border-box; }
 .bill-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.weigh-col { padding: 14px 16px; }
+.weigh-col { padding: 14px 16px; display: flex; flex-direction: column; }
+.weigh-col .big-input-box { flex: 1; display: flex; flex-direction: column; justify-content: center; }
 .weigh-col .big-input { font-size: 44px; line-height: 1.1; }
 .weigh-col .amount { font-size: 34px; }
 .weigh-col .amount-action-row { margin-top: 12px; padding-top: 10px; }
@@ -1443,22 +1452,21 @@ const fmtPrice = (v: string | number) => {
 .bill-main-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: stretch; }
 .bill-list-wrap { overflow: visible; flex: 1; display: flex; flex-direction: column; }
 .bill-left .bill-empty { flex: 1; margin: 0; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--line); border-radius: 10px; background: var(--surface-soft); color: var(--ink-2); font-size: 13px; min-height: 140px; }
-.bill-pay-panel { background: var(--surface-soft); border: 1px solid var(--line-soft); border-radius: 12px; padding: 12px 14px; box-sizing: border-box; }
-.bill-pay-panel .disc-box { margin-top: 0; padding-top: 0; border-top: none; }
+.bill-pay-panel { background: var(--surface-soft); border: 1px solid var(--line-soft); border-radius: 12px; padding: 12px 14px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; }
+.bill-pay-panel .disc-box { margin: 0; padding: 0; border: none; }
 .bill-pay-panel .field-label { margin-top: 0; }
 .bill-pay-panel .disc-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.bill-pay-panel .remark-head-row { margin-top: 10px; }
 .bill-pay-panel .disc-chips { gap: 6px; }
 .bill-pay-panel .disc-input-row { margin-top: 8px; }
 .bill-pay-panel .remark-chips { margin-top: 0; gap: 6px; }
 .bill-pay-panel .remark-input { margin-top: 8px; height: 34px; }
 .bill-pay-panel .discount-input { height: 34px; }
-.bill-pay-panel .total-break { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line-soft); }
-.bill-pay-panel .total-row { padding: 4px 0 2px; }
-.bill-pay-panel > .field-label { margin-top: 8px; }
-.bill-pay-panel .radio-row { margin-top: 6px; gap: 6px; }
+.bill-pay-panel .total-blk { border-top: 1px solid var(--line); padding-top: 8px; }
+.bill-pay-panel .total-break { margin-top: 0; padding-top: 0; }
+.bill-pay-panel .total-row { padding: 4px 0 0; }
+.bill-pay-panel .method-blk .radio-row { margin-top: 6px; gap: 6px; }
 .bill-pay-panel .radio-item { min-height: 36px; padding: 0 10px; font-size: 13px; gap: 6px; }
-.bill-pay-panel .pay-btn { margin-top: 10px; min-height: 46px; }
+.bill-pay-panel .pay-btn { margin-top: 0; width: 100%; min-height: 46px; }
 
 .col-head { font-size: 15px; font-weight: 700; margin-bottom: 12px; color: var(--ink); }
 .col-head-sm { font-size: 14px; font-weight: 700; color: var(--ink); }
@@ -1627,7 +1635,7 @@ const fmtPrice = (v: string | number) => {
 
 @media (max-width: 1180px) and (min-width: 769px) {
   .desk-topbar { padding: 4px 14px; }
-  .desk-workspace { grid-template-columns: 280px minmax(0, 1fr); gap: 12px; padding: 0 14px 16px; }
+  .desk-workspace { grid-template-columns: 280px minmax(0, 1fr); gap: 12px; padding: 0 14px 16px; min-height: calc(100vh - 84px); }
   .desk-side-top { grid-template-columns: minmax(0, 1fr); }
   .bill-main-grid { grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; }
   .big-input { font-size: 44px; }
