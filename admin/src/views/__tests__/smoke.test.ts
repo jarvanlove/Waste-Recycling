@@ -42,7 +42,7 @@ describe("外壳与 Settings 冒烟", () => {
     const wrapper = mount(SettingsView);
     await flushPromises();
     const text = wrapper.text();
-    expect(text).toContain("设置");
+    expect(wrapper.find(".d-title").exists()).toBe(false);
     expect(text).toContain("品类管理");
     expect(text).toContain("站点信息");
     expect(text).toContain("添加品类");
@@ -68,6 +68,8 @@ describe("外壳与 Settings 冒烟", () => {
     resolveSite({ ...SITE, name: "旧站名" });
     await flushPromises();
     expect(wrapper.find(".brand-name").text()).toBe("新仓笑");
+    expect(wrapper.find(".d-user").exists()).toBe(false);
+    expect(wrapper.find(".logout-btn").exists()).toBe(true);
     wrapper.unmount();
   });
 });

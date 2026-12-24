@@ -4,7 +4,7 @@ title: 设置-问一问引擎（去套餐字样、自绘 radio 与松绿开关�
 ui_level: U1
 stage: closed
 created_at: '2026-12-09T00:00:00+08:00'
-updated_at: '2026-12-23T18:05:52+08:00'
+updated_at: '2026-12-24T15:59:49+08:00'
 scope:
   routes: []
   states:
@@ -46,13 +46,19 @@ approvals:
 evidence:
   screenshots:
   - docs/design/qa/settings-llm-u1/026-settings-llm-1440.png
-  visual_qa_report: docs/design/qa/settings-llm-u1/visual-qa.md
+  - docs/design/qa/0.28.0-denoise/settings-llm-clean-1440.png
+  - docs/design/qa/0.28.0-denoise/settings-llm-suggest-1440.png
+  visual_qa_report: docs/design/qa/0.28.0-denoise/settings-llm-u1/visual-qa.md
   accessibility_reports:
   - docs/design/qa/settings-llm-u1/accessibility.md
+  - docs/design/qa/0.28.0-denoise/settings-llm-u1/accessibility.md
   notes:
   - at: '2026-12-23T18:05:51+08:00'
     note: 0.26.0 双端 UX 清单全量修复；隔离临时库+真实后端 Playwright 实拍，vitest / MP 19 mjs / 后端 pytest
       全绿，375 与 390 视口无横向溢出、无 <12px 文字、底栏避让 Home 安全区
+  - at: '2026-12-24T15:59:48+08:00'
+    note: 0.28.0 vitest 137 / pytest 278 / mjs 21 全过，真实 5173 与 mp-harness 隔离库实拍，开发库
+      12 表行数零变化
 requirements:
   requires_ui_contract: true
   requires_direction_approval: false

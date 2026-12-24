@@ -1,14 +1,6 @@
 <view class="page">
-  <!-- 窄品牌头：原生导航栏承担状态栏/胶囊，页内只做精简品牌行 -->
-  <view class="home-head">
-    <view class="home-brand">
-      <view class="home-logo">{{siteInitial}}</view>
-      <view>
-        <view class="home-title">{{site.name || '仓笑'}}</view>
-        <view class="home-hours">{{hoursShort ? '营业中　' + hoursShort : (site.hours || '')}}</view>
-      </view>
-    </view>
-  </view>
+  <!-- 原生导航栏已显示店名，页首只留一行轻营业状态 -->
+  <view wx:if="{{hoursShort || site.hours}}" class="home-status">{{hoursShort ? '营业中 · ' + hoursShort : site.hours}}</view>
 
   <view class="body">
     <!-- 紧凑质感横幅 -->
@@ -69,7 +61,7 @@
     <view class="m-card ask-card" bindtap="goAsk">
       <view class="ask-icbox"><image class="ask-ic" src="{{icons.chatWhite}}" mode="aspectFit" /></view>
       <view class="ask-txt">
-        <view class="ask-t1">问一问　AI 帮您估价查单</view>
+        <view class="ask-t1">小助手帮您估价查单</view>
         <view class="ask-t2">“旧空调能卖多少？” 说一句就有数</view>
       </view>
       <image class="ic" src="{{icons.chevronR}}" mode="aspectFit" />
@@ -91,8 +83,6 @@
         </view>
       </view>
     </view>
-
-    <view class="foot-note">价格为今日参考价，最终按实际称重当日价目结算。</view>
   </view>
 
   <!-- 底部主/次按钮（原生 tabBar 上方） -->

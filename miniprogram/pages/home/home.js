@@ -21,7 +21,6 @@ Page({
   data: {
     icons: ICONS,
     site: config.SITE,
-    siteInitial: "仓",
     hoursShort: "8:30–19:30",
     allGroups: [],
     groups: [],
@@ -41,7 +40,6 @@ Page({
     const site = siteOf(app ? app.globalData : null);
     this.setData({
       site,
-      siteInitial: Array.from((site && site.name) || "仓")[0] || "仓",
       hoursShort: hoursShort(site),
     });
     this.loadPrices();

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "task_id": "20261224T145356-4-ui-49d06ac5",
-  "task": "实现三项功能包（称重台同品类累加防呆与结算红冲、小程序免估重看货单与可点估重参照、欠款账龄催款复制与管理端自助改密码）并按用户4条UI原则清理多余辅助文字",
+  "task_id": "20261224T153925-ui-cf4c9453",
+  "task": "双端UI降噪与去术语化：清理全页位置复读标题、卡片通胀与英文技术标签",
   "intent": "code_change",
   "status": "investigating",
   "risk": {
@@ -12,15 +12,17 @@
   "baseline": {
     "is_git_repository": true,
     "branch": "main",
-    "head": "df31a29bc1ae4ffc28c34a727f16484de4750c3b",
+    "head": "3b2373721fd4628641f1799cd18cc7ad047f7207",
     "tracked_modified": [
+      ".obsidiantowiki/task-state.json",
       "miniprogram/config.js"
     ],
     "untracked": [],
     "path_hashes": {
+      ".obsidiantowiki/task-state.json": "866991101aa9783993fbe105c477ef0b831939606c6a54eca4d9b9dbbf01080b",
       "miniprogram/config.js": "c3e8380e5d3aef49aac39a7a13c6df6efc6b53955e1e8a643d8255599e73efbc"
     },
-    "captured_at": "2026-12-24T14:53:56+08:00"
+    "captured_at": "2026-12-24T15:39:25+08:00"
   },
   "acceptance": [],
   "scope": {
@@ -42,7 +44,7 @@
       "stable_key": "initial-project-snapshot",
       "summary": "Initial project snapshot: 8 governed control files are present.",
       "evidence_refs": [
-        "git:df31a29bc1ae4ffc28c34a727f16484de4750c3b",
+        "git:3b2373721fd4628641f1799cd18cc7ad047f7207",
         "control:PRODUCT_SPEC.md",
         "control:ARCHITECTURE.md",
         "control:TASKS.md",
@@ -56,17 +58,17 @@
     }
   ],
   "timestamps": {
-    "created_at": "2026-12-24T14:53:56+08:00",
-    "updated_at": "2026-12-24T14:53:59+08:00",
-    "status_changed_at": "2026-12-24T14:53:56+08:00"
+    "created_at": "2026-12-24T15:39:25+08:00",
+    "updated_at": "2026-12-24T15:39:25+08:00",
+    "status_changed_at": "2026-12-24T15:39:25+08:00"
   },
   "history": [
     {
       "from": "detected",
       "to": "investigating",
       "reason": "task detected",
-      "at": "2026-12-24T14:53:56+08:00"
+      "at": "2026-12-24T15:39:25+08:00"
     }
   ],
-  "context_receipt": "C:\\Work\\note\\CursorWorkSpace\\Waste-Recycling\\.obsidiantowiki\\context-receipts\\20261224T145356-4-ui-49d06ac5.json"
+  "context_receipt": "C:\\Work\\note\\CursorWorkSpace\\Waste-Recycling\\.obsidiantowiki\\context-receipts\\20261224T153925-ui-cf4c9453.json"
 }

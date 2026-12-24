@@ -22,7 +22,7 @@ export function methodLabel(method: string | null | undefined): string {
   if (method === "wechat_transfer") return "微信转账";
   if (method === "cash") return "现金";
   if (method === "credit") return "赊账挂账";
-  return "";
+  return method ? "线下结算" : "";
 }
 
 export function orderTypeLabel(type: string): string {

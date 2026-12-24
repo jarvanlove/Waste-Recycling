@@ -10,8 +10,6 @@ const data = ref<Inventory | null>(null);
 const errorMsg = ref("");
 const loading = ref(false);
 
-const now = new Date();
-const dateNote = `${now.getMonth() + 1}月${now.getDate()}日`;
 
 // 0.18.0：出入库流水品类/方向筛选 + 分页（品类结余汇总不受筛选影响）
 const flowCatId = ref<number | null>(null);
@@ -405,14 +403,6 @@ const groups = computed(() => {
 
 <template>
   <div class="inventory-page">
-    <div class="d-topbar">
-      <div>
-        <div class="d-title">库存</div>
-        <div class="d-sub">在库结余、混装批次拆包与出入库流水</div>
-      </div>
-      <span class="module-note">{{ dateNote }}</span>
-    </div>
-
     <div class="inv-body">
     <div v-if="errorMsg" class="error-line">
       {{ errorMsg }}
@@ -695,14 +685,10 @@ const groups = computed(() => {
   flex-direction: column;
 }
 
-.inv-body { flex: 1; padding: 20px 32px 32px; }
+.inv-body { flex: 1; padding: 18px 32px 32px; }
 
-.panel { padding: 12px 18px 16px; }
+.panel { margin-top: 16px; padding: 12px 18px 16px; }
 
-.module-note {
-  font-size: 13px;
-  color: var(--ink-3);
-}
 
 .error-line {
   margin-top: 14px;

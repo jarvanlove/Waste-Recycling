@@ -44,7 +44,8 @@ def put_llm_settings(
     db: Session = Depends(get_db), settings: Settings = Depends(get_settings),
 ) -> LlmSettingsOut:
     if payload.llm_provider != "rule" and not _configured(payload.llm_provider, settings):
-        raise HTTPException(422, f"未配置 {payload.llm_provider} 的 API key（服务器 .env）")
+        label = {"minimax": "MiniMax", "deepseek": "DeepSeek"}.get(payload.llm_provider, payload.llm_provider)
+        raise HTTPException(422, f"未配置 {label} 的 AI 密钥，请在服务器环境变量中配置")
     if db.get(SiteSettings, 1) is None:
         db.add(SiteSettings(id=1))
         db.flush()
@@ -73,7 +74,8 @@ def list_models(
     settings: Settings = Depends(get_settings),
 ) -> dict:
     if not _configured(provider, settings):
-        raise HTTPException(503, f"未配置 {provider} 的 API key（服务器 .env）")
+        label = {"minimax": "MiniMax", "deepseek": "DeepSeek"}.get(provider, provider)
+        raise HTTPException(503, f"{label} 的 AI 密钥尚未配置")
     try:
         models = fetch_chat_models(provider, settings, refresh=refresh)
     except ProviderError as exc:

@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "query": "双端UI降噪与去术语化：清理全页位置复读标题、卡片通胀与英文技术标签",
+  "task_id": "20261224T153925-ui-cf4c9453",
+  "contract": {
+    "task_id": "20261224T153925-ui-cf4c9453",
+    "required_kinds": [
+      "current_control",
+      "active_decision",
+      "open_risk"
+    ],
+    "max_age_days": {
+      "active_decision": 180,
+      "open_risk": 30
+    },
+    "max_cards": 6,
+    "token_budget": 6000,
+    "missing_policy": "block_for_p1_p0"
+  },
+  "l0": {
+    "git_head": "3b2373721fd4628641f1799cd18cc7ad047f7207"
+  },
+  "l1_files": [
+    {
+      "path": "PRODUCT_SPEC.md",
+      "hash": "51d922b9c5410d8bb5b5f89bcb3dfd25a0a2237a8c4440466ea7b8acc87837b0",
+      "authority": "L1"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "hash": "aa343147034086b471a2fef6736746dc4eea7a1e20520db7083329a0cd7060df",
+      "authority": "L1"
+    },
+    {
+      "path": "TASKS.md",
+      "hash": "54acd9a244b39456509dde1eda19b2c7ad41a9d6cac97b2376a091ab6acef9f6",
+      "authority": "L1"
+    }
+  ],
+  "project_memory": {
+    "path": "20_projects/active/waste-recycling/project.memory.md",
+    "hash": "d01b00b17abea75eb5fcc0e492d2f1ade1276776f36ba8fac4ffe7c882660be3",
+    "trust_state": "trusted"
+  },
+  "cards": [],
+  "missing": [
+    "active_decision",
+    "open_risk"
+  ],
+  "conflicts": [],
+  "status": "missing",
+  "context": "# OTW Context Pack\n- query: 双端UI降噪与去术语化：清理全页位置复读标题、卡片通胀与英文技术标签\n- status: missing\n- token_budget: 6000\n- L1 controls: PRODUCT_SPEC.md@51d922b9c541, ARCHITECTURE.md@aa3431470340, TASKS.md@54acd9a244b3\n- project_memory: 20_projects/active/waste-recycling/project.memory.md@d01b00b17abe [trusted]\n- PRODUCT_SPEC.md: - A user-facing requirement changes.\n- ARCHITECTURE.md: - TODO: document project runtime and framework shape.\n- TASKS.md: - 0.27.0 三项功能包与双端 UI 去冗余已完成收口（见下方 Done）。下一步：用户浏览器 Ctrl+F5 刷新验收管理端（称重台累加/红冲、欠款账龄与复制账单、设置第 4 Tab 改密码、订单已完成红冲），在微信开发者工具重新编译验收小程序（参照卡、免估重开关）。\n- project_memory excerpt: - 0.26.0 双端 UX 全量修复与开发库假数据清理已完成收口，等待用户本机浏览器（http://127.0.0.1:5173）与微信开发者工具实机验收。\n",
+  "budget": {
+    "limit": 6000,
+    "used": 289,
+    "max_cards": 6
+  },
+  "excluded": [],
+  "dropped": [],
+  "degradation": "missing",
+  "generated_at": "2026-12-24T07:39:25.333434+00:00",
+  "content_hash": "0bb7104e755fa183798f6f7ec3d7ae9ead88c4e4567e60d37dcb55c26f866ab3"
+}

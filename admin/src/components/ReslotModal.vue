@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { updateSlot } from "../api/orders";
+import DatePicker from "./DatePicker.vue";
 import UiIcon from "./UiIcon.vue";
 import {
   SLOT_OPTIONS,
@@ -83,27 +84,15 @@ watch(
   { immediate: true },
 );
 
-function maskDateInput(v: string): string {
-  const digits = v.replace(/[^\d]/g, "").slice(0, 8);
-  if (digits.length <= 4) return digits;
-  if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
-  return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
-}
-
-function onCustomDateInput(e: Event) {
-  const el = e.target as HTMLInputElement | null;
-  const masked = maskDateInput(customDate.value);
-  if (customDate.value !== masked) customDate.value = masked;
-  if (el && el.value !== masked) el.value = masked;
-  if (isValidIsoDate(masked)) {
-    pickSlotState(masked);
-  }
+function onCustomDateModel(v: string) {
+  customDate.value = v;
+  if (isValidIsoDate(v)) pickSlotState(v);
 }
 
 const dateError = computed(() => {
   const v = customDate.value.trim();
   if (!v) return "请选择预约日期";
-  if (!isValidIsoDate(v)) return "日期格式应为 YYYY-MM-DD";
+  if (!isValidIsoDate(v)) return "请选完整的年月日";
   if (v < todayIso()) return "不能选择过去的日期";
   return "";
 });
@@ -216,16 +205,13 @@ async function confirm() {
           <span class="q-day-sub">{{ d.sub }}</span>
         </button>
       </div>
-      <div class="u-input custom-date" :class="{ 'input-err': dateError && customDate }">
-        <UiIcon name="calendar" :size="16" />
+      <div class="reslot-date-row">
         <span class="cd-prefix">其他日期：</span>
-        <input
-          v-model="customDate"
-          type="text"
-          inputmode="numeric"
-          placeholder="YYYY-MM-DD"
-          aria-label="其他预约日期（YYYY-MM-DD）"
-          @input="onCustomDateInput"
+        <DatePicker
+          :model-value="customDate"
+          placeholder="选择日期"
+          aria-label="其他预约日期"
+          @update:model-value="onCustomDateModel"
         />
       </div>
 
@@ -319,7 +305,7 @@ async function confirm() {
 .q-day.on { border-color: var(--pine); background: var(--pine-tint); color: var(--pine); }
 .q-day-label { font-size: 14px; font-weight: 600; }
 .q-day-sub { font-size: 12px; margin-top: 2px; }
-.custom-date { margin-top: 10px; height: 44px; border-radius: 10px; }
+.reslot-date-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .cd-prefix { font-size: 13px; white-space: nowrap; }
 .input-err { border-color: var(--danger); }
 

@@ -44,7 +44,8 @@ def fetch_chat_models(provider: str, settings, timeout: float = 8.0, refresh: bo
     """
     got = creds(provider, settings)
     if got is None:
-        raise ValueError(f"未配置 {provider} 的 API key")
+        label = {"minimax": "MiniMax", "deepseek": "DeepSeek"}.get(provider, provider)
+        raise ValueError(f"未配置 {label} 的 AI 密钥")
     key, base = got
     cached = _CHAT_MODEL_CACHE.get(provider)
     if not refresh and cached and time.time() - cached[0] < CACHE_TTL_SECONDS:

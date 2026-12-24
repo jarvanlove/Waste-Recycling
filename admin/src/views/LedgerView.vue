@@ -191,7 +191,7 @@ function applyCustomRange() {
   const to = dateTo.value.trim();
   if (!from && !to) return applyPreset("all");
   if ((from && !isValidDayText(from)) || (to && !isValidDayText(to))) {
-    filterMsg.value = "日期格式须为 YYYY-MM-DD（如 2026-12-01）";
+    filterMsg.value = "日期请选完整的年月日";
     return;
   }
   if (from && to && from > to) {
@@ -267,6 +267,11 @@ function fmtTimeCompact(iso: string): string {
 
 const methodText = (m: string) => (m === "cash" ? "现金" : "微信转账");
 const ledgerNum = (v?: string) => `¥ ${fmtMoney(v ?? "0.00")}`;
+const todayPaidText = computed(() => {
+  const l = ledger.value;
+  if (!l) return "0.00";
+  return fmtMoney(Math.max(0, Number(l.today_expense) - Number(l.today_credit)));
+});
 
 // 周图几何：固定 viewBox 宽，柱组在槽内均匀分布，横轴标签用 HTML 渲染避免 SVG 拉伸放大字号
 const chart = computed(() => {
@@ -423,14 +428,10 @@ async function submitSale() {
 
 <template>
   <div class="ledger-page">
-    <div class="d-topbar">
-      <div>
-        <div class="d-title">流水账</div>
-        <div class="d-sub">收购、卖货与赊还往来明细</div>
-      </div>
+    <div class="d-topbar ledger-topbar">
       <div class="head-right">
         <button class="d-btn d-btn-o export-btn" :disabled="exporting" @click="onExport">
-          {{ exporting ? "导出中…" : exportCapped ? "导出最近 5000 条" : "导出 CSV" }}
+          {{ exporting ? "导出中…" : "导出表格" }}
         </button>
         <button class="d-btn d-btn-p sale-open-btn" @click="openSale">记一笔卖货</button>
       </div>
@@ -441,59 +442,34 @@ async function submitSale() {
     <div v-if="paidNotice" class="paid-notice">{{ paidNotice }}</div>
 
     <template v-if="ledger">
-      <!-- 汇总两组：今日现金 / 本月汇总（0.25.0 口径：赊账与已付拆开，现金净结余单列口径注） -->
-      <div class="sum-groups">
-        <section class="sum-group" aria-label="今日现金">
-          <div class="sum-group-title">今日现金</div>
-          <div class="sum-group-cards">
-            <div class="d-card sum-cell">
-              <div class="sum-label">今日收货支出</div>
-              <div class="sum-num">¥ {{ fmtMoney(ledger.today_expense) }}</div>
-            </div>
-            <div class="d-card sum-cell">
-              <div class="sum-label">今日卖货收入</div>
-              <div class="sum-num sum-num-green">¥ {{ fmtMoney(ledger.today_income) }}</div>
-            </div>
-            <div class="d-card sum-cell">
-              <div class="sum-label">今日赊账挂账</div>
-              <div class="sum-num sum-num-ochre">{{ ledgerNum(ledger.today_credit) }}</div>
-            </div>
-          </div>
-        </section>
-        <section class="sum-group" aria-label="本月汇总">
-          <div class="sum-group-title">本月汇总</div>
-          <div class="sum-group-cards">
-            <div class="d-card sum-cell">
-              <div class="sum-label">本月卖货收入</div>
-              <div class="sum-num sum-num-green">{{ ledgerNum(ledger.month_income) }}</div>
-            </div>
-            <div class="d-card sum-cell">
-              <div class="sum-label">收购已付（现金+微信）</div>
-              <div class="sum-num">{{ ledgerNum(ledger.month_paid) }}</div>
-            </div>
-            <div class="d-card sum-cell">
-              <div class="sum-label">本月赊账挂账</div>
-              <div class="sum-num sum-num-ochre">{{ ledgerNum(ledger.month_credit) }}</div>
-              <div class="sum-note">挂账成本已记支出，未付现金</div>
-            </div>
-            <div class="d-card sum-cell">
-              <div class="sum-label">本月还款销账</div>
-              <div class="sum-num sum-num-pine">{{ ledgerNum(ledger.month_repay) }}</div>
-            </div>
-            <div class="d-card sum-cell">
-              <div class="sum-label">本月现金净结余</div>
-              <div class="sum-num sum-num-pine">{{ ledgerNum(ledger.month_cash_net) }}</div>
-            </div>
-          </div>
-          <p class="sum-caliber">现金净结余 = 卖货收入 − 已付收购 + 已收还款</p>
-        </section>
+      <!-- 汇总紧凑条：一行 4 个核心数字，赊账与还款作小注顺带体现（悬停可见净结余口径） -->
+      <div class="d-card sum-strip" title="现金净结余 = 卖货收入 − 已付收购 + 已收还款">
+        <div class="sum-cell">
+          <div class="sum-label">今日已付</div>
+          <div class="sum-num">¥ {{ todayPaidText }}</div>
+          <div class="sum-sub">今日赊账 {{ ledgerNum(ledger.today_credit) }}</div>
+        </div>
+        <div class="sum-cell">
+          <div class="sum-label">本月卖货收入</div>
+          <div class="sum-num sum-num-green">{{ ledgerNum(ledger.month_income) }}</div>
+          <div class="sum-sub">今日收入 {{ ledgerNum(ledger.today_income) }}</div>
+        </div>
+        <div class="sum-cell">
+          <div class="sum-label">本月收购已付</div>
+          <div class="sum-num">{{ ledgerNum(ledger.month_paid) }}</div>
+          <div class="sum-sub">本月赊账 {{ ledgerNum(ledger.month_credit) }}</div>
+        </div>
+        <div class="sum-cell">
+          <div class="sum-label">本月现金净结余</div>
+          <div class="sum-num sum-num-pine">{{ ledgerNum(ledger.month_cash_net) }}</div>
+          <div class="sum-sub">本月已还 {{ ledgerNum(ledger.month_repay) }}</div>
+        </div>
       </div>
 
       <!-- 筛选栏：预设区间 + 自定义日期文本 + 收支类型（分组分段容器，禁掉出） -->
       <div class="filter-bar">
         <div class="filter-group">
-          <span class="filter-group-label" id="range-label">时间</span>
-          <div class="seg-group" role="group" aria-label="快捷日期" aria-labelledby="range-label">
+          <div class="seg-group" role="group" aria-label="快捷日期">
             <button
               v-for="p in ([['today', '今天'], ['7d', '近7天'], ['month', '本月'], ['all', '全部']] as const)"
               :key="p[0]"
@@ -505,17 +481,15 @@ async function submitSale() {
           </div>
         </div>
         <div class="filter-group">
-          <span class="filter-group-label" id="custom-range-label">自定义</span>
           <div class="date-inputs">
-            <DatePicker v-model="dateFrom" placeholder="开始日期" aria-label="开始日期" aria-labelledby="custom-range-label" @change="applyCustomRange" />
+            <DatePicker v-model="dateFrom" placeholder="开始日期" aria-label="开始日期" @change="applyCustomRange" />
             <span class="date-sep">至</span>
-            <DatePicker v-model="dateTo" align="right" placeholder="结束日期" aria-label="结束日期" aria-labelledby="custom-range-label" @change="applyCustomRange" />
+            <DatePicker v-model="dateTo" align="right" placeholder="结束日期" aria-label="结束日期" @change="applyCustomRange" />
             <button type="button" class="filter-apply" @click="applyCustomRange">查询</button>
           </div>
         </div>
         <div class="filter-group">
-          <span class="filter-group-label" id="kind-label">类型</span>
-          <div class="seg-group type-seg-group" role="group" aria-label="流水类型" aria-labelledby="kind-label">
+          <div class="seg-group type-seg-group" role="group" aria-label="流水类型">
             <button
               v-for="k in ([['all', '全部'], ['expense', '收货支出'], ['income', '卖货收入'], ['credit', '赊账挂账'], ['repay', '还款销账']] as const)"
               :key="k[0]"
@@ -538,7 +512,7 @@ async function submitSale() {
           <span class="c-amt c-amt-head">金额</span>
           <span class="c-method">结算方式</span>
         </div>
-        <div v-if="ledger.rows.length === 0" class="tr-empty">○ 暂时没有流水</div>
+        <div v-if="ledger.rows.length === 0" class="tr-empty">暂时没有流水</div>
         <div v-for="(r, i) in ledger.rows" :key="i" class="tr">
           <span class="c-time">
             <span class="t-full">{{ fmtTime(r.created_at) }}</span>
@@ -566,11 +540,11 @@ async function submitSale() {
       <!-- 本周收支 -->
       <div class="d-card panel chart-panel">
         <div class="chart-head">本周收支</div>
-        <div class="legend">
+        <div v-if="!weekEmpty" class="legend">
           <span class="legend-item"><span class="legend-swatch swatch-exp"></span>收货支出</span>
           <span class="legend-item"><span class="legend-swatch swatch-inc"></span>卖货收入</span>
         </div>
-        <div v-if="weekEmpty" class="chart-empty">本周暂无收支流水</div>
+        <div v-if="weekEmpty" class="chart-empty chart-empty-slim">本周暂无收支流水</div>
         <svg
           v-else
           width="100%"
@@ -710,7 +684,7 @@ async function submitSale() {
 .ledger-body { flex: 1; padding: 20px 32px 32px; }
 
 .panel { padding: 4px 18px 14px; }
-.table-panel { margin-top: 16px; overflow-x: auto; }
+.table-panel { margin-top: 12px; overflow-x: auto; }
 .chart-panel { margin-top: 16px; }
 
 .head-right {
@@ -729,24 +703,22 @@ async function submitSale() {
 }
 
 /* 汇总：今日现金 / 本月汇总 两组 */
-.sum-groups { margin-top: 4px; display: flex; flex-direction: column; gap: 16px; }
-.sum-group-title { font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 8px; }
-.sum-group-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
-.sum-cell { padding: 14px 16px 16px; }
+.ledger-topbar { justify-content: flex-end; }
+.sum-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 12px 0; margin-top: 4px; }
+.sum-cell { padding: 2px 20px; border-left: 1px solid var(--line-soft); min-width: 0; }
+.sum-cell:first-child { border-left: none; }
 .sum-label { font-size: 12px; color: var(--ink-3); }
 .sum-num {
   font-family: "Noto Serif SC", serif;
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 600;
-  margin-top: 6px;
+  margin-top: 4px;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 .sum-num-green { color: var(--pine); }
-.sum-num-ochre { color: var(--ochre); }
 .sum-num-pine { color: var(--pine); }
-.sum-note { font-size: 12px; color: var(--ink-3); margin-top: 2px; line-height: 1.4; text-wrap: pretty; }
-.sum-caliber { margin: 8px 2px 0; font-size: 12px; color: var(--ink-3); line-height: 1.6; }
+.sum-sub { font-size: 12px; color: var(--ink-3); margin-top: 2px; font-variant-numeric: tabular-nums; }
 
 .export-btn:focus-visible,
 .seg-btn:focus-visible,
@@ -761,19 +733,13 @@ async function submitSale() {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 14px;
-  margin-top: 16px;
+  margin-top: 12px;
 }
 
 .filter-group {
   display: flex;
   align-items: center;
-  gap: 8px;
-  background: var(--surface);
-  border: 1px solid var(--line-soft);
-  border-radius: 12px;
-  padding: 6px 10px;
 }
-.filter-group-label { font-size: 12px; color: var(--ink-2); font-weight: 600; flex-shrink: 0; }
 
 .seg-group {
   display: inline-flex;
@@ -977,8 +943,9 @@ async function submitSale() {
   text-align: center;
   color: var(--ink-3);
   font-size: 13px;
-  padding: 40px 0;
+  padding: 16px 0;
 }
+.chart-empty-slim { text-align: left; font-size: 12px; padding: 10px 0 4px; }
 
 .week-chart {
   display: block;
@@ -1252,18 +1219,15 @@ async function submitSale() {
   .head-right {
     gap: 10px;
   }
-  .sum-groups {
-    gap: 12px;
-  }
-  .sum-group-cards {
+  .sum-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .sum-group:nth-child(2) .sum-cell:nth-child(5):last-child {
-    grid-column: 1 / -1;
+    row-gap: 12px;
   }
   .sum-cell {
-    padding: 12px 14px;
+    padding: 2px 12px;
+  }
+  .sum-cell:nth-child(3) {
+    border-left: none;
   }
   .sum-num {
     font-size: 18px;

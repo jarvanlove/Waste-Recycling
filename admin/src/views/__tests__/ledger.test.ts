@@ -69,15 +69,17 @@ describe("LedgerView 原型结构", () => {
     const wrapper = mountView();
     await flushPromises();
     const text = wrapper.text();
-    expect(text).toContain("流水账");
-    // 汇总区分两组：今日现金 / 本月汇总（0.25.0 口径，误导性的「本月净额」不再出现）
-    expect(text).toContain("今日现金");
-    expect(text).toContain("本月汇总");
-    expect(text).toContain("今日收货支出");
-    expect(text).toContain("今日卖货收入");
-    expect(text).toContain("本月现金净结余");
+    // 位置唯一律：菜单已有「流水账」，页内不再渲染同名大标题
+    expect(wrapper.find(".d-title").exists()).toBe(false);
+    // 0.28.0：8 张 KPI 卡收敛为一行 4 数字紧凑条，赊账/还款作小注顺带体现
+    expect(wrapper.find(".sum-strip").exists()).toBe(true);
+    expect(wrapper.findAll(".sum-strip .sum-cell").length).toBe(4);
+    for (const label of ["今日已付", "本月卖货收入", "本月收购已付", "本月现金净结余"]) {
+      expect(text).toContain(label);
+    }
     expect(text).toContain("2,370.20");
-    expect(text).toContain("现金净结余 = 卖货收入");
+    expect(text).toContain("本月赊账");
+    expect(text).not.toContain("现金净结余 = 卖货收入");
     expect(text).not.toContain("本月净额");
     // 表头五列
     for (const h of ["时间", "类型", "摘要", "金额", "结算方式"]) expect(text).toContain(h);
@@ -91,20 +93,16 @@ describe("LedgerView 原型结构", () => {
     expect(text).toContain("卖给下游打包站（黄板纸 1.2 吨）");
   });
 
-  it("筛选按钮分两组圆角分段容器：时间组与类型组各有标签与独立分段框", async () => {
+  it("筛选栏无分组文字标签：快捷日期分段、自绘日期与类型分段直接并排", async () => {
     const wrapper = mountView();
     await flushPromises();
+    expect(wrapper.findAll(".filter-group-label").length).toBe(0);
     const groups = wrapper.findAll(".filter-group");
-    expect(groups.length).toBe(3); // 时间 / 自定义日期 / 类型
-    const labels = wrapper.findAll(".filter-group-label");
-    expect(labels.map((l) => l.text())).toEqual(["时间", "自定义", "类型"]);
-    // 两组各自的分段容器存在且包含对应按钮（「还款销账」在类型分段框内）
-    const typeGroup = groups.find((g) => g.find(".filter-group-label").text() === "类型")!;
-    const typeSeg = typeGroup.find(".seg-group");
-    expect(typeSeg.exists()).toBe(true);
-    expect(typeSeg.findAll(".seg-btn").map((b) => b.text())).toContain("还款销账");
-    const rangeSeg = groups.find((g) => g.find(".filter-group-label").text() === "时间")!.find(".seg-group");
-    expect(rangeSeg.findAll(".seg-btn").map((b) => b.text())).toEqual(["今天", "近7天", "本月", "全部"]);
+    expect(groups.length).toBe(3);
+    expect(groups[0].findAll(".seg-btn").map((b) => b.text())).toEqual(["今天", "近7天", "本月", "全部"]);
+    expect(groups[2].find(".seg-group").exists()).toBe(true);
+    expect(groups[2].findAll(".seg-btn").map((b) => b.text())).toEqual(["全部", "收货支出", "卖货收入", "赊账挂账", "还款销账"]);
+    expect(groups[1].findAll(".date-input").length).toBe(2);
   });
 
   it("本周收支全 0 时显示友好空态而非空白细轴", async () => {
@@ -120,6 +118,8 @@ describe("LedgerView 原型结构", () => {
     await flushPromises();
     expect(wrapper.text()).toContain("本周暂无收支流水");
     expect(wrapper.find(".week-chart rect").exists()).toBe(false);
+    expect(wrapper.find(".legend").exists()).toBe(false);
+    expect(wrapper.find(".chart-empty-slim").exists()).toBe(true);
   });
 
   it("formats time column as 今天/昨天/M月D日", async () => {
@@ -410,7 +410,7 @@ describe("LedgerView 原型结构", () => {
     });
   });
 
-  it("validates custom YYYY-MM-DD range before calling API", async () => {
+  it("validates custom date range before calling API with plain Chinese hint", async () => {
     const wrapper = mountView();
     await flushPromises();
     const callsBefore = (fetchLedger as ReturnType<typeof vi.fn>).mock.calls.length;
@@ -419,7 +419,7 @@ describe("LedgerView 原型结构", () => {
     await inputs[0]!.setValue("2026/12/01");
     await inputs[1]!.setValue("2026-12-03");
     await wrapper.find(".filter-apply").trigger("click");
-    expect(wrapper.text()).toContain("日期格式须为 YYYY-MM-DD");
+    expect(wrapper.text()).toContain("日期请选完整的年月日");
 
     await inputs[0]!.setValue("2026-12-05");
     await inputs[1]!.setValue("2026-12-01");
@@ -557,7 +557,8 @@ describe("LedgerView 原型结构", () => {
       expect(fetchLedger).toHaveBeenLastCalledWith({
         date_from: "2026-12-01", date_to: undefined, kind: "all", page: 1, page_size: 20,
       });
-      expect(wrapper.find(".export-btn").text()).toContain("导出最近 5000 条");
+      expect(wrapper.find(".export-btn").text()).toBe("导出表格");
+      expect(wrapper.text()).not.toContain("导出 CSV");
       await wrapper.find(".export-btn").trigger("click");
       await flushPromises();
       expect(wrapper.text()).toContain("已导出最近 5000 条，更早记录请缩小日期范围");

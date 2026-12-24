@@ -12,7 +12,7 @@ const props = withDefaults(
     labelledby?: string;
     align?: "left" | "right";
   }>(),
-  { placeholder: "YYYY-MM-DD", ariaLabel: "日期", labelledby: undefined, align: "left" },
+  { placeholder: "选择日期", ariaLabel: "日期", labelledby: undefined, align: "left" },
 );
 const emit = defineEmits<{ "update:modelValue": [value: string]; change: [value: string] }>();
 
@@ -85,8 +85,19 @@ function pick(val: string) {
   open.value = false;
 }
 function onInput(e: Event) {
-  const raw = (e.target as HTMLInputElement).value;
-  const next = /^\d{8}$/.test(raw) ? `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}` : raw;
+  const el = e.target as HTMLInputElement;
+  const raw = el.value;
+  if (/[^\d-]/.test(raw)) {
+    emit("update:modelValue", raw);
+    return;
+  }
+  const digits = raw.replace(/-/g, "").slice(0, 8);
+  const next = digits.length <= 4
+    ? digits
+    : digits.length <= 6
+      ? `${digits.slice(0, 4)}-${digits.slice(4)}`
+      : `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
+  el.value = next;
   emit("update:modelValue", next);
 }
 function onKeydown(e: KeyboardEvent) {

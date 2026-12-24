@@ -138,11 +138,13 @@ const llmLoadError = ref("");
 const suggestMap = ref<Record<string, string[]>>({});
 const suggestLoading = ref(false);
 const suggestError = ref("");
+const suggestExpanded = ref(true);
+const hasAnySuggest = computed(() => Object.values(suggestMap.value).some((arr) => arr.length > 0));
 
 const PROVIDER_OPTIONS: { value: Provider; label: string }[] = [
-  { value: "minimax", label: "MiniMax 主用" },
-  { value: "deepseek", label: "DeepSeek 主用" },
-  { value: "rule", label: "关闭 LLM（纯规则）" },
+  { value: "minimax", label: "MiniMax" },
+  { value: "deepseek", label: "DeepSeek" },
+  { value: "rule", label: "关闭 AI（按关键词报价）" },
 ];
 
 const otherProvider = computed<Provider>(() =>
@@ -183,8 +185,9 @@ async function onRefreshModels() {
     }
   }));
   suggestMap.value = next;
+  if (okCount > 0) suggestExpanded.value = true;
   if (okCount === 0 && failed.length === 0) {
-    suggestError.value = "未配置任何 API key，无法获取模型列表";
+    suggestError.value = "服务器还没配好 AI 密钥，暂时无法获取推荐型号";
   } else if (failed.length) {
     suggestError.value = `${failed.join("、")} 模型列表获取失败（官方接口不可达？），其余结果已保留，可稍后重试`;
   }
@@ -215,7 +218,7 @@ async function onSaveLlm() {
     showNotice("success", "引擎配置已保存，即时生效");
   } catch (err) {
     const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-    showNotice("error", detail || "保存失败，请稍后重试");
+    showNotice("error", typeof detail === "string" ? detail.replace(/API\s*key/gi, "AI 密钥") : "保存失败，请稍后重试");
   } finally {
     llmSaving.value = false;
   }
@@ -501,12 +504,6 @@ onMounted(() => {
 
 <template>
   <div class="settings-page">
-    <div class="d-topbar">
-      <div>
-        <div class="d-title">系统设置</div>
-      </div>
-    </div>
-
     <div class="settings-body">
       <div class="settings-tabs" role="tablist" aria-label="设置分区">
         <button type="button" role="tab" id="tab-site" class="settings-tab" :class="{ on: activeTab === 'site' }" :aria-selected="activeTab === 'site'" aria-controls="sec-site" data-test="tab-site" @click="selectTab('site')" @keydown="onTabKeydown($event, 0)">站点信息</button>
@@ -638,14 +635,6 @@ onMounted(() => {
               placeholder="默认（自动选择）"
             />
           </label>
-          <div v-if="(suggestMap[llm.llm_provider] ?? []).length" class="chip-row">
-            <button
-              v-for="m in suggestMap[llm.llm_provider] ?? []"
-              :key="m"
-              class="chip"
-              @click="llm && (llm.llm_primary_model = m)"
-            >{{ m }}</button>
-          </div>
           <label class="site-row">
             <span class="site-label">备用模型</span>
             <input
@@ -655,13 +644,43 @@ onMounted(() => {
               placeholder="默认（自动选择）"
             />
           </label>
-          <div v-if="(suggestMap[otherProvider] ?? []).length" class="chip-row">
+          <div v-if="llm.llm_provider !== 'rule' && hasAnySuggest" class="suggest-box">
             <button
-              v-for="m in suggestMap[otherProvider] ?? []"
-              :key="m"
-              class="chip"
-              @click="llm && (llm.llm_backup_model = m)"
-            >{{ m }}</button>
+              type="button"
+              class="suggest-toggle"
+              :aria-expanded="suggestExpanded"
+              aria-controls="model-suggest-list"
+              @click="suggestExpanded = !suggestExpanded"
+            >
+              <span>可选型号参考（点一下填入）</span>
+              <span class="suggest-arrow">{{ suggestExpanded ? "收起" : "展开" }}</span>
+            </button>
+            <div v-if="suggestExpanded" id="model-suggest-list" class="suggest-body">
+              <div v-if="(suggestMap[llm.llm_provider] ?? []).length" class="suggest-line">
+                <span class="suggest-k">主用可选</span>
+                <div class="chip-row">
+                  <button
+                    v-for="m in suggestMap[llm.llm_provider] ?? []"
+                    :key="m"
+                    type="button"
+                    class="chip"
+                    @click="llm && (llm.llm_primary_model = m)"
+                  >{{ m }}</button>
+                </div>
+              </div>
+              <div v-if="(suggestMap[otherProvider] ?? []).length" class="suggest-line">
+                <span class="suggest-k">备用可选</span>
+                <div class="chip-row">
+                  <button
+                    v-for="m in suggestMap[otherProvider] ?? []"
+                    :key="m"
+                    type="button"
+                    class="chip"
+                    @click="llm && (llm.llm_backup_model = m)"
+                  >{{ m }}</button>
+                </div>
+              </div>
+            </div>
           </div>
           <div class="site-row">
             <span class="site-label label-nowrap">自动跟随最新</span>
@@ -673,11 +692,11 @@ onMounted(() => {
                 :disabled="llm.llm_provider === 'rule' || llmSaving"
               />
               <span class="switch-dot" :class="{ 'switch-dot-on': llm.llm_auto_refresh }"></span>
-              <span class="switch-text">每次问答自动拉取最新模型（更耗时）</span>
+              <span class="switch-text">每次问答自动获取最新型号</span>
             </label>
           </div>
           <div class="site-row">
-            <span class="site-label">Key 状态</span>
+            <span class="site-label">密钥状态</span>
             <span class="llm-keys">
               MiniMax：{{ llm.minimax_configured ? "已配置" : "未配置" }} ·
               DeepSeek：{{ llm.deepseek_configured ? "已配置" : "未配置" }}
@@ -685,7 +704,7 @@ onMounted(() => {
           </div>
           <div class="site-actions">
             <button class="mini-btn llm-refresh-btn" :disabled="suggestLoading" @click="onRefreshModels">
-              {{ suggestLoading ? "获取中…" : "刷新可选模型" }}
+              {{ suggestLoading ? "获取中…" : "刷新可选型号" }}
             </button>
             <button class="btn-save" :disabled="llmSaving" @click="onSaveLlm">
               {{ llmSaving ? "保存中…" : "保存引擎配置" }}
@@ -1514,26 +1533,53 @@ onMounted(() => {
   color: var(--ink-soft);
 }
 
+.suggest-box {
+  margin: 4px 0 4px 96px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-sm, 10px);
+  background: var(--surface-soft);
+}
+.suggest-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 38px;
+  padding: 0 12px;
+  border: none;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+.suggest-toggle:focus-visible { outline: 2px solid var(--pine); outline-offset: -2px; }
+.suggest-arrow { color: var(--pine); font-weight: 500; }
+.suggest-body { padding: 0 12px 10px; display: flex; flex-direction: column; gap: 8px; }
+.suggest-line { display: flex; align-items: flex-start; gap: 10px; }
+.suggest-k { font-size: 12px; color: var(--ink-3); line-height: 28px; flex-shrink: 0; }
+
 .chip-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin: 4px 0 8px 96px;
+  gap: 6px;
 }
 
 .chip {
-  border: 1px solid var(--ink);
-  background: transparent;
-  color: var(--ink);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
   font-size: 12px;
   padding: 3px 10px;
-  border-radius: 3px;
+  border-radius: 8px;
   cursor: pointer;
-  transition: filter 100ms ease-out;
+  font-family: inherit;
 }
 
 .chip:hover {
-  background: var(--hairline-soft);
+  border-color: var(--pine);
+  color: var(--pine);
 }
 
 .switch-row {
@@ -1624,7 +1670,7 @@ onMounted(() => {
   .phone-row .site-label { line-height: 1.4; }
   .site-label.label-nowrap { width: 100%; }
   .site-input { width: 100%; flex: none; min-width: 0; }
-  .chip-row, .model-help { margin-left: 0; }
+  .chip-row, .model-help, .suggest-box { margin-left: 0; }
   .site-actions { flex-wrap: wrap; gap: 10px; }
   .llm-keys { font-size: 12px; line-height: 1.6; }
 }

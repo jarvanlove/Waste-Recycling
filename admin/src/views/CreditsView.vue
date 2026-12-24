@@ -213,9 +213,6 @@ async function onExport() {
 <template>
   <div class="credits-page">
     <div class="d-topbar cr-topbar">
-      <div>
-        <h1 class="d-title">欠款管理</h1>
-      </div>
       <button
         type="button"
         class="d-btn d-btn-o cr-export"
@@ -407,7 +404,7 @@ async function onExport() {
 
 <style scoped>
 .credits-page { min-height: 100%; background: var(--board); }
-.cr-topbar { justify-content: space-between; }
+.cr-topbar { justify-content: flex-end; }
 .cr-topbar .d-btn { display: inline-flex; align-items: center; gap: 6px; }
 .cr-body { padding: 18px 22px 32px; }
 .cr-banner { padding: 10px 14px; border-radius: var(--r-sm); margin-bottom: 12px; font-size: 14px; }

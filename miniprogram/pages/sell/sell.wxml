@@ -9,7 +9,6 @@
         <image class="ic-sm" src="{{mode === 'station' ? icons.scaleWhite : icons.scale}}" mode="aspectFit" /> 送到站
       </view>
     </view>
-    <view class="mode-hint">{{mode === 'station' ? '拉到站称重 · 报核销码结算' : '师傅按约上门 · 现场称重结算'}}</view>
 
     <view class="pill-row">
       <text

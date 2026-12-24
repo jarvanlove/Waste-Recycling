@@ -1,7 +1,6 @@
 .page { background: var(--paper); min-height: 100vh; }
 .body { padding: 16rpx 24rpx 340rpx; }
 
-.mode-hint { font-size: 25rpx; color: var(--ink-2); line-height: 1.5; margin: -2rpx 2rpx 14rpx; }
 .mode-seg { margin-bottom: 16rpx; }
 .mode-seg .seg-item { display: flex; align-items: center; justify-content: center; gap: 12rpx; }
 

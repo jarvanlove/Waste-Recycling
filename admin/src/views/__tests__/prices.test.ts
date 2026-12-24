@@ -57,7 +57,7 @@ describe("PricesView 行内批量改价（保存即生效、无发布按钮）",
     const wrapper = mountView();
     await flushPromises();
     const text = wrapper.text();
-    expect(text).toContain("今日价目");
+    expect(wrapper.find(".d-title").exists()).toBe(false);
     expect(text).toContain("今日沿用 12月2日 价目 · 改价即生效");
     expect(text).not.toContain("发布今日价目");
     expect(text).not.toContain("待发布");

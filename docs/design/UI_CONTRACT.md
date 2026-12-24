@@ -43,6 +43,8 @@ Lower-priority sources must not override higher-priority sources.
 - 2026-12-24（0.27.0，用户给定 4 条 UI 原则，长期适用于双端迭代）原话：「减少多余的辅助文字，把注意力放回布局和交互设计上。减少重复说明，按钮和功能已经表达清楚的内容，不必反复解释。让布局承担信息传达，通过图标、层级和交互引导用户。把界面空间留给核心功能，提升整体视觉和使用体验。」并指出「很多页面存在不必要的元素」。据此清理双端重复副标、KPI 副说明、混装步骤说明卡、卖品步进提示与重复模式句、我的页脚重复口径句；Golden 与 baseline 不变，仅收紧文字密度与补齐交互本体。
 - 2026-12-24（0.27.0 新交互本体登记）：① 称重台 `DupBar.vue`（同品类再次加入内联三选一：累加/覆盖/取消，键盘可达自绘按钮）与 `VoidPanel.vue`（红冲原因快捷 chip + 输入 + 确认，内嵌称重台回执与订单页 `u-overlay`/`u-modal` 弹窗）沿用 dir-1 纸感 token 与松绿主色，不新增 hex；② 设置页新增第 4 个真实 Tab「账号安全」（`tab-acct` / `sec-acct`），补回 dir-1-admin 原型本有的站长改密区（此前登记为有意偏差②，现恢复该能力但布局仍保持单面板 Tab 形态），密码输入框复用 `.site-input` 视觉但独立 `.pwd-input` 类；③ 欠款页客户名旁账龄徽标（30/60 天分色）、标题右侧按余额/按天数分段、手机号行复制账单按钮均用既有 token；④ 小程序卖品实物参考卡整行可点（≥88rpx 热区）+ 自绘 switch 免估重开关（≥96rpx 行高），未估重金额态显示「按实称为准」而非 ¥0.00。
 
+- 2026-12-24（0.28.0 双端 UI 降噪与去术语化）：在保留批准 Golden 与 `dir-1-liubai-trust` baseline 的前提下，删管理端 7 个业务页同名 `.d-title` 与重复副标、删左栏底部不可点 `.d-user` 身份块（手机由外壳 `.mob-bar` 唯一承担标题）；流水账 8 张 KPI 卡合并为 4 格紧凑 `.sum-strip`（次级赊账/今日/还款口径作小注，首屏完整露出 9 行流水）并去筛选分组标签与公式行；历史订单与改期自定义日期全面接入自绘 `DatePicker`；导出/日期/引擎配置/状态回退全部中文化，型号 chips 收进「可选型号参考（点一下填入）」自绘折叠区；小程序首页大字品牌块收为「营业中 · 时段」状态行、删底部重复说明，卖品删 `.mode-hint` 复读行保留方式胶囊与原生导航标题；立 4 条硬规则并配模板正则 vitest 与小程序 wxml/statusMeta mjs 防复发测试。证据：`docs/design/qa/0.28.0-denoise/`。
+
 ## Visual Direction Baseline
 
 - Project baseline: `docs/design/UI_VISUAL_BASELINE.json`
@@ -54,6 +56,11 @@ When no approved screen, Figma node, or existing project baseline exists, use th
 The first approved U1+ direction becomes the project baseline. U1 and U2 work must retain it. A different direction requires a U3 task, an approved Design RFC, and an updated project baseline. Implement semantic tokens such as canvas, surface, text, border, action, accent, and focus state; do not add ad hoc hex values from a color chart.
 
 ## Implementation Boundaries
+
+- **位置唯一律（0.28.0 起）**：菜单（桌面左栏高亮项、手机外壳顶栏当前菜单名、小程序原生导航标题与 tabBar）已经表达当前位置时，页内左上角不得再重复同名大标题（`.d-title` / `<h1>`）或同名副标；页内只保留功能切换 Tab/分段、窄工具条（状态徽标 + 操作按钮）或真实业务汇总数字。
+- **零技术术语律（0.28.0 起）**：面向站长与居民的可见文字（按钮、标签、placeholder、报错、提示、空态）必须是自然中文业务话术；除通用计量单位（如 `kg`）和模型供应商专名（`MiniMax`/`DeepSeek`）外，禁止出现 `YYYY-MM-DD`、`CSV`、`UTF-8`、`LLM`、`API key` 及后端裸英文状态码回退（未知状态统一中文兜底如「处理中」）。导出按钮统一叫「导出表格」或「导出欠款表」，日期用自绘 `DatePicker` 配中文 placeholder。
+- **副标题与小注准入测试（0.28.0 起）**：每条副标题、说明小注、公式行必须通过「删掉它，用户还能不能正确操作？」测试——不能通过即删；必要的口径公式放进数字条/指标的悬停 `title` 或帮助提示，不占正文常驻行。
+- **增量合并优先律（0.28.0 起）**：新功能优先合并进既有工具条、分段或卡片内，禁止默认往页首/页尾追加新卡片、新说明条或新 KPI 组；多张同口径指标卡优先合并为一条紧凑数字条（赊账、还款等次级口径用小标签顺带体现）。
 
 - Reuse approved project components and tokens before adding a new visual value.
 - **UI 铁律（2026-12-08 用户裁定）：管理端所有组件自绘，禁止浏览器原生控件外观**——原生 `<select>` 的系统展开层无论怎么加样式都算违规；radio/checkbox 须隐藏 input + 自绘圆点且键盘可达（SettingsView/LedgerView 先例）；下拉用自绘 listbox（LedgerView 卖货弹窗先例）。样式零新增 hex，键盘可达（focus-visible、方向键/Esc）。

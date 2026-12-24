@@ -106,7 +106,7 @@ describe("OrdersView polish-v1 Golden 落地", () => {
     const wrapper = mountView();
     await flushPromises();
     const text = wrapper.text();
-    expect(text).toContain("订单看板");
+    expect(wrapper.find(".d-title").exists()).toBe(false);
     expect(text).toContain("今日已付给居民");
     expect(text).toContain("12.08");
     expect(text).toContain("已逾期");
@@ -215,7 +215,7 @@ describe("OrdersView polish-v1 Golden 落地", () => {
     expect(pushSpy).toHaveBeenCalledWith({ path: "/desk", query: { order: "12" } });
   });
 
-  it("switches to 历史订单 tab, filters, expands detail and exports CSV", async () => {
+  it("switches to 历史订单 tab, filters, expands detail and exports 表格", async () => {
     const wrapper = mountView();
     await flushPromises();
     await wrapper.findAll('[role="tab"]').find((t) => t.text() === "历史订单")!.trigger("click");
@@ -243,7 +243,7 @@ describe("OrdersView polish-v1 Golden 落地", () => {
     expect(wrapper.text()).toContain("未留联系方式");
   });
 
-  it("历史日期输入掩码：8 位数字自动格式化为 YYYY-MM-DD，非法月日拦截查询", async () => {
+  it("历史日期接入自绘 DatePicker：中文占位、8 位数字掩码与非法月日拦截", async () => {
     const wrapper = mountView();
     await flushPromises();
     await wrapper.findAll('[role="tab"]').find((t) => t.text() === "历史订单")!.trigger("click");
@@ -251,6 +251,8 @@ describe("OrdersView polish-v1 Golden 落地", () => {
     const callsAfterTab = (fetchAdminOrders as ReturnType<typeof vi.fn>).mock.calls.length;
 
     const from = wrapper.find('input[aria-label="开始日期"]');
+    expect(from.attributes("placeholder")).toBe("开始日期");
+    expect(wrapper.find('input[aria-label="结束日期"]').attributes("placeholder")).toBe("结束日期");
     await from.setValue("20261209");
     expect((from.element as HTMLInputElement).value).toBe("2026-12-09");
     // 已带 - 的输入保留分隔符位置
@@ -262,7 +264,7 @@ describe("OrdersView polish-v1 Golden 落地", () => {
     expect((from.element as HTMLInputElement).value).toBe("2026-13-09");
     await wrapper.findAll("button").find((b) => b.text() === "查询")!.trigger("click");
     await flushPromises();
-    expect(wrapper.text()).toContain("开始日期格式应为 YYYY-MM-DD");
+    expect(wrapper.text()).toContain("开始日期请填完整的年月日");
     expect((fetchAdminOrders as ReturnType<typeof vi.fn>).mock.calls.length).toBe(callsAfterTab);
   });
 
@@ -280,7 +282,7 @@ describe("OrdersView polish-v1 Golden 落地", () => {
     expect(onCards[0]!.text()).toContain("今天");
 
     // 手动输入非快捷卡日期 → 快捷卡高亮自动取消
-    const custom = wrapper.find('input[aria-label="其他预约日期（YYYY-MM-DD）"]');
+    const custom = wrapper.find('input[aria-label="其他预约日期"]');
     await custom.setValue(isoOf(new Date(Date.now() + 5 * 86400000)));
     expect(quick().some((q) => q.classes().includes("on"))).toBe(false);
 

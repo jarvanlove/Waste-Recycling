@@ -140,13 +140,6 @@ async function doLogout() {
         </router-link>
       </nav>
       <div class="side-foot">
-        <div class="d-user">
-          <div class="d-avatar">站</div>
-          <div class="d-user-text">
-            <div class="d-user-name">站长</div>
-            <div class="d-user-site">{{ siteName }}</div>
-          </div>
-        </div>
         <button type="button" class="logout-btn" @click="confirmLogout = true">
           <UiIcon name="logout" :size="16" />
           <span>退出登录</span>
@@ -231,22 +224,6 @@ async function doLogout() {
 .nav-item-on:hover { background: var(--pine-tint); }
 
 .side-foot { border-top: 1px solid var(--line-soft); padding-top: 12px; }
-.d-user { display: flex; align-items: center; gap: 9px; padding: 4px 8px 10px; }
-.d-avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--pine-tint-2);
-  color: var(--pine);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-  font-size: 13px;
-}
-.d-user-text { min-width: 0; }
-.d-user-name { font-size: 13px; font-weight: 600; }
-.d-user-site { font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 130px; }
 .logout-btn {
   width: 100%;
   display: flex;

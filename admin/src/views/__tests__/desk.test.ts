@@ -87,7 +87,7 @@ describe("DeskView 原型结构", () => {
     const wrapper = mountView();
     await flushPromises();
     const text = wrapper.text();
-    expect(text).toContain("称重结算台");
+    expect(wrapper.find(".d-title").exists()).toBe(false);
     expect(text).toContain("纸类");
     expect(text).toContain("纸板");
     expect(text).toContain("¥0.80/kg");

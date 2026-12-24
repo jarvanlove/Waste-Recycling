@@ -12,6 +12,7 @@ import {
   type HistoryResult,
 } from "../api/orders";
 import { voidSettlement } from "../api/settlements";
+import DatePicker from "../components/DatePicker.vue";
 import ReslotModal from "../components/ReslotModal.vue";
 import VoidPanel from "../components/VoidPanel.vue";
 import UiIcon from "../components/UiIcon.vue";
@@ -250,17 +251,9 @@ function currentHistoryFilters() {
   };
 }
 
-// 日期输入掩码：连续 8 位数字自动格式化为 YYYY-MM-DD（已带 - 的输入按位重组，上限 10 字符）
-function maskDateInput(v: string): string {
-  const digits = v.replace(/[^\d]/g, "").slice(0, 8);
-  if (digits.length <= 4) return digits;
-  if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
-  return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
-}
-
 function validateHistoryDates(): string {
   for (const [label, v] of [["开始日期", dateFrom.value.trim()], ["结束日期", dateTo.value.trim()]] as const) {
-    if (v && !isValidIsoDate(v)) return `${label}格式应为 YYYY-MM-DD`;
+    if (v && !isValidIsoDate(v)) return `${label}请填完整的年月日`;
   }
   if (dateFrom.value.trim() && dateTo.value.trim() && dateFrom.value.trim() > dateTo.value.trim()) {
     return "开始日期不能晚于结束日期";
@@ -345,7 +338,7 @@ async function onExportCsv() {
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
-    showNotice("CSV 已开始导出（UTF-8 可直接用 Excel 打开）");
+    showNotice("表格已开始下载，可用 Excel 打开");
   } catch {
     historyError.value = "导出失败，请检查网络后重试";
   } finally {
@@ -358,9 +351,6 @@ async function onExportCsv() {
   <div class="orders-root">
     <div class="d-topbar">
       <div class="top-left">
-        <div>
-          <div class="d-title">订单看板</div>
-        </div>
         <div class="u-seg" role="tablist" aria-label="订单视图切换">
           <button
             type="button"
@@ -390,7 +380,7 @@ async function onExportCsv() {
         </template>
         <button v-else type="button" class="d-btn d-btn-o export-btn" :disabled="exporting" @click="onExportCsv">
           <UiIcon name="file" :size="15" />
-          {{ exporting ? "导出中…" : "导出 CSV" }}
+          {{ exporting ? "导出中…" : "导出表格" }}
         </button>
       </div>
     </div>
@@ -564,15 +554,9 @@ async function onExportCsv() {
             />
           </div>
           <div class="h-dates">
-            <div class="u-input h-date">
-              <input v-model="dateFrom" type="text" inputmode="numeric" placeholder="YYYY-MM-DD" aria-label="开始日期" @input="dateFrom = maskDateInput(dateFrom)" @keyup.enter="loadHistory(true)" />
-              <UiIcon name="calendar" :size="14" />
-            </div>
+            <DatePicker v-model="dateFrom" placeholder="开始日期" aria-label="开始日期" @keyup.enter="loadHistory(true)" />
             <span class="h-to">至</span>
-            <div class="u-input h-date">
-              <input v-model="dateTo" type="text" inputmode="numeric" placeholder="YYYY-MM-DD" aria-label="结束日期" @input="dateTo = maskDateInput(dateTo)" @keyup.enter="loadHistory(true)" />
-              <UiIcon name="calendar" :size="14" />
-            </div>
+            <DatePicker v-model="dateTo" placeholder="结束日期" aria-label="结束日期" align="right" @keyup.enter="loadHistory(true)" />
           </div>
           <button type="button" class="d-btn d-btn-p query-btn" :disabled="historyLoading" @click="loadHistory(true)">查询</button>
         </div>
@@ -621,7 +605,7 @@ async function onExportCsv() {
                         <span v-else>预估</span>
                       </div>
                     </td>
-                    <td><span class="u-badge" :class="statusBadgeCls(o.status)">{{ STATUS_TEXT[o.status] || o.status }}</span></td>
+                    <td><span class="u-badge" :class="statusBadgeCls(o.status)">{{ STATUS_TEXT[o.status] || "处理中" }}</span></td>
                     <td class="td-right">
                       <button type="button" class="link-btn" @click="toggleExpand(o.id)">
                         {{ expandedId === o.id ? "收起" : "详情" }}
@@ -680,7 +664,7 @@ async function onExportCsv() {
           <div v-for="o in historyData?.items ?? []" :key="o.id" class="d-card hist-m-card" :class="{ cancelled: o.status === 'cancelled' }">
             <div class="k-top">
               <span class="t-no num">{{ o.order_no }}</span>
-              <span class="u-badge" :class="statusBadgeCls(o.status)">{{ STATUS_TEXT[o.status] }}</span>
+              <span class="u-badge" :class="statusBadgeCls(o.status)">{{ STATUS_TEXT[o.status] || "处理中" }}</span>
             </div>
             <div class="k-summary">{{ o.summary }}</div>
             <div class="hm-meta">{{ orderTypeLabel(o.type) }} · {{ o.type === "dropoff" && slotLabel(o) === "未约时段" ? "到站自送" : slotLabel(o) }}</div>
@@ -819,8 +803,8 @@ async function onExportCsv() {
 .hist-filter { padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .hist-seg { flex-wrap: wrap; }
 .h-q { width: 210px; height: 40px; }
-.h-dates { display: flex; align-items: center; gap: 6px; }
-.h-date { width: 138px; height: 40px; }
+.h-dates { display: flex; align-items: center; gap: 8px; }
+.h-dates :deep(.dp-field) { width: 156px; height: 40px; }
 .h-to { font-size: 13px; color: var(--ink-3); }
 .query-btn { height: 40px; min-height: 40px; }
 
@@ -914,7 +898,8 @@ async function onExportCsv() {
   .hist-seg .u-seg-item { flex: 1; padding: 0 8px; min-height: 40px; }
   .h-q { width: 100%; }
   .h-dates { width: 100%; }
-  .h-date { flex: 1; width: auto; min-width: 0; }
+  .h-dates :deep(.dp) { flex: 1; min-width: 0; }
+  .h-dates :deep(.dp-field) { width: 100%; }
   .query-btn { width: 100%; min-height: 44px; height: 44px; }
   .detail-grid { grid-template-columns: 1fr; }
 }

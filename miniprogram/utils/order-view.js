@@ -11,7 +11,7 @@ const STATUS_META = {
 const STATUS_ORDER = ["pending", "accepted", "done", "cancelled"];
 
 function statusMeta(status) {
-  return STATUS_META[status] || { label: status, cls: "st-done" };
+  return STATUS_META[status] || { label: "处理中", cls: "st-pending" };
 }
 
 // 估重去尾零："12.50" → "12.5"，"3.00" → "3"

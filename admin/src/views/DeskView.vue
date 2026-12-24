@@ -728,10 +728,7 @@ const fmtPrice = (v: string | number) => {
     <template v-if="!isMobile">
     <div class="desk-page desk-desktop">
       <div class="d-topbar desk-topbar">
-        <div>
-          <div class="d-title">称重结算台</div>
-          <div class="d-sub">{{ topSub }}</div>
-        </div>
+        <div class="topbar-summary">{{ topSub }}</div>
         <div class="topbar-right">
           <div class="mode-seg" role="group" aria-label="称重模式">
             <button type="button" class="mode-btn" :class="{ on: mode === 'category' }" :aria-pressed="mode === 'category'" :disabled="editLocked" @click="switchMode('category')">按品类称重</button>
@@ -1399,7 +1396,8 @@ const fmtPrice = (v: string | number) => {
 <style scoped>
 .desk-root { background: var(--board); min-height: calc(100vh - 1px); }
 .desk-page { padding-bottom: 28px; }
-.desk-topbar { margin-bottom: 20px; }
+.desk-topbar { margin-bottom: 12px; }
+.topbar-summary { font-size: 13px; color: var(--ink-2); font-weight: 500; }
 
 .cols {
   display: grid;

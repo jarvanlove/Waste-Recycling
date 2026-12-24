@@ -1,0 +1,32 @@
+{
+  "mp-home-375": {
+    "bodyScrollW": 375,
+    "bodyClientW": 375,
+    "below12px": 0,
+    "homeTitle": 0,
+    "modeHint": 0,
+    "modeSeg": 0,
+    "navTitle": "仓笑",
+    "bodyText": "营业中 · 8:30–19:30\n家里的废品，今天值多少钱？\n明码实价　按称重当日价目结算\n今日价目\n12月24日 已更新\n单位：元\n全部\n纸类\n家电\n塑料\n金"
+  },
+  "mp-sell-door-step1-375": {
+    "bodyScrollW": 375,
+    "bodyClientW": 375,
+    "below12px": 0,
+    "homeTitle": 0,
+    "modeHint": 0,
+    "modeSeg": 1,
+    "navTitle": "上门收",
+    "bodyText": "上门收\n送到站\n全部\n纸类\n家电\n塑料\n金属\n纸板 ▲ 较昨日 +0.05\n废铁 ▼ 较昨日 -0.10\n纸类\n纸板\n¥0.80\n/kg\n家电\n旧空调\n¥150"
+  },
+  "mp-sell-station-step1-375": {
+    "bodyScrollW": 375,
+    "bodyClientW": 375,
+    "below12px": 0,
+    "homeTitle": 0,
+    "modeHint": 0,
+    "modeSeg": 1,
+    "navTitle": "送到站",
+    "bodyText": "上门收\n送到站\n全部\n纸类\n家电\n塑料\n金属\n纸板 ▲ 较昨日 +0.05\n废铁 ▼ 较昨日 -0.10\n纸类\n纸板\n¥0.80\n/kg\n家电\n旧空调\n¥150"
+  }
+}

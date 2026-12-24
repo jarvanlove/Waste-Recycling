@@ -55,7 +55,7 @@ describe("InventoryView 库存页（无原型基线，dir-1 语言推导）", ()
     const wrapper = mountView();
     await flushPromises();
     const text = wrapper.text();
-    expect(text).toContain("库存");
+    expect(wrapper.find(".d-title").exists()).toBe(false);
     expect(text).toContain("在库品类");
     expect(text).toContain("在库总重");
     expect(text).toContain("在库总件");

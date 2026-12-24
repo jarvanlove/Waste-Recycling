@@ -52,15 +52,13 @@ describe("SettingsView 问一问引擎区块（0.13.0）", () => {
     return mount(SettingsView);
   }
 
-  it("渲染三选引擎 radio 与 key 状态", async () => {
+  it("渲染三选引擎 radio（中文话术）与密钥状态，型号参考默认不铺开", async () => {
     const wrapper = mountView();
     await flushPromises();
-    const text = wrapper.text();
-    expect(text).toContain("问一问引擎");
-    expect(text).toContain("MiniMax 主用");
-    expect(text).toContain("DeepSeek 主用");
-    expect(text).toContain("关闭 LLM（纯规则）");
-    expect(text).toContain("已配置");
+    expect(wrapper.findAll(".radio-text").map((r) => r.text())).toEqual(["MiniMax", "DeepSeek", "关闭 AI（按关键词报价）"]);
+    expect(wrapper.text()).toContain("密钥状态");
+    expect(wrapper.text()).not.toContain("Key 状态");
+    expect(wrapper.findAll(".chip").length).toBe(0);
   });
 
   it("未配置 key 的供应商选项禁用", async () => {
@@ -78,10 +76,15 @@ describe("SettingsView 问一问引擎区块（0.13.0）", () => {
     await flushPromises();
     await wrapper.find(".site-form .mini-btn").trigger("click");
     await flushPromises();
-    const chips = wrapper.findAll(".chip");
-    expect(chips.length).toBeGreaterThan(0);
+    expect(wrapper.find(".suggest-box").exists()).toBe(true);
+    expect(wrapper.text()).toContain("可选型号参考（点一下填入）");
+    expect(wrapper.findAll(".chip").length).toBeGreaterThan(0);
     expect(wrapper.text()).toContain("MiniMax-M4");
-    await chips[0].trigger("click");
+    // 自绘折叠开关：收起后英文型号隐藏，再展开恢复
+    await wrapper.find(".suggest-toggle").trigger("click");
+    expect(wrapper.findAll(".chip").length).toBe(0);
+    await wrapper.find(".suggest-toggle").trigger("click");
+    await wrapper.findAll(".chip")[0].trigger("click");
     expect(vi.mocked(fetchLlmModels).mock.calls.length).toBeGreaterThan(0);
     // F15：回填必须真正落到输入框（只数调用次数删掉回填处理器也能过，故断言值）
     const inputs = wrapper.findAll(".site-input");

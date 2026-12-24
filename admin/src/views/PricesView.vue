@@ -227,11 +227,7 @@ onMounted(() => {
 
 <template>
   <div class="prices-root">
-    <div class="d-topbar">
-      <div>
-        <div class="d-title">今日价目</div>
-        <div class="d-sub">直接在表格里改价，保存即全员生效（每天自动沿用最近价目，无需再点发布）</div>
-      </div>
+    <div class="d-topbar prices-topbar">
       <div class="prices-top-ops">
         <span class="u-badge u-badge-pine effective-badge">{{ effectiveBadge }}</span>
         <button type="button" class="d-btn d-btn-o prev-btn" :disabled="saving || loading" @click="fillPrevPrices">按昨日价填入</button>
@@ -386,6 +382,7 @@ onMounted(() => {
 
 <style scoped>
 .prices-root { background: var(--board); min-height: 100%; }
+.prices-topbar { justify-content: flex-end; }
 .prices-top-ops { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .effective-badge { padding: 7px 12px; font-size: 13px; }
 .prev-btn { min-height: 38px; height: 38px; }

@@ -7,17 +7,16 @@
 }
 
 .d-topbar {
-  min-height: 72px;
+  min-height: 56px;
   background: var(--paper);
   border-bottom: 1px solid var(--line);
-  padding: 12px 28px;
+  padding: 8px 28px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
 }
-.d-title { font-size: 20px; font-weight: 700; letter-spacing: 0.01em; }
 .d-sub { font-size: 13px; color: var(--ink-3); margin-top: 2px; }
 
 .d-btn {
@@ -210,7 +209,7 @@
 }
 
 @media (max-width: 960px) {
-  .d-topbar { padding: 12px 14px; min-height: 60px; }
+  .d-topbar { padding: 8px 14px; min-height: 52px; }
 }
 
 .print-only-area { display: none; }
