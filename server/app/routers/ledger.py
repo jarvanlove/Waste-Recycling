@@ -59,7 +59,7 @@ def _flow_union(date_from: date | None, date_to: date | None, kind: Literal["all
     )
     parts = []
     if kind in ("all", "expense", "credit"):
-        s_conds = []
+        s_conds = [Settlement.voided_at.is_(None)]
         if kind == "credit":
             s_conds.append(Settlement.method == "credit")
         if start is not None:
@@ -156,7 +156,8 @@ def _daily_sums(db: Session, model, floor: datetime, upper: datetime) -> dict[da
         day.date(): total
         for day, total in db.execute(
             select(day_col, func.coalesce(func.sum(model.amount), 0))
-            .where(model.created_at >= floor, model.created_at < upper)
+            .where(*([model.created_at >= floor, model.created_at < upper]
+                     + ([model.voided_at.is_(None)] if model is Settlement else [])))
             .group_by(day_col)
         ).all()
     }
@@ -214,7 +215,10 @@ def ledger(
                 (Settlement.method == "credit") & (Settlement.created_at >= today_start)
             ), 0),
             func.coalesce(func.sum(Settlement.amount).filter(Settlement.method == "credit"), 0),
-        ).where(Settlement.created_at >= datetime.combine(month_start_date, time.min))
+        ).where(
+            Settlement.voided_at.is_(None),
+            Settlement.created_at >= datetime.combine(month_start_date, time.min),
+        )
     ).one()
     month_repay = db.scalar(
         select(func.coalesce(func.sum(CreditRecord.amount), 0)).where(

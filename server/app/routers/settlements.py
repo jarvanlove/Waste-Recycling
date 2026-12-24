@@ -13,12 +13,14 @@ from app.models.entities import (
     CreditRecord,
     InventoryFlow,
     Order,
+    MixedBatch,
     OrderItem,
     PriceItem,
     Settlement,
 )
 from app.routers.prices import _latest_price_list
-from app.schemas import SettlementCreateIn, SettlementOut, TodaySettlementOut
+from app.schemas import SettlementCreateIn, SettlementOut, SettlementVoidIn, SettlementVoidOut, TodaySettlementOut
+from app.services.credits import customer_balance
 from app.services import notify
 
 router = APIRouter()
@@ -31,7 +33,7 @@ def _replay_by_key(db: Session, key: str) -> SettlementOut | None:
         return None
     existing_order = db.get(Order, existing.order_id)
     return SettlementOut(
-        order_id=existing_order.id, order_no=existing_order.order_no,
+        id=existing.id, order_id=existing_order.id, order_no=existing_order.order_no,
         amount=existing.amount, method=existing.method,
         gross_amount=existing.gross_amount, discount_amount=existing.discount_amount,
     )
@@ -184,6 +186,7 @@ def create_settlement(payload: SettlementCreateIn, db: Session = Depends(get_db)
                 kind="debit", amount=total, settlement_id=settlement.id,
                 memo=payload.remark or f"{order.order_no} 赊账挂账",
             ))
+        settlement_id = settlement.id
         db.commit()
     except IntegrityError as exc:
         # 并发插入竞争兜底：另一请求已用同 key 落库，重放其结果；其余完整性错误继续上抛 500
@@ -197,8 +200,76 @@ def create_settlement(payload: SettlementCreateIn, db: Session = Depends(get_db)
     done_order_id = order.id  # commit 后实例属性过期，先取定主键
     notify.send_order_event(db, done_order_id, "done", settings=settings)
     return SettlementOut(
-        order_id=order.id, order_no=order.order_no, amount=total, method=payload.method,
+        id=settlement_id, order_id=order.id, order_no=order.order_no, amount=total, method=payload.method,
         gross_amount=gross, discount_amount=discount,
+    )
+
+
+@router.post("/{settlement_id}/void")
+def void_settlement(
+    settlement_id: int,
+    payload: SettlementVoidIn,
+    db: Session = Depends(get_db),
+) -> SettlementVoidOut:
+    """结算红冲：原单留痕作废，回冲库存入库流水、剔除台账支出口径，联动欠款与预约单状态。"""
+    s = db.scalar(select(Settlement).where(Settlement.id == settlement_id).with_for_update())
+    if s is None:
+        raise HTTPException(status_code=404, detail="结算单不存在")
+    if s.voided_at is not None:
+        raise HTTPException(status_code=422, detail="该笔结算已红冲，请勿重复操作")
+
+    batch_id = db.scalar(select(MixedBatch.id).where(MixedBatch.settlement_id == s.id))
+    if batch_id is not None:
+        raise HTTPException(status_code=422, detail="混装批次单请在「库存」页按批次核对处理，不支持直接红冲")
+
+    now = datetime.now()
+    if s.method == "credit":
+        debit_rec = db.scalar(
+            select(CreditRecord).where(
+                CreditRecord.settlement_id == s.id,
+                CreditRecord.kind == "debit",
+                CreditRecord.voided_at.is_(None),
+            ).with_for_update()
+        )
+        if debit_rec is not None:
+            # 与客户还款共用同一把咨询锁，杜绝并发还款与红冲把余额冲成负数
+            db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(debit_rec.customer_key, 0))))
+            # 先算后改：当前余额减去本笔挂账若会成负（说明已被还款部分冲抵），直接拒绝
+            new_balance = customer_balance(db, debit_rec.customer_key) - Decimal(debit_rec.amount)
+            if new_balance < Decimal("0"):
+                raise HTTPException(
+                    status_code=422,
+                    detail="该笔挂账已部分被还款冲抵，直接冲销会产生负欠款，请先核对往来账",
+                )
+            debit_rec.voided_at = now
+
+    in_flows = db.scalars(
+        select(InventoryFlow).where(InventoryFlow.settlement_id == s.id, InventoryFlow.direction == "in")
+    ).all()
+    for flow in in_flows:
+        db.add(InventoryFlow(
+            category_id=flow.category_id, direction="out",
+            weight=flow.weight, quantity=flow.quantity,
+            settlement_id=s.id, note=f"红冲作废 #{s.id}（{payload.reason}）",
+        ))
+
+    s.voided_at = now
+    s.void_reason = payload.reason
+
+    order = db.get(Order, s.order_id) if s.order_id is not None else None
+    if order is not None and order.type in ("pickup", "dropoff"):
+        order.status = "accepted"
+        order.done_at = None
+    elif order is not None and order.type == "walkin":
+        order.status = "cancelled"
+        order.cancelled_at = now
+
+    db.commit()
+    return SettlementVoidOut(
+        settlement_id=settlement_id, voided_at=now,
+        order_id=order.id if order else 0,
+        order_status=order.status if order else "",
+        amount=s.amount,
     )
 
 
@@ -207,6 +278,10 @@ def today_summary(db: Session = Depends(get_db)) -> TodaySettlementOut:
     today_start = datetime.combine(date.today(), time.min)
     count, total = db.execute(
         select(func.count(Settlement.id), func.coalesce(func.sum(Settlement.amount), 0))
-        .where(Settlement.created_at >= today_start, Settlement.created_at < today_start + timedelta(days=1))
+        .where(
+            Settlement.voided_at.is_(None),
+            Settlement.created_at >= today_start,
+            Settlement.created_at < today_start + timedelta(days=1),
+        )
     ).one()
     return TodaySettlementOut(count=count, total=Decimal(total).quantize(Decimal("0.01")))

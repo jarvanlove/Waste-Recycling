@@ -16,6 +16,7 @@ const password = ref("");
 const showPwd = ref(false);
 const loading = ref(false);
 const errorMsg = ref("");
+const pwdChanged = route.query.pwd === "1";
 
 onMounted(async () => {
   try {
@@ -81,6 +82,7 @@ async function onSubmit() {
         <span>{{ siteName }} · 站长工作台</span>
       </div>
       <form class="login-card" novalidate @submit.prevent="onSubmit">
+      <div v-if="pwdChanged" class="pwd-changed-tip" role="status">密码已修改，请用新密码登录</div>
         <div class="login-title">密码登录</div>
         <div class="login-desc">登录后可接单、称重结算与调整今日价目</div>
         <label class="pwd-label" for="admin-password">登录密码</label>
@@ -227,4 +229,5 @@ async function onSubmit() {
 @media (max-width: 480px) {
   .login-card { padding: 26px 20px; }
 }
+.pwd-changed-tip { margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; background: #e8f1ea; color: var(--pine); font-size: 13px; font-weight: 600; }
 </style>

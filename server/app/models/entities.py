@@ -120,6 +120,8 @@ class Settlement(Base):
     discount_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=Decimal("0"))  # 抹零/议价优惠
     remark: Mapped[str | None] = mapped_column(default=None)  # 议价/抹零留痕说明
     idempotency_key: Mapped[str | None] = mapped_column(unique=True)  # 客户端幂等键：重放返回原结算
+    voided_at: Mapped[datetime | None] = mapped_column(default=None)  # 红冲作废时间（留痕不删行）
+    void_reason: Mapped[str] = mapped_column(default="")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -176,6 +178,8 @@ class SiteSettings(Base):
     llm_primary_model: Mapped[str] = mapped_column(default="")
     llm_backup_model: Mapped[str] = mapped_column(default="")
     llm_auto_refresh: Mapped[bool] = mapped_column(default=False)
+    admin_password_hash: Mapped[str] = mapped_column(default="")  # 自助改密后 PBKDF2 哈希，空=用环境变量口令
+    admin_pwd_ver: Mapped[int] = mapped_column(default=0)  # 密码版本号：改密自增，旧会话 token 立即失效
 
 
 class AgentSession(Base):
@@ -221,6 +225,7 @@ class CreditRecord(Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     settlement_id: Mapped[int | None] = mapped_column(ForeignKey("settlements.id"))
     memo: Mapped[str | None]
+    voided_at: Mapped[datetime | None] = mapped_column(default=None)  # 挂账被红冲冲销时间
     idempotency_key: Mapped[str | None] = mapped_column(unique=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 

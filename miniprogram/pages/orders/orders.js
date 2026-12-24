@@ -35,7 +35,7 @@ function toCard(o) {
     summary: summaryRich(o),
     bookLine,
     no: o.order_no,
-    hasAmount: !isCancel,
+    hasAmount: !isCancel && !(o.estimate_pending && !o.settled_amount && Number(o.total_estimated || 0) === 0),
     amountLabel: o.status === "done" && amt.value != null ? "实付" : amt.label,
     amountText: amt.value != null ? money2(amt.value) : "",
     isCancel,

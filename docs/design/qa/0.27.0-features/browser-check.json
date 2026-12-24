@@ -1,0 +1,109 @@
+{
+  "db_before": {
+    "orders": 0,
+    "order_items": 0,
+    "settlements": 0,
+    "sales": 0,
+    "inventory_flows": 0,
+    "price_change_logs": 0,
+    "credit_records": 0,
+    "mixed_batches": 0,
+    "mixed_batch_items": 0,
+    "mixed_batch_sorts": 0,
+    "users": 1,
+    "addresses": 0
+  },
+  "pages": {
+    "desk_clean": {
+      "docW": 1440,
+      "winW": 1440,
+      "overflow": false,
+      "small": [],
+      "smallCount": 0
+    },
+    "desk_dup_bar": {
+      "docW": 1440,
+      "winW": 1440,
+      "overflow": false,
+      "small": [],
+      "smallCount": 0
+    },
+    "desk_void_panel": {
+      "docW": 1440,
+      "winW": 1440,
+      "overflow": false,
+      "small": [],
+      "smallCount": 0
+    },
+    "orders_void_modal": {
+      "docW": 1440,
+      "winW": 1440,
+      "overflow": false,
+      "small": [],
+      "smallCount": 0
+    },
+    "credits_1440": {
+      "docW": 1440,
+      "winW": 1440,
+      "overflow": false,
+      "small": [],
+      "smallCount": 0
+    },
+    "settings_acct": {
+      "docW": 1440,
+      "winW": 1440,
+      "overflow": false,
+      "small": [],
+      "smallCount": 0
+    },
+    "ledger_1440": {
+      "docW": 1440,
+      "winW": 1440,
+      "overflow": false,
+      "small": [],
+      "smallCount": 0
+    },
+    "mobile_desk": {
+      "docW": 390,
+      "winW": 390,
+      "overflow": false,
+      "small": [],
+      "smallCount": 0
+    },
+    "mobile_credits": {
+      "docW": 390,
+      "winW": 390,
+      "overflow": false,
+      "small": [],
+      "smallCount": 0
+    },
+    "mobile_orders": {
+      "docW": 390,
+      "winW": 390,
+      "overflow": false,
+      "small": [],
+      "smallCount": 0
+    },
+    "mobile_settings": {
+      "docW": 390,
+      "winW": 390,
+      "overflow": false,
+      "small": [],
+      "smallCount": 0
+    }
+  },
+  "db_after": {
+    "orders": 0,
+    "order_items": 0,
+    "settlements": 0,
+    "sales": 0,
+    "inventory_flows": 0,
+    "price_change_logs": 0,
+    "credit_records": 0,
+    "mixed_batches": 0,
+    "mixed_batch_items": 0,
+    "mixed_batch_sorts": 0,
+    "users": 1,
+    "addresses": 0
+  }
+}

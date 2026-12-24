@@ -24,7 +24,7 @@ function summaryLine(order) {
   return (order.items || [])
     .map((it) => (it.pricing_type === "unit"
       ? `${it.category_name} ×${it.quantity}`
-      : `${it.category_name} ${trimWeight(it.weight)}kg`))
+      : (it.weight == null ? `${it.category_name} 待称` : `${it.category_name} ${trimWeight(it.weight)}kg`)))
     .join("、");
 }
 
@@ -113,7 +113,7 @@ function summaryRich(order) {
     const unit = it.unit || (it.pricing_type === "unit" ? "台" : "kg");
     return it.pricing_type === "unit"
       ? `${it.category_name} × ${it.quantity}${unit}`
-      : `${it.category_name} ${trimWeight(it.weight)}${unit}`;
+      : (it.weight == null ? `${it.category_name} 待称` : `${it.category_name} ${trimWeight(it.weight)}${unit}`);
   }).join("、");
 }
 
@@ -125,6 +125,7 @@ function _money2(v) {
 // 数量说明：12.5kg × ¥0.80/kg、1台 × ¥150.00/台（恰好一个乘号，单位用服务端下发 unit）
 function qtyDetailText(item) {
   const unit = (item && item.unit) || (item && item.pricing_type === "unit" ? "台" : "kg");
+  if (item.pricing_type !== "unit" && item.weight == null) return "待称";
   const qty = item.pricing_type === "unit" ? item.quantity : trimWeight(item.weight);
   return `${qty}${unit} × ¥${_money2(item.unit_price)}/${unit}`;
 }

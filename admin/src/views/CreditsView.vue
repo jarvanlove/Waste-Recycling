@@ -10,6 +10,7 @@ import {
   type CreditList,
 } from "../api/credits";
 import { calcRepayInput } from "../utils/credit-calc";
+import { copyTextToClipboard } from "../utils/clipboard";
 import UiIcon from "../components/UiIcon.vue";
 
 const router = useRouter();
@@ -36,11 +37,31 @@ function newKey(): string {
     : `repay-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+const sortBy = ref<"balance" | "age">("balance");
+
+function ageDays(c: { last_debit_at: string | null }): number {
+  if (!c.last_debit_at) return 0;
+  const t = Date.parse(c.last_debit_at);
+  if (Number.isNaN(t)) return 0;
+  return Math.max(0, Math.floor((Date.now() - t) / 86400000));
+}
+
+function ageBadgeClass(c: { last_debit_at: string | null }): string {
+  const d = ageDays(c);
+  if (d >= 60) return "age-red";
+  if (d >= 30) return "age-amber";
+  return "";
+}
+
 const filteredItems = computed(() => {
   const q = keyword.value.trim().toLowerCase();
-  if (!q) return list.value.items;
-  return list.value.items.filter(
-    (c) => c.customer_name.toLowerCase().includes(q) || c.phone.toLowerCase().includes(q),
+  const base = list.value.items.filter(
+    (c) => !q || c.customer_name.toLowerCase().includes(q) || c.phone.toLowerCase().includes(q),
+  );
+  return [...base].sort((a, b) =>
+    sortBy.value === "age"
+      ? ageDays(b) - ageDays(a) || Number(b.balance) - Number(a.balance)
+      : Number(b.balance) - Number(a.balance),
   );
 });
 
@@ -154,6 +175,23 @@ async function copyPhone() {
   }
 }
 
+async function copyBill() {
+  const d = detail.value;
+  if (!d) return;
+  const siteBrand = "仓笑";
+  const name = d.customer_name || "老板";
+  const debits = d.records.filter((r) => r.kind === "debit").slice(-4);
+  const lines = debits.map((r) => `· ${r.created_at.slice(5, 10).replace("-", "/")} 货款 ¥${r.amount}`);
+  const text = [
+    `【${siteBrand}】${name}您好，您当前未结货款 ¥${d.balance}。`,
+    ...(lines.length ? ["近期挂账：", ...lines] : []),
+    "方便时请微信转账或到站结清，谢谢支持！",
+  ].join("\n");
+  const ok = await copyTextToClipboard(text);
+  if (ok) notice.value = "账单文案已复制，可直接粘贴到微信";
+  else notice.value = `请手动复制：${text}`;
+}
+
 async function onExport() {
   exporting.value = true;
   try {
@@ -177,7 +215,6 @@ async function onExport() {
     <div class="d-topbar cr-topbar">
       <div>
         <h1 class="d-title">欠款管理</h1>
-        <p class="d-sub">赊账挂账记到人，还款销账清楚可查，不重复算收购支出</p>
       </div>
       <button
         type="button"
@@ -198,21 +235,18 @@ async function onExport() {
         <div class="d-card sum-cell">
           <div class="sum-info">
             <div class="sum-label">当前挂账总额</div>
-            <div class="sum-sub">赊账未付累计净额</div>
           </div>
           <div class="sum-value ochre">¥{{ list.total_balance }}</div>
         </div>
         <div class="d-card sum-cell">
           <div class="sum-info">
             <div class="sum-label">有欠款客户</div>
-            <div class="sum-sub">已结清客户自动移出列表</div>
           </div>
           <div class="sum-value">{{ list.customer_count }} <span class="unit">人</span></div>
         </div>
         <div class="d-card sum-cell">
           <div class="sum-info">
             <div class="sum-label">本月已收还款</div>
-            <div class="sum-sub">计入现金净结余，不重复计收入</div>
           </div>
           <div class="sum-value pine">¥{{ list.month_repaid || "0.00" }}</div>
         </div>
@@ -223,7 +257,7 @@ async function onExport() {
         <div class="cr-guide">
           <div class="cr-guide-badge" aria-hidden="true">账</div>
           <div class="cr-guide-title">暂无欠款客户</div>
-          <p class="cr-guide-text">欠款来自称重结算台选择「赊账挂账」结算后自动挂账。客户在称重台报手机号、结算时选「赊账挂账」，即在此生成往来账本并自动归集余额。</p>
+          <p class="cr-guide-text">称重结算选「赊账挂账」即自动记账到客户名下。</p>
           <button type="button" class="d-btn d-btn-p cr-guide-btn" @click="router.push('/desk')">去称重结算台</button>
         </div>
       </section>
@@ -231,8 +265,13 @@ async function onExport() {
       <div v-else class="cr-cols">
         <section class="d-card cr-left" aria-label="欠款客户列表">
           <div class="cr-card-head">
-            <h2>欠款客户（按余额排序）</h2>
-            <div class="cr-search-wrap">
+            <h2>欠款客户</h2>
+            <div class="cr-head-tools">
+              <div class="cr-sort-seg" role="group" aria-label="欠款排序方式">
+                <button type="button" :class="{ on: sortBy === 'balance' }" data-test="sort-balance" :aria-pressed="sortBy === 'balance'" @click="sortBy = 'balance'">按余额</button>
+                <button type="button" :class="{ on: sortBy === 'age' }" data-test="sort-age" :aria-pressed="sortBy === 'age'" @click="sortBy = 'age'">按天数</button>
+              </div>
+              <div class="cr-search-wrap">
               <UiIcon name="search" :size="15" />
               <input
                 v-model="keyword"
@@ -241,6 +280,7 @@ async function onExport() {
                 placeholder="搜姓名或手机号"
                 aria-label="搜索欠款客户"
               />
+              </div>
             </div>
           </div>
           <div v-if="loading" class="cr-empty">加载中…</div>
@@ -262,8 +302,11 @@ async function onExport() {
                 @click="selectCustomer(c.customer_key)"
               >
                 <div class="cr-cust-main">
-                  <div class="cr-cust-name">{{ c.customer_name || "未留姓名" }}</div>
-                  <div class="cr-cust-phone">{{ fmtPhone(c.phone) }} · 最近挂账 {{ fmtTime(c.last_debit_at) }}</div>
+                  <div class="cr-cust-name">
+                    <span>{{ c.customer_name || "未留姓名" }}</span>
+                    <span v-if="c.last_debit_at" class="age-badge" :class="ageBadgeClass(c)" :title="`最近挂账 ${fmtTime(c.last_debit_at)}`">{{ ageDays(c) }} 天</span>
+                  </div>
+                  <div class="cr-cust-phone">{{ fmtPhone(c.phone) }}</div>
                 </div>
                 <div class="cr-cust-amt">¥{{ c.balance }}</div>
               </button>
@@ -279,13 +322,14 @@ async function onExport() {
                 <div class="cr-phone-line">
                   <span>{{ fmtPhone(detail.phone) }}</span>
                   <button v-if="detail.phone" type="button" class="cr-link" @click="copyPhone">复制号码</button>
+                  <button type="button" class="cr-link cr-copy-bill" @click="copyBill">复制账单</button>
                 </div>
               </div>
               <span class="u-badge u-badge-ochre cr-bal-badge">当前欠款 ¥{{ detail.balance }}</span>
             </div>
 
             <div class="repay-card">
-              <div class="repay-title">记一笔还款（销账）</div>
+              <div class="repay-title">记还款</div>
               <div class="repay-input-row">
                 <div class="repay-input-box">
                   <span class="yen">¥</span>
@@ -396,6 +440,16 @@ async function onExport() {
 .cr-cust-amt { font-family: var(--serif); font-size: 20px; font-weight: 700; color: var(--ochre); flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .cr-body > * { min-width: 0; }
 .cr-left, .cr-right { min-width: 0; }
+.cr-head-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cr-sort-seg { display: inline-flex; border: 1px solid var(--line, #d8d4cb); border-radius: 8px; overflow: hidden; }
+.cr-sort-seg button { border: none; background: var(--card, #fff); color: var(--ink-2); font-size: 12px; padding: 6px 10px; min-height: 34px; cursor: pointer; }
+.cr-sort-seg button.on { background: var(--pine); color: #fff; font-weight: 600; }
+.cr-sort-seg button:focus-visible { outline: 2px solid var(--pine); outline-offset: -2px; }
+.cr-cust-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.age-badge { font-size: 12px; padding: 1px 7px; border-radius: 999px; background: var(--paper-2, #f1efe9); color: var(--ink-2); font-weight: 500; }
+.age-badge.age-amber { background: #f6ead4; color: #8a4f08; }
+.age-badge.age-red { background: #f7e3de; color: #a6341f; font-weight: 600; }
+
 .cr-right { padding: 18px; }
 .cr-right .cr-guide { padding: 16px 8px; }
 .cr-right-empty { display: flex; align-items: center; justify-content: center; min-height: 220px; }

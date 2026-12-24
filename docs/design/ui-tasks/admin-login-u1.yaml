@@ -4,7 +4,7 @@ title: 管理端密码登录页与登录准入守卫
 ui_level: U1
 stage: closed
 created_at: '2026-12-23T14:06:53+08:00'
-updated_at: '2026-12-23T14:49:02+08:00'
+updated_at: '2026-12-24T15:18:26+08:00'
 scope:
   routes: []
   states:
@@ -49,13 +49,19 @@ evidence:
   - docs/design/qa/admin-login-u1/a1b-login-error.png
   - docs/design/qa/admin-login-u1/a1m-login-390.png
   - docs/design/qa/admin-login-u1/a4-logout-confirm.png
-  visual_qa_report: docs/design/qa/admin-login-u1/visual-qa.md
+  - docs/design/qa/0.27.0-features/login-pwd-changed-1440.png
+  - docs/design/qa/0.27.0-features/login-pwd-changed-390.png
+  visual_qa_report: docs/design/qa/0.27.0-features/admin-login-u1/visual-qa.md
   accessibility_reports:
   - docs/design/qa/admin-login-u1/accessibility.md
+  - docs/design/qa/0.27.0-features/admin-login-u1/accessibility.md
   notes:
   - at: '2026-12-23T14:49:01+08:00'
     note: 0.24.0 按批准 Golden（polish-v1 admin.html）落地；隔离临时库+真实后端+Playwright 实拍，vitest
       103 全绿、build 通过、全部 390 页面 scrollWidth=390
+  - at: '2026-12-24T15:18:25+08:00'
+    note: 0.27.0 pytest 278 / vitest 135 / mjs 20 全过，真实 5173 与 mp-harness 隔离库实拍，开发库
+      12 表行数零变化
 requirements:
   requires_ui_contract: true
   requires_direction_approval: false

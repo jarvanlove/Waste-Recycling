@@ -1,7 +1,7 @@
 const { request } = require("../../utils/request.js");
 const { groupPrices } = require("../../utils/group-prices.js");
 const {
-  togglePick, setQty, buildItems, estimatedTotal, topMovers, lineAmountText,
+  togglePick, setQty, buildItems, buildRefCards, estimatedTotal, topMovers, lineAmountText,
   validateForSubmit, applyPrefill, MANUAL_ADDRESS,
   stepQty, buildDateOptions, buildSlotsForDate, defaultBookingSelection,
   parsePastedAddress, addressFieldsFromBook, validateBookingForm,
@@ -26,6 +26,9 @@ Page({
     pickedList: [],
     pickedCount: 0,
     total: "0.00",
+    totalDisplay: "¥0.00",
+    estimatePending: false,
+    refCards: [],
     canSubmit: false,
     submitting: false,
     msg: "",
@@ -232,13 +235,17 @@ Page({
         label: valid ? `${meta.category_name} ${picked[id]}${unit}` : `${meta.category_name} 待填`,
       });
     });
+    const total = estimatedTotal(picked, priceMap);
+    const estimatePending = !!this.data.estimatePending;
     this.setData({
       allGroups,
       groups,
       rows,
+      refCards: buildRefCards(priceMap, picked),
       pickedList,
       pickedCount: checkedIds.length,
-      total: estimatedTotal(picked, priceMap),
+      total,
+      totalDisplay: estimatePending ? (total === "0.00" ? "按实称为准" : `约 ¥${total}`) : `¥${total}`,
       canSubmit: checkedIds.length > 0 && !this.data.submitting,
     });
   },
@@ -265,6 +272,26 @@ Page({
 
   onQtyInput(e) {
     this._picked = setQty(this._picked || {}, e.currentTarget.dataset.id, e.detail.value);
+    this._refresh();
+  },
+
+  onRefTap(e) {
+    const id = e.currentTarget.dataset.id;
+    const qty = String(e.currentTarget.dataset.qty || "");
+    if (!id || !qty) return;
+    this._picked = setQty(this._picked || {}, id, qty);
+    this.setData({ activeTab: "全部", msg: "" });
+    this._refresh();
+  },
+
+  onToggleEstimatePending() {
+    this.setData({
+      estimatePending: !this.data.estimatePending,
+      errorMsg: "",
+      errorTitle: "",
+      errorSummary: "",
+      errorField: "",
+    });
     this._refresh();
   },
 
@@ -305,7 +332,7 @@ Page({
       this._showError("还差一项信息就能提交", "请先勾选要卖的品类", "", "请先勾选品类");
       return;
     }
-    const invalid = validateForSubmit(picked, priceMap);
+    const invalid = validateForSubmit(picked, priceMap, this.data.estimatePending);
     if (invalid) {
       this._showError("还差一项信息就能提交", invalid, "", invalid);
       return;
@@ -457,7 +484,8 @@ Page({
     if (this.data.submitting) return Promise.resolve();
     const picked = this._picked || {};
     const priceMap = this._priceMap || {};
-    const items = buildItems(picked, priceMap);
+    const estimatePending = !!this.data.estimatePending;
+    const items = buildItems(picked, priceMap, estimatePending);
     const checkedCount = Object.keys(picked).filter((id) => priceMap[id]).length;
     if (checkedCount === 0) {
       this._showError("还差一项信息就能提交", "请先勾选要卖的品类", "", "请先勾选品类");
@@ -465,7 +493,7 @@ Page({
       this._setNavTitle(this._step1Title());
       return Promise.resolve();
     }
-    const invalid = validateForSubmit(picked, priceMap);
+    const invalid = validateForSubmit(picked, priceMap, estimatePending);
     if (invalid || items.length === 0) {
       this._showError("还差一项信息就能提交", invalid || "请填写已选品类的估重 / 数量", "", invalid || "请补全估重");
       if (this.data.step !== 1) {
@@ -513,6 +541,7 @@ Page({
       contact_name: (this.data.contact_name || "").trim() || null,
       contact_phone: (this.data.contact_phone || "").trim() || null,
       remark: (this.data.remark || "").trim(),
+      estimate_pending: estimatePending,
       items,
     };
     this.setData({ submitting: true, errorMsg: "", errorTitle: "", errorSummary: "", errorField: "", msg: "" });
@@ -522,7 +551,7 @@ Page({
         this._phoneTouched = false;
         this._nameTouched = false;
         this._refresh();
-        this.setData({ submitting: false, step: 1, address: "", addressTag: "", addrSel: MANUAL_ADDRESS });
+        this.setData({ submitting: false, step: 1, address: "", addressTag: "", addrSel: MANUAL_ADDRESS, estimatePending: false });
         this._setNavTitle("卖废品");
         wx.switchTab({ url: "/pages/orders/orders" });
       })

@@ -7,13 +7,18 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.database import get_db
-from app.models.entities import User
+from app.models.entities import SiteSettings, User
 from app.session_token import verify_token
 
 ADMIN_SUBJECT = "admin"
 
 
-def _verify_admin_credential(token: str, settings: Settings) -> bool:
+def current_admin_pwd_ver(db: Session) -> int:
+    row = db.get(SiteSettings, 1)
+    return int(row.admin_pwd_ver) if row is not None and row.admin_pwd_ver is not None else 0
+
+
+def _verify_admin_credential(token: str, settings: Settings, db: Session) -> bool:
     if not token:
         return False
     if settings.admin_token and hmac.compare_digest(token.encode("utf-8"), settings.admin_token.encode("utf-8")):
@@ -21,12 +26,23 @@ def _verify_admin_credential(token: str, settings: Settings) -> bool:
     if not settings.session_secret:
         return False
     subject = verify_token(token, settings.session_secret)
-    return subject == ADMIN_SUBJECT
+    if not subject:
+        return False
+    pwd_ver = current_admin_pwd_ver(db)
+    if subject == ADMIN_SUBJECT:
+        return pwd_ver == 0  # 0.27.0 之前的旧会话：仅在未改过密码时兼容
+    if subject.startswith("admin:v"):
+        try:
+            return int(subject[7:]) == pwd_ver
+        except ValueError:
+            return False
+    return False
 
 
 def require_admin(
     x_admin_token: str = Header(default=""),
     authorization: str = Header(default=""),
+    db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> None:
     """管理端双通道门禁：X-Admin-Token 静态令牌（verify 兼容）或密码登录签发的会话 token。
@@ -38,7 +54,7 @@ def require_admin(
     token = x_admin_token
     if not token and authorization.lower().startswith("bearer "):
         token = authorization[7:].strip()
-    if not _verify_admin_credential(token, settings):
+    if not _verify_admin_credential(token, settings, db):
         raise HTTPException(status_code=401, detail="未授权的管理端请求")
 
 
@@ -70,7 +86,7 @@ def get_current_user(
         if not settings.session_secret:
             raise HTTPException(status_code=503, detail="服务端未配置会话密钥（SESSION_SECRET）")
         openid = verify_token(token, settings.session_secret)
-        if openid is None or openid == ADMIN_SUBJECT:
+        if openid is None or openid == ADMIN_SUBJECT or openid.startswith("admin:"):
             # admin 会话主体不能当用户身份使用
             raise HTTPException(status_code=401, detail="会话凭证无效或已过期，请重新登录")
     user = db.scalar(select(User).where(User.openid == openid))

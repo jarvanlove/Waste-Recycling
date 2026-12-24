@@ -1,18 +1,26 @@
 {
   "schema_version": 2,
   "status": "resolved",
-  "created_at": "2026-12-24T13:54:21+08:00",
-  "task_id": "20261224T133156-tab-golden-7606dc9c",
-  "task": "修复小程序上门收/送到站页面与地址编辑按钮布局，管理端称重台/欠款空态/设置Tab切换/流水自绘日历，并逐页按 Golden 核验布局",
+  "created_at": "2026-12-24T15:18:36+08:00",
+  "task_id": "20261224T145356-4-ui-49d06ac5",
+  "task": "实现三项功能包（称重台同品类累加防呆与结算红冲、小程序免估重看货单与可点估重参照、欠款账龄催款复制与管理端自助改密码）并按用户4条UI原则清理多余辅助文字",
   "repo_root": "C:\\Work\\note\\CursorWorkSpace\\Waste-Recycling",
-  "verification": "unit_test: passed (cd admin && node node_modules/vitest/vitest.mjs run); build: passed (cd admin && node node_modules/vite/bin/vite.js build); unit_test: passed (cd server && ./.venv/Scripts/python.exe -m pytest -q); unit_test: passed (python .reviews/run_mp_mjs.py); browser_check: passed (python .reviews/qa_0261_admin.py); browser_check: passed (python .reviews/qa_0261_mp.py); ui_gate: passed (otw.py ui check --phase close (7 U1 tasks))",
+  "verification": "unit_test: passed (cd server && ./.venv/Scripts/python.exe -m pytest -q); unit_test: passed (cd admin && node node_modules/vitest/vitest.mjs run); build: passed (cd admin && node node_modules/vite/bin/vite.js build); unit_test: passed (python .reviews/run_mp_mjs.py); e2e: passed (python .reviews/qa_0270_admin.py); e2e: passed (python .reviews/qa_0270_mp.py)",
   "evidence": [
+    {
+      "kind": "unit_test",
+      "command": "cd server && ./.venv/Scripts/python.exe -m pytest -q",
+      "exit_code": 0,
+      "result": "passed",
+      "recorded_at": "2026-12-24T15:18:35+08:00",
+      "source": "deterministic"
+    },
     {
       "kind": "unit_test",
       "command": "cd admin && node node_modules/vitest/vitest.mjs run",
       "exit_code": 0,
       "result": "passed",
-      "recorded_at": "2026-12-24T13:54:20+08:00",
+      "recorded_at": "2026-12-24T15:18:35+08:00",
       "source": "deterministic"
     },
     {
@@ -20,15 +28,7 @@
       "command": "cd admin && node node_modules/vite/bin/vite.js build",
       "exit_code": 0,
       "result": "passed",
-      "recorded_at": "2026-12-24T13:54:20+08:00",
-      "source": "deterministic"
-    },
-    {
-      "kind": "unit_test",
-      "command": "cd server && ./.venv/Scripts/python.exe -m pytest -q",
-      "exit_code": 0,
-      "result": "passed",
-      "recorded_at": "2026-12-24T13:54:20+08:00",
+      "recorded_at": "2026-12-24T15:18:35+08:00",
       "source": "deterministic"
     },
     {
@@ -36,31 +36,23 @@
       "command": "python .reviews/run_mp_mjs.py",
       "exit_code": 0,
       "result": "passed",
-      "recorded_at": "2026-12-24T13:54:20+08:00",
+      "recorded_at": "2026-12-24T15:18:35+08:00",
       "source": "deterministic"
     },
     {
-      "kind": "browser_check",
-      "command": "python .reviews/qa_0261_admin.py",
+      "kind": "e2e",
+      "command": "python .reviews/qa_0270_admin.py",
       "exit_code": 0,
       "result": "passed",
-      "recorded_at": "2026-12-24T13:54:20+08:00",
+      "recorded_at": "2026-12-24T15:18:35+08:00",
       "source": "deterministic"
     },
     {
-      "kind": "browser_check",
-      "command": "python .reviews/qa_0261_mp.py",
+      "kind": "e2e",
+      "command": "python .reviews/qa_0270_mp.py",
       "exit_code": 0,
       "result": "passed",
-      "recorded_at": "2026-12-24T13:54:20+08:00",
-      "source": "deterministic"
-    },
-    {
-      "kind": "ui_gate",
-      "command": "otw.py ui check --phase close (7 U1 tasks)",
-      "exit_code": 0,
-      "result": "passed",
-      "recorded_at": "2026-12-24T13:54:20+08:00",
+      "recorded_at": "2026-12-24T15:18:35+08:00",
       "source": "deterministic"
     }
   ],
@@ -78,41 +70,77 @@
     }
   },
   "explanation_package": {
-    "what_changed": "Changed project paths: .obsidiantowiki/context-receipts/20261224T133156-tab-golden-7606dc9c.json, .obsidiantowiki/task-state.json, CHANGELOG.md, TASKS.md, admin/src/components/DatePicker.vue, admin/src/views/CreditsView.vue, admin/src/views/DeskView.vue, admin/src/views/LedgerView.vue, admin/src/views/SettingsView.vue, admin/src/views/__tests__/credits.test.ts, admin/src/views/__tests__/desk.test.ts, admin/src/views/__tests__/ledger.test.ts, admin/src/views/__tests__/settings.test.ts, docs/design/UI_CONTRACT.md, docs/design/qa/0.26.1-fixes/, miniprogram/config.js, miniprogram/pages/mine/mine.wxml, miniprogram/pages/mine/mine.wxss, miniprogram/pages/sell/sell.js, miniprogram/pages/sell/sell.wxml",
-    "why_changed": "Task: 修复小程序上门收/送到站页面与地址编辑按钮布局，管理端称重台/欠款空态/设置Tab切换/流水自绘日历，并逐页按 Golden 核验布局",
+    "what_changed": "Changed project paths: .obsidiantowiki/context-receipts/20261224T145356-4-ui-49d06ac5.json, .obsidiantowiki/task-state.json, ARCHITECTURE.md, CHANGELOG.md, DEPLOYMENT.md, PRODUCT_SPEC.md, SECURITY.md, TASKS.md, admin/src/api/auth.ts, admin/src/api/http.ts, admin/src/api/orders.ts, admin/src/api/settlements.ts, admin/src/components/DupBar.vue, admin/src/components/VoidPanel.vue, admin/src/utils/clipboard.ts, admin/src/views/CreditsView.vue, admin/src/views/DeskView.vue, admin/src/views/LedgerView.vue, admin/src/views/LoginView.vue, admin/src/views/OrdersView.vue",
+    "why_changed": "Task: 实现三项功能包（称重台同品类累加防呆与结算红冲、小程序免估重看货单与可点估重参照、欠款账龄催款复制与管理端自助改密码）并按用户4条UI原则清理多余辅助文字",
     "data_or_call_chain_changes": "unknown",
-    "affected_files_and_boundaries": "Files: .obsidiantowiki/context-receipts/20261224T133156-tab-golden-7606dc9c.json, .obsidiantowiki/task-state.json, CHANGELOG.md, TASKS.md, admin/src/components/DatePicker.vue, admin/src/views/CreditsView.vue, admin/src/views/DeskView.vue, admin/src/views/LedgerView.vue, admin/src/views/SettingsView.vue, admin/src/views/__tests__/credits.test.ts, admin/src/views/__tests__/desk.test.ts, admin/src/views/__tests__/ledger.test.ts, admin/src/views/__tests__/settings.test.ts, docs/design/UI_CONTRACT...",
-    "verification": "unit_test: passed (exit=0, source=deterministic); build: passed (exit=0, source=deterministic); unit_test: passed (exit=0, source=deterministic); unit_test: passed (exit=0, source=deterministic); browser_check: passed (exit=0, source=deterministic); browser_check: passed (exit=0, source=deterministic); ui_gate: passed (exit=0, source=deterministic)",
-    "remaining_risks": "Risk P2; boundaries: normal local engineering change; residual risk details: unknown",
-    "rollback": "Restore only the listed task paths to Git baseline 8eec438daa30 and rerun verification."
+    "affected_files_and_boundaries": "Files: .obsidiantowiki/context-receipts/20261224T145356-4-ui-49d06ac5.json, .obsidiantowiki/task-state.json, ARCHITECTURE.md, CHANGELOG.md, DEPLOYMENT.md, PRODUCT_SPEC.md, SECURITY.md, TASKS.md, admin/src/api/auth.ts, admin/src/api/http.ts, admin/src/api/orders.ts, admin/src/api/settlements.ts, admin/src/components/DupBar.vue, admin/src/components/VoidPanel.vue, admin/src/utils/clipboard.ts, admin/src/views/CreditsView.vue, admin/src/views/DeskView.vue, admin/src/views/LedgerView.vue, admin/s...",
+    "verification": "unit_test: passed (exit=0, source=deterministic); unit_test: passed (exit=0, source=deterministic); build: passed (exit=0, source=deterministic); unit_test: passed (exit=0, source=deterministic); e2e: passed (exit=0, source=deterministic); e2e: passed (exit=0, source=deterministic)",
+    "remaining_risks": "Risk P2; boundaries: unknown; residual risk details: unknown",
+    "rollback": "Restore only the listed task paths to Git baseline df31a29bc1ae and rerun verification."
   },
   "risk": {
     "level": "P2"
   },
   "changed_files": [
-    ".obsidiantowiki/context-receipts/20261224T133156-tab-golden-7606dc9c.json",
+    ".obsidiantowiki/context-receipts/20261224T145356-4-ui-49d06ac5.json",
     ".obsidiantowiki/task-state.json",
+    "ARCHITECTURE.md",
     "CHANGELOG.md",
+    "DEPLOYMENT.md",
+    "PRODUCT_SPEC.md",
+    "SECURITY.md",
     "TASKS.md",
-    "admin/src/components/DatePicker.vue",
+    "admin/src/api/auth.ts",
+    "admin/src/api/http.ts",
+    "admin/src/api/orders.ts",
+    "admin/src/api/settlements.ts",
+    "admin/src/components/DupBar.vue",
+    "admin/src/components/VoidPanel.vue",
+    "admin/src/utils/clipboard.ts",
     "admin/src/views/CreditsView.vue",
     "admin/src/views/DeskView.vue",
     "admin/src/views/LedgerView.vue",
+    "admin/src/views/LoginView.vue",
+    "admin/src/views/OrdersView.vue",
     "admin/src/views/SettingsView.vue",
     "admin/src/views/__tests__/credits.test.ts",
     "admin/src/views/__tests__/desk.test.ts",
     "admin/src/views/__tests__/ledger.test.ts",
+    "admin/src/views/__tests__/orders.test.ts",
     "admin/src/views/__tests__/settings.test.ts",
     "docs/design/UI_CONTRACT.md",
-    "docs/design/qa/0.26.1-fixes/",
+    "docs/design/qa/0.27.0-features/",
+    "docs/design/ui-tasks/admin-credits-u1.yaml",
+    "docs/design/ui-tasks/admin-desk-u1.yaml",
+    "docs/design/ui-tasks/admin-login-u1.yaml",
+    "docs/design/ui-tasks/admin-orders-u1.yaml",
+    "docs/design/ui-tasks/ledger-u1.yaml",
+    "docs/design/ui-tasks/mine-u1.yaml",
+    "docs/design/ui-tasks/mp-order-flow-u1.yaml",
+    "docs/design/ui-tasks/settings-u1.yaml",
     "miniprogram/config.js",
     "miniprogram/pages/mine/mine.wxml",
-    "miniprogram/pages/mine/mine.wxss",
+    "miniprogram/pages/order-detail/order-detail.js",
+    "miniprogram/pages/orders/orders.js",
     "miniprogram/pages/sell/sell.js",
     "miniprogram/pages/sell/sell.wxml",
     "miniprogram/pages/sell/sell.wxss",
-    "miniprogram/scripts/test-sell-booking.mjs",
-    "miniprogram/utils/icons.js"
+    "miniprogram/scripts/test-estimate-pending.mjs",
+    "miniprogram/utils/order-form.js",
+    "miniprogram/utils/order-view.js",
+    "server/alembic/versions/d7f1a2b3c4d5_settlement_void_pwd_guard.py",
+    "server/app/deps.py",
+    "server/app/models/entities.py",
+    "server/app/routers/admin_auth.py",
+    "server/app/routers/admin_orders.py",
+    "server/app/routers/credits.py",
+    "server/app/routers/ledger.py",
+    "server/app/routers/orders.py",
+    "server/app/routers/settlements.py",
+    "server/app/schemas.py",
+    "server/app/services/credits.py",
+    "server/tests/test_business_guard_027.py",
+    "server/tests/test_foundation_misc.py"
   ],
   "knowledge_candidates": [
     {
@@ -120,7 +148,7 @@
       "stable_key": "initial-project-snapshot",
       "summary": "Initial project snapshot: 8 governed control files are present.",
       "evidence_refs": [
-        "git:8eec438daa303b997a62fe0475354c057aac61c6",
+        "git:df31a29bc1ae4ffc28c34a727f16484de4750c3b",
         "control:PRODUCT_SPEC.md",
         "control:ARCHITECTURE.md",
         "control:TASKS.md",
@@ -134,11 +162,11 @@
     },
     {
       "kind": "milestone",
-      "stable_key": "20261224T133156-tab-golden-7606dc9c",
-      "summary": "Completed: 修复小程序上门收/送到站页面与地址编辑按钮布局，管理端称重台/欠款空态/设置Tab切换/流水自绘日历，并逐页按 Golden 核验布局",
+      "stable_key": "20261224T145356-4-ui-49d06ac5",
+      "summary": "Completed: 实现三项功能包（称重台同品类累加防呆与结算红冲、小程序免估重看货单与可点估重参照、欠款账龄催款复制与管理端自助改密码）并按用户4条UI原则清理多余辅助文字",
       "evidence_refs": [
-        "receipt:20261224T133156-tab-golden-7606dc9c",
-        "git:8eec438daa303b997a62fe0475354c057aac61c6"
+        "receipt:20261224T145356-4-ui-49d06ac5",
+        "git:df31a29bc1ae4ffc28c34a727f16484de4750c3b"
       ],
       "destination": "project"
     }
@@ -149,6 +177,20 @@
       "category": "control_file",
       "target": "TASKS.md",
       "recommendation": "TASKS.md: update task status, blockers, verification, and follow-up.",
+      "status": "applied"
+    },
+    {
+      "id": "control:PRODUCT_SPEC.md",
+      "category": "control_file",
+      "target": "PRODUCT_SPEC.md",
+      "recommendation": "PRODUCT_SPEC.md: check whether user-facing scope or acceptance changed.",
+      "status": "applied"
+    },
+    {
+      "id": "control:session_assessment",
+      "category": "control_file",
+      "target": "ARCHITECTURE.md or docs/adr/",
+      "recommendation": "ARCHITECTURE.md or docs/adr/: check whether boundaries, contracts, or data flow changed.",
       "status": "applied"
     },
     {
@@ -163,6 +205,20 @@
       "category": "control_file",
       "target": "docs/design/UI_CONTRACT.md",
       "recommendation": "docs/design/UI_CONTRACT.md: check UI task evidence, approved design sources, and design-system impact.",
+      "status": "applied"
+    },
+    {
+      "id": "control:SECURITY.md",
+      "category": "control_file",
+      "target": "SECURITY.md",
+      "recommendation": "SECURITY.md: check whether trust boundaries or sensitive rules changed.",
+      "status": "applied"
+    },
+    {
+      "id": "control:DEPLOYMENT.md",
+      "category": "control_file",
+      "target": "DEPLOYMENT.md",
+      "recommendation": "DEPLOYMENT.md: check whether deploy steps, env vars, or rollback changed.",
       "status": "applied"
     },
     {
@@ -191,7 +247,7 @@
       "category": "wiki_file_back",
       "target": "Project risks",
       "recommendation": "Project risks: security, deployment, data, cost, or operational risks.",
-      "status": "not_applicable"
+      "status": "applied"
     },
     {
       "id": "wiki:project_timeline",
@@ -215,7 +271,7 @@
       "status": "not_applicable"
     }
   ],
-  "resolved_at": "2026-12-24T13:55:07+08:00",
+  "resolved_at": "2026-12-24T15:18:50+08:00",
   "pending_candidates": [],
   "receipt_path": "C:\\Work\\note\\CursorWorkSpace\\Waste-Recycling\\.obsidiantowiki\\session-receipt.json",
   "memory_status": "pending_memory_repair",

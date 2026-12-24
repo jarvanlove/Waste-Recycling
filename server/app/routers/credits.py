@@ -28,7 +28,9 @@ user_router = APIRouter()
 
 def _detail_out(db: Session, customer_key: str) -> CreditDetailOut:
     recs = db.scalars(
-        select(CreditRecord).where(CreditRecord.customer_key == customer_key)
+        select(CreditRecord).where(
+            CreditRecord.customer_key == customer_key, CreditRecord.voided_at.is_(None)
+        )
         .order_by(CreditRecord.created_at.asc(), CreditRecord.id.asc())
     ).all()
     running = 0
@@ -57,7 +59,7 @@ def list_credits(db: Session = Depends(get_db)) -> CreditListOut:
     keys_q = select(
         CreditRecord.customer_key.label("customer_key"),
         sum_expr.label("balance"),
-    ).group_by(CreditRecord.customer_key).having(sum_expr > 0).subquery()
+    ).where(CreditRecord.voided_at.is_(None)).group_by(CreditRecord.customer_key).having(sum_expr > 0).subquery()
 
     latest_sub = (
         select(CreditRecord)
@@ -70,7 +72,7 @@ def list_credits(db: Session = Depends(get_db)) -> CreditListOut:
             CreditRecord.customer_key.label("k"),
             func.max(CreditRecord.created_at).label("last_debit_at"),
         )
-        .where(CreditRecord.kind == "debit")
+        .where(CreditRecord.kind == "debit", CreditRecord.voided_at.is_(None))
         .group_by(CreditRecord.customer_key)
         .subquery()
     )
@@ -96,7 +98,8 @@ def list_credits(db: Session = Depends(get_db)) -> CreditListOut:
     month_start = datetime.combine(now.date().replace(day=1), time.min)
     month_repaid = db.scalar(
         select(func.coalesce(func.sum(CreditRecord.amount), 0)).where(
-            CreditRecord.kind == "credit", CreditRecord.created_at >= month_start
+            CreditRecord.kind == "credit", CreditRecord.voided_at.is_(None),
+            CreditRecord.created_at >= month_start
         )
     ) or Decimal("0")
     return CreditListOut(

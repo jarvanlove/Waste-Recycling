@@ -30,6 +30,8 @@ export interface BoardOrder {
   contact_phone: string;
   remark: string;
   discount_amount?: string | null;
+  estimate_pending?: boolean;
+  settlement_id?: number | null;
   accepted_at?: string | null;
   done_at?: string | null;
   cancelled_at?: string | null;

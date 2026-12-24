@@ -16,6 +16,11 @@ export async function loginAdmin(password: string): Promise<AdminLoginResp> {
   return resp.data;
 }
 
+export async function changeAdminPassword(payload: { old_password: string; new_password: string }): Promise<{ ok: boolean }> {
+  const resp = await http.post<{ ok: boolean }>("/admin/auth/change-password", payload);
+  return resp.data;
+}
+
 export async function logoutAdmin(): Promise<void> {
   try {
     await http.post("/admin/auth/logout");

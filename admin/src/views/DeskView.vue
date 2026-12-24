@@ -6,6 +6,7 @@ import { fetchAdminOrder, fetchBoard, type BoardOrder } from "../api/orders";
 import {
   createSettlement,
   fetchTodaySummary,
+  voidSettlement,
   type SettlementPayload,
   type SettleItemIn,
   type TodaySummary,
@@ -14,6 +15,8 @@ import { createMixedBatch } from "../api/mixed";
 import { fetchSite } from "../api/settings";
 import UiIcon from "../components/UiIcon.vue";
 import ReceiptPaper from "../components/ReceiptPaper.vue";
+import DupBar from "../components/DupBar.vue";
+import VoidPanel from "../components/VoidPanel.vue";
 import { computeMixedAmounts } from "../utils/credit-calc";
 import { computeBillAmounts, roundDiscountChip, stepQty } from "../utils/desk-calc";
 import { fmt2, fmtPhone, shortOrderNo } from "../utils/format";
@@ -77,6 +80,7 @@ const remarkText = ref("");
 const walkinPhone = ref("");
 const walkinName = ref("");
 interface PaidReceipt {
+  settlementId?: number;
   orderNo: string;
   amount: string;
   grossText: string;
@@ -109,6 +113,16 @@ const mobileBillOpen = ref(false);
 const boardOrders = ref<BoardOrder[]>([]);
 const orderPickerOpen = ref(false);
 const noticeCopied = ref(false);
+const editingKey = ref<number | null>(null);
+const dupPrompt = ref<{ category_id: number; newQty: number } | null>(null);
+const dupExisting = computed(() =>
+  dupPrompt.value ? bill.value.find((l) => l.category_id === dupPrompt.value!.category_id) : undefined,
+);
+const voidOpen = ref(false);
+const voiding = ref(false);
+const voidError = ref("");
+const voidDoneMsg = ref("");
+const unweighedNames = ref<string[]>([]);
 
 function focusQty(selectAll = false) {
   void nextTick(() => {
@@ -117,8 +131,6 @@ function focusQty(selectAll = false) {
   });
 }
 
-const now = new Date();
-const dateNote = `${now.getMonth() + 1}月${now.getDate()}日`;
 
 function lineCents(price: number, quantity: number): number {
   const priceCents = Math.round(price * 100);
@@ -170,8 +182,8 @@ const mixedHasInput = computed(() => Number(mixedWeight.value) > 0 && mixedAmoun
 
 const topSub = computed(() =>
   mode.value === "mixed"
-    ? "整包估重谈一口价，入账后可在「库存 → 混装批次」拆包分拣"
-    : `今日已结 ${summary.value?.count ?? 0} 单 · 已付 ¥${fmt(summary.value?.total ?? "0")}（按 ${dateNote} 价目结算）`,
+    ? "整包一口价收购 · 库存页拆包"
+    : `今日已结 ${summary.value?.count ?? 0} 单 · 已付 ¥${fmt(summary.value?.total ?? "0")}`,
 );
 
 const REMARK_REASONS = ["凑整抹零", "杂质偏多", "老主顾价"];
@@ -253,6 +265,8 @@ function pick(item: TodayPriceItem) {
   qty.value = "";
   priceEdit.value = "";
   msg.value = "";
+  editingKey.value = null;
+  dupPrompt.value = null;
   focusQty(true);
 }
 
@@ -276,7 +290,73 @@ function editLine(line: BillLine) {
   qty.value = String(line.qty);
   priceEdit.value = line.edited || !found ? line.price : "";
   msg.value = "";
+  editingKey.value = line.key;
+  dupPrompt.value = null;
   focusQty(true);
+}
+
+function makeLineFromInput(key: number): BillLine {
+  const hasTodayPrice = priceItems.value.some((p) => p.category_id === selected.value!.category_id);
+  return {
+    key,
+    category_id: selected.value!.category_id,
+    name: selected.value!.category_name,
+    qty: qtyNum.value,
+    unit: selected.value!.unit,
+    pricingType: selected.value!.pricing_type,
+    price: unitPrice.value.toFixed(2),
+    amount: lineAmount.value,
+    edited: String(priceEdit.value).trim() !== "" || !hasTodayPrice,
+  };
+}
+
+function resetWeighInput() {
+  editingKey.value = null;
+  dupPrompt.value = null;
+  qty.value = "";
+  priceEdit.value = "";
+  focusQty();
+}
+
+function resolveDuplicate(action: "accumulate" | "overwrite") {
+  if (editLocked.value || !dupPrompt.value || !selected.value) return;
+  const idx = bill.value.findIndex((l) => l.category_id === dupPrompt.value!.category_id);
+  if (idx < 0) {
+    resetWeighInput();
+    return;
+  }
+  const existing = bill.value[idx];
+  const line = makeLineFromInput(existing.key);
+  if (action === "accumulate") {
+    const mergedQty = Math.round((existing.qty + dupPrompt.value.newQty) * 100) / 100;
+    line.qty = mergedQty;
+    line.amount = (lineCents(unitPrice.value, mergedQty) / 100).toFixed(2);
+    line.edited = line.edited || existing.edited;
+  }
+  bill.value.splice(idx, 1, line);
+  msg.value = "";
+  resetWeighInput();
+}
+
+function cancelDuplicate() {
+  resetWeighInput();
+}
+
+async function onVoidSubmit(reason: string) {
+  if (voiding.value || !paid.value?.settlementId) return;
+  voiding.value = true;
+  voidError.value = "";
+  try {
+    const res = await voidSettlement(paid.value.settlementId, reason);
+    const reverted = res.order_status === "accepted";
+    resetOrder();
+    voidDoneMsg.value = reverted ? "已红冲，库存与台账已回冲，原预约单已退回待称重" : "已红冲，库存与台账已同步回冲";
+  } catch (err: unknown) {
+    const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+    voidError.value = typeof detail === "string" ? detail : "红冲失败，请检查网络后重试";
+  } finally {
+    voiding.value = false;
+  }
 }
 
 function addLine() {
@@ -317,27 +397,26 @@ function addLine() {
       return;
     }
   }
-  const hasTodayPrice = priceItems.value.some((p) => p.category_id === selected.value!.category_id);
-  bill.value = bill.value.filter((l) => l.category_id !== selected.value!.category_id);
-  bill.value.push({
-    key: ++lineKey,
-    category_id: selected.value.category_id,
-    name: selected.value.category_name,
-    qty: qtyNum.value,
-    unit: selected.value.unit,
-    pricingType: selected.value.pricing_type,
-    price: unitPrice.value.toFixed(2),
-    amount: lineAmount.value,
-    edited: priceText !== "" || !hasTodayPrice,
-  });
-  qty.value = "";
-  priceEdit.value = "";
-  focusQty();
+  if (editingKey.value !== null && bill.value.some((l) => l.key === editingKey.value)) {
+    const idx = bill.value.findIndex((l) => l.key === editingKey.value);
+    bill.value.splice(idx, 1, makeLineFromInput(editingKey.value));
+    resetWeighInput();
+    return;
+  }
+  editingKey.value = null;
+  const existingIdx = bill.value.findIndex((l) => l.category_id === selected.value!.category_id);
+  if (existingIdx >= 0) {
+    dupPrompt.value = { category_id: selected.value.category_id, newQty: qtyNum.value };
+    return;
+  }
+  bill.value.push(makeLineFromInput(++lineKey));
+  resetWeighInput();
 }
 
 function removeLine(key: number) {
   if (editLocked.value) return;
   bill.value = bill.value.filter((l) => l.key !== key);
+  if (editingKey.value === key) editingKey.value = null;
 }
 
 function setDiscountChip(kind: "integer" | "0.5" | "1") {
@@ -417,6 +496,7 @@ async function confirmPay() {
   try {
     const result = await createSettlement(payload);
     paid.value = {
+      settlementId: result.id,
       orderNo: result.order_no,
       amount: result.amount,
       grossText: result.gross_amount ?? amounts.value.grossText,
@@ -516,6 +596,13 @@ async function confirmMixed() {
 }
 
 function resetOrder() {
+  editingKey.value = null;
+  dupPrompt.value = null;
+  voidOpen.value = false;
+  voiding.value = false;
+  voidError.value = "";
+  voidDoneMsg.value = "";
+  unweighedNames.value = [];
   mixedWeight.value = "";
   mixedGross.value = "";
   mixedDiscount.value = "";
@@ -572,7 +659,12 @@ async function loadOrder(orderId: number) {
       remark: order.remark || "",
       verifyCode: order.verify_code || "",
     };
-    bill.value = order.items.map((it) => {
+    unweighedNames.value = order.items
+      .filter((it) => it.pricing_type !== "unit" && it.weight === null)
+      .map((it) => it.category_name);
+    bill.value = order.items
+      .filter((it) => it.pricing_type === "unit" || it.weight !== null)
+      .map((it) => {
       const listItem = priceItems.value.find((p) => p.category_id === it.category_id);
       const q = it.pricing_type === "unit" ? (it.quantity ?? 0) : Number(it.weight);
       const price = listItem ? Number(listItem.unit_price) : Number(it.unit_price);
@@ -686,7 +778,7 @@ const fmtPrice = (v: string | number) => {
           </div>
           <div class="big-input-box">
             <div class="big-input-tip-row">
-              <span>实际{{ isPiece ? "数量" : "称重" }}输入</span>
+              <span>{{ isPiece ? "数量" : "实称重量" }}</span>
               <span class="input-enter-tip">Enter 加入明细</span>
             </div>
             <div class="big-input-row">
@@ -729,6 +821,16 @@ const fmtPrice = (v: string | number) => {
             </div>
             <button class="add-btn d-btn d-btn-p" :disabled="editLocked || !selected" @click="addLine">加入明细</button>
           </div>
+          <DupBar
+            v-if="dupPrompt && dupExisting"
+            :name="dupExisting.name"
+            :unit="dupExisting.unit"
+            :old-qty="dupExisting.qty"
+            :new-qty="dupPrompt.newQty"
+            @accumulate="resolveDuplicate('accumulate')"
+            @overwrite="resolveDuplicate('overwrite')"
+            @cancel="cancelDuplicate"
+          />
           <div v-if="msg" class="desk-msg u-banner-err" role="alert">{{ msg }}</div>
         </div>
 
@@ -764,10 +866,11 @@ const fmtPrice = (v: string | number) => {
               <div v-if="completingOrder.verifyCode" class="cust-code">核销码 <b>{{ completingOrder.verifyCode }}</b></div>
               <div v-if="completingOrder.address" class="cust-addr">{{ completingOrder.address }}</div>
               <div v-if="completingOrder.remark" class="u-remind cust-remark">备注：{{ completingOrder.remark }}</div>
-              <div class="cust-order-no">关联单号 {{ completingOrder.orderNo }}（明细已预载，请按实际称重修正）</div>
+              <div class="cust-order-no">关联单号 {{ completingOrder.orderNo }}</div>
+              <div v-if="unweighedNames.length" class="u-remind cust-remark">待实称：{{ unweighedNames.join("、") }}</div>
             </template>
             <template v-else>
-              <div class="walkin-hint">散客现场称重（不关联预约单）</div>
+              <div class="walkin-hint">散客现场称重</div>
               <div class="walkin-inputs">
                 <input v-model="walkinName" class="walkin-name u-plain-input" type="text" placeholder="客户称呼（选填）" aria-label="散客称呼" :disabled="editLocked" />
                 <input v-model="walkinPhone" class="walkin-phone u-plain-input" type="text" inputmode="numeric" placeholder="手机号（选填，11 位）" aria-label="散客手机号" :disabled="editLocked" />
@@ -817,9 +920,14 @@ const fmtPrice = (v: string | number) => {
                   :is-credit="paid.isCredit"
                 />
               </div>
+              <div v-if="paid.settlementId" class="void-entry">
+                <button v-if="!voidOpen" type="button" class="void-open-btn" :disabled="voiding" @click="voidOpen = true; voidError = ''">红冲此单</button>
+                <VoidPanel v-else :busy="voiding" :error="voidError" @submit="onVoidSubmit" @cancel="voidOpen = false; voidError = ''" />
+              </div>
             </div>
 
             <template v-else>
+              <div v-if="voidDoneMsg" class="void-done-tip u-banner-ok" role="status">{{ voidDoneMsg }}</div>
               <div v-if="bill.length === 0" class="bill-empty">还没有明细 — 称重后点「加入明细」</div>
               <div v-if="billLocked" class="locked-note">
                 结算结果未明，账单已锁定 — 请勿改单。点「确认付款」原样重试（安全，不会重复入账），或「再开一单」放弃本单。
@@ -854,7 +962,7 @@ const fmtPrice = (v: string | number) => {
                     @blur="moneyBlur($event, (v) => (discountText = v))"
                   />
                 </div>
-                <div class="field-label">议价说明（只记备注不改金额）</div>
+                <div class="field-label">议价说明</div>
                 <div class="remark-chips">
                   <button
                     v-for="rc in REMARK_REASONS"
@@ -866,7 +974,7 @@ const fmtPrice = (v: string | number) => {
                     @click="toggleRemarkChip(rc)"
                   >{{ rc }}</button>
                 </div>
-                <input v-model="remarkText" class="remark-input u-plain-input" type="text" maxlength="200" placeholder="议价说明（选填，随结算单记录）" aria-label="议价说明" :disabled="editLocked" />
+                <input v-model="remarkText" class="remark-input u-plain-input" type="text" maxlength="200" placeholder="选填，不改金额" aria-label="议价说明" :disabled="editLocked" />
               </div>
 
               <div class="total-break">
@@ -898,7 +1006,6 @@ const fmtPrice = (v: string | number) => {
                 {{ paying ? "入账中…" : (payMethod === 'credit' ? '确认赊账挂账' : '确认付款') }}
               </button>
               <div v-if="paying" class="pay-progress"><div class="pay-progress-bar"></div></div>
-              <div class="pay-foot-note">确认即付款入账 · 完成后可打印 80mm 小票</div>
             </template>
           </div>
         </div>
@@ -911,9 +1018,8 @@ const fmtPrice = (v: string | number) => {
         <div class="mixed-main-card d-card">
           <div class="col-head-row">
             <span class="col-head">混装统货 · 一口价收购</span>
-            <span class="u-badge u-badge-pine">系统品类「混装暂存」自动入账</span>
+            <span class="u-badge u-badge-pine">先挂混装暂存 · 库存页拆包</span>
           </div>
-          <p class="d-sub mixed-sub">现场谈定一口价，无需逐项称重；库存先挂「混装暂存」，后续在「库存」页拆包分拣。</p>
           <div class="mixed-inputs-grid">
             <div class="mixed-field-card">
               <div class="field-label">① 混装总重量（kg）</div>
@@ -935,14 +1041,6 @@ const fmtPrice = (v: string | number) => {
           </div>
           <div class="ref-price-bar" v-if="mixedHasInput">
             系统参考均价（仅展示，不反算乘法）：¥{{ mixedAmounts.grossText }} ÷ {{ mixedWeight }} kg ≈ <strong>¥{{ mixedAmounts.refPriceText }}/kg</strong>
-          </div>
-          <div class="mixed-guide-card">
-            <div class="mixed-guide-steps">
-              <span><b>①</b> 称整包总重</span>
-              <span><b>②</b> 谈定一口价</span>
-              <span><b>③</b> 确认付款入账</span>
-            </div>
-            <div class="mixed-guide-note">入账后请到「库存 → 混装批次」按实际品类拆包分拣，库存总重保持不变</div>
           </div>
           <div v-if="msg" class="desk-msg u-banner-err" role="alert">{{ msg }}</div>
         </div>
@@ -1045,7 +1143,6 @@ const fmtPrice = (v: string | number) => {
     <!-- 手机专用单流布局（≤768px） -->
     <div v-else class="desk-mobile">
       <div class="mob-head">
-        <div class="d-title">称重结算台</div>
         <div class="d-sub">今日已付 {{ summary?.count ?? 0 }} 单 · ¥{{ fmt(summary?.total ?? "0") }}</div>
         <div class="mode-seg mob-mode-seg" role="group" aria-label="称重模式">
           <button type="button" class="mode-btn" :class="{ on: mode === 'category' }" :aria-pressed="mode === 'category'" :disabled="editLocked" @click="switchMode('category')">按品类称重</button>
@@ -1107,6 +1204,16 @@ const fmtPrice = (v: string | number) => {
           <input v-model="priceEdit" class="price-input" type="text" inputmode="decimal" :placeholder="selected ? fmt(selected.unit_price) : ''" aria-label="手改单价" :disabled="editLocked" />
         </div>
         <button class="add-btn d-btn d-btn-o" :disabled="editLocked || !selected" @click="addLine">加入明细</button>
+        <DupBar
+          v-if="dupPrompt && dupExisting"
+          :name="dupExisting.name"
+          :unit="dupExisting.unit"
+          :old-qty="dupExisting.qty"
+          :new-qty="dupPrompt.newQty"
+          @accumulate="resolveDuplicate('accumulate')"
+          @overwrite="resolveDuplicate('overwrite')"
+          @cancel="cancelDuplicate"
+        />
         <div v-if="msg" class="desk-msg u-banner-err" role="alert">{{ msg }}</div>
       </div>
 
@@ -1184,6 +1291,10 @@ const fmtPrice = (v: string | number) => {
             :is-credit="paid.isCredit"
           />
         </div>
+        <div v-if="paid.settlementId" class="void-entry">
+          <button v-if="!voidOpen" type="button" class="void-open-btn" :disabled="voiding" @click="voidOpen = true; voidError = ''">红冲此单</button>
+          <VoidPanel v-else :busy="voiding" :error="voidError" @submit="onVoidSubmit" @cancel="voidOpen = false; voidError = ''" />
+        </div>
       </div>
 
       <div v-if="mobileBillOpen" class="mob-bill-sheet d-card">
@@ -1241,7 +1352,7 @@ const fmtPrice = (v: string | number) => {
       </div>
 
       <div v-if="mode === 'category' && !completingOrder && !paid" class="mob-cust-edit d-card">
-        <div class="col-head-sm">客户信息（赊账必填手机号）</div>
+        <div class="col-head-sm">客户信息</div>
         <div class="walkin-inputs mob-walkin-inputs">
           <input v-model="walkinName" class="walkin-name u-plain-input" type="text" placeholder="客户称呼（选填）" aria-label="散客称呼" :disabled="editLocked" />
           <input v-model="walkinPhone" class="walkin-phone u-plain-input" type="text" inputmode="numeric" placeholder="手机号（赊账必填）" aria-label="散客手机号" :disabled="editLocked" />
@@ -1521,7 +1632,15 @@ const fmtPrice = (v: string | number) => {
 @media (max-width: 1024px) {
   .mixed-inputs-grid { grid-template-columns: 1fr; }
 }
+.void-entry { margin-top: 4px; }
+.void-open-btn {
+  border: none; background: transparent; color: var(--ink-2); font-size: 12px;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 4px 0;
+}
+.void-open-btn:hover { color: var(--err, #a6341f); }
+.void-done-tip { margin-bottom: 10px; font-size: 13px; }
+
 @media print {
-  .receipt-preview { display: none !important; }
+  .receipt-preview, .void-entry, .void-done-tip { display: none !important; }
 }
 </style>

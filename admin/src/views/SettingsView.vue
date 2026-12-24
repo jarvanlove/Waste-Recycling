@@ -9,13 +9,13 @@ function closeNotice() {
   notice.value = null;
 }
 /* 分区 Tab 切换：点哪个只展示哪个面板（键盘左右方向键可在 Tab 间移动） */
-type SettingsTabKey = "site" | "cat" | "llm";
+type SettingsTabKey = "site" | "cat" | "llm" | "acct";
 const activeTab = ref<SettingsTabKey>("site");
 function selectTab(key: SettingsTabKey) {
   activeTab.value = key;
 }
 function onTabKeydown(e: KeyboardEvent, idx: number) {
-  const order: SettingsTabKey[] = ["site", "cat", "llm"];
+  const order: SettingsTabKey[] = ["site", "cat", "llm", "acct"];
   let next = -1;
   if (e.key === "ArrowRight") next = (idx + 1) % order.length;
   else if (e.key === "ArrowLeft") next = (idx + order.length - 1) % order.length;
@@ -39,6 +39,44 @@ import {
   type LlmSettings,
 } from "../api/llm";
 import { fetchSite, saveSite } from "../api/settings";
+import { changeAdminPassword } from "../api/auth";
+import { clearSession } from "../api/session";
+import { useRouter } from "vue-router";
+
+const router = useRouter();
+const pwdOld = ref("");
+const pwdNew = ref("");
+const pwdConfirm = ref("");
+const pwdSaving = ref(false);
+
+async function onChangePassword() {
+  if (pwdSaving.value) return;
+  if (!pwdOld.value) {
+    showNotice("warn", "请填写当前密码");
+    return;
+  }
+  if (pwdNew.value.length < 8 || pwdNew.value !== pwdNew.value.trim()) {
+    showNotice("warn", "新密码至少 8 位且首尾不含空格");
+    return;
+  }
+  if (pwdNew.value !== pwdConfirm.value) {
+    showNotice("warn", "两次新密码不一致");
+    return;
+  }
+  pwdSaving.value = true;
+  try {
+    await changeAdminPassword({ old_password: pwdOld.value, new_password: pwdNew.value });
+    clearSession();
+    pwdOld.value = pwdNew.value = pwdConfirm.value = "";
+    showNotice("success", "密码已修改，请用新密码重新登录");
+    if (router) await router.push({ path: "/login", query: { pwd: "1" } }).catch(() => {});
+  } catch (err: unknown) {
+    const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+    showNotice("error", typeof detail === "string" ? detail : "密码修改失败，请稍后重试");
+  } finally {
+    pwdSaving.value = false;
+  }
+}
 
 /* ---------- 站点信息 ---------- */
 const site = ref({ name: "", hours: "", addr: "", phone: "" });
@@ -101,10 +139,10 @@ const suggestMap = ref<Record<string, string[]>>({});
 const suggestLoading = ref(false);
 const suggestError = ref("");
 
-const PROVIDER_OPTIONS: { value: Provider; label: string; hint: string }[] = [
-  { value: "minimax", label: "MiniMax 主用", hint: "MiniMax 系列模型" },
-  { value: "deepseek", label: "DeepSeek 主用", hint: "DeepSeek 系列模型" },
-  { value: "rule", label: "关闭 LLM（纯规则）", hint: "不调用大模型" },
+const PROVIDER_OPTIONS: { value: Provider; label: string }[] = [
+  { value: "minimax", label: "MiniMax 主用" },
+  { value: "deepseek", label: "DeepSeek 主用" },
+  { value: "rule", label: "关闭 LLM（纯规则）" },
 ];
 
 const otherProvider = computed<Provider>(() =>
@@ -466,7 +504,6 @@ onMounted(() => {
     <div class="d-topbar">
       <div>
         <div class="d-title">系统设置</div>
-        <div class="d-sub">站点信息、品类单位与问一问引擎</div>
       </div>
     </div>
 
@@ -475,6 +512,7 @@ onMounted(() => {
         <button type="button" role="tab" id="tab-site" class="settings-tab" :class="{ on: activeTab === 'site' }" :aria-selected="activeTab === 'site'" aria-controls="sec-site" data-test="tab-site" @click="selectTab('site')" @keydown="onTabKeydown($event, 0)">站点信息</button>
         <button type="button" role="tab" id="tab-cat" class="settings-tab" :class="{ on: activeTab === 'cat' }" :aria-selected="activeTab === 'cat'" aria-controls="sec-cat" data-test="tab-cat" @click="selectTab('cat')" @keydown="onTabKeydown($event, 1)">品类管理</button>
         <button type="button" role="tab" id="tab-llm" class="settings-tab" :class="{ on: activeTab === 'llm' }" :aria-selected="activeTab === 'llm'" aria-controls="sec-llm" data-test="tab-llm" @click="selectTab('llm')" @keydown="onTabKeydown($event, 2)">引擎配置</button>
+        <button type="button" role="tab" id="tab-acct" class="settings-tab" :class="{ on: activeTab === 'acct' }" :aria-selected="activeTab === 'acct'" aria-controls="sec-acct" data-test="tab-acct" @click="selectTab('acct')" @keydown="onTabKeydown($event, 3)">账号安全</button>
       </div>
 
       <div v-if="notice" class="settings-notice" :class="'is-' + notice.type" role="status" data-test="settings-notice">
@@ -497,7 +535,7 @@ onMounted(() => {
           <div class="site-field-block">
             <label class="site-row">
               <span class="site-label">站点地址</span>
-              <input v-model="site.addr" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="填写门店详细地址（保存后小程序与登录页同步显示）" />
+              <input v-model="site.addr" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="门店详细地址" />
             </label>
           </div>
           <div class="site-field-block">
@@ -505,7 +543,7 @@ onMounted(() => {
               <span class="site-label">联系电话</span>
               <div class="site-input-wrap">
                 <input v-model="site.phone" class="site-input" :disabled="!siteLoaded || siteSaving" placeholder="选填，如 027-86881234 或手机号" />
-                <div class="field-help phone-hint">填后小程序端可一键拨打，请填写有效座机或 11 位手机号</div>
+                <div class="field-help phone-hint">保存后小程序可一键拨打</div>
               </div>
             </label>
           </div>
@@ -587,7 +625,7 @@ onMounted(() => {
                 <span class="radio-dot" :class="{ 'radio-dot-on': llm.llm_provider === opt.value }">
                   <span v-if="llm.llm_provider === opt.value" class="radio-inner"></span>
                 </span>
-                <span class="radio-text">{{ opt.label }}<em class="radio-hint">{{ opt.hint }}</em></span>
+                <span class="radio-text">{{ opt.label }}</span>
               </label>
             </div>
           </div>
@@ -600,7 +638,6 @@ onMounted(() => {
               placeholder="默认（自动选择）"
             />
           </label>
-          <div class="field-help model-help">留空则由服务端按供应商自动选择当前默认模型</div>
           <div v-if="(suggestMap[llm.llm_provider] ?? []).length" class="chip-row">
             <button
               v-for="m in suggestMap[llm.llm_provider] ?? []"
@@ -618,7 +655,6 @@ onMounted(() => {
               placeholder="默认（自动选择）"
             />
           </label>
-          <div class="field-help model-help">主用模型超时或不可达时自动切换到备用模型</div>
           <div v-if="(suggestMap[otherProvider] ?? []).length" class="chip-row">
             <button
               v-for="m in suggestMap[otherProvider] ?? []"
@@ -637,7 +673,7 @@ onMounted(() => {
                 :disabled="llm.llm_provider === 'rule' || llmSaving"
               />
               <span class="switch-dot" :class="{ 'switch-dot-on': llm.llm_auto_refresh }"></span>
-              <span class="switch-text">每次问答前从官方接口取最新模型（会增加调用耗时与开销，慎开）</span>
+              <span class="switch-text">每次问答自动拉取最新模型（更耗时）</span>
             </label>
           </div>
           <div class="site-row">
@@ -645,7 +681,6 @@ onMounted(() => {
             <span class="llm-keys">
               MiniMax：{{ llm.minimax_configured ? "已配置" : "未配置" }} ·
               DeepSeek：{{ llm.deepseek_configured ? "已配置" : "未配置" }}
-              <em class="radio-hint">（在服务器 .env 管理）</em>
             </span>
           </div>
           <div class="site-actions">
@@ -658,6 +693,30 @@ onMounted(() => {
             <span v-if="llmSavedAt" class="site-hint">已保存 {{ llmSavedAt }}，即时生效</span>
           </div>
           <div v-if="suggestError" class="llm-suggest-error">{{ suggestError }}</div>
+        </div>
+      </section>
+
+      <section id="sec-acct" v-show="activeTab === 'acct'" role="tabpanel" aria-labelledby="tab-acct" class="settings-card d-card" data-test="sec-acct">
+        <div class="card-head">修改登录密码</div>
+        <div class="site-form acct-form">
+          <label class="site-row">
+            <span class="site-label">当前密码</span>
+            <input v-model="pwdOld" type="password" class="pwd-input" autocomplete="current-password" aria-label="当前密码" />
+          </label>
+          <label class="site-row">
+            <span class="site-label">新密码</span>
+            <input v-model="pwdNew" type="password" class="pwd-input" autocomplete="new-password" aria-label="新密码" placeholder="至少 8 位" />
+          </label>
+          <label class="site-row">
+            <span class="site-label">确认新密码</span>
+            <input v-model="pwdConfirm" type="password" class="pwd-input" autocomplete="new-password" aria-label="确认新密码" @keyup.enter="onChangePassword" />
+          </label>
+          <div class="site-actions">
+            <button type="button" class="btn-save pwd-submit" :disabled="pwdSaving" @click="onChangePassword">
+              {{ pwdSaving ? "提交中…" : "修改密码" }}
+            </button>
+            <span class="field-help">改后需用新密码重新登录</span>
+          </div>
         </div>
       </section>
     </div>
@@ -1005,10 +1064,10 @@ onMounted(() => {
 }
 
 .field-help { font-size: 12px; color: var(--ink-3); line-height: 1.5; }
-.model-help { margin: -4px 0 8px 96px; }
+.acct-form { max-width: 520px; }
 .phone-hint { margin-top: 6px; padding-bottom: 2px; }
-.site-input-wrap { flex: 1; min-width: 0; }
-.site-input-wrap .site-input { width: 100%; flex: none; box-sizing: border-box; }
+.site-input-wrap , .pwd-input-wrap { flex: 1; min-width: 0; }
+.site-input-wrap .site-input , .pwd-input-wrap .pwd-input { width: 100%; flex: none; box-sizing: border-box; }
 .phone-row { align-items: flex-start; }
 .phone-row .site-label { line-height: 38px; }
 .label-nowrap { width: 104px; white-space: nowrap; }
@@ -1199,7 +1258,7 @@ onMounted(() => {
 }
 
 /* 实边框输入框：白底 + 主题描边 + 40px 高，与单位 listbox 触发框一致 */
-.site-input {
+.site-input , .pwd-input {
   flex: 1;
   min-width: 0;
   border: 1px solid var(--line);
@@ -1214,14 +1273,14 @@ onMounted(() => {
   font-family: var(--sans);
 }
 
-.site-input:focus {
+.site-input:focus , .pwd-input:focus {
   border-color: var(--pine);
   box-shadow: 0 0 0 3px rgba(47, 93, 58, 0.12);
 }
 
-.site-input::placeholder { color: var(--ink-3); }
+.site-input::placeholder , .pwd-input::placeholder { color: var(--ink-3); }
 
-.site-input:disabled {
+.site-input:disabled , .pwd-input:disabled {
   color: var(--ink-3);
   background: var(--surface-soft);
 }

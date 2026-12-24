@@ -1,0 +1,37 @@
+{
+  "mp-sell-refcard-375": {
+    "bodyScrollW": 375,
+    "bodyClientW": 375,
+    "below12px": 0
+  },
+  "mp-sell-estimate-pending-375": {
+    "bodyScrollW": 375,
+    "bodyClientW": 375,
+    "below12px": 0
+  },
+  "mp-sell-step2-pending-375": {
+    "bodyScrollW": 375,
+    "bodyClientW": 375,
+    "below12px": 0
+  },
+  "mp-sell-station-step2-375": {
+    "bodyScrollW": 375,
+    "bodyClientW": 375,
+    "below12px": 0
+  },
+  "mp-orders-pending-375": {
+    "bodyScrollW": 375,
+    "bodyClientW": 375,
+    "below12px": 0
+  },
+  "mp-order-detail-pending-375": {
+    "bodyScrollW": 375,
+    "bodyClientW": 375,
+    "below12px": 0
+  },
+  "mp-mine-375": {
+    "bodyScrollW": 375,
+    "bodyClientW": 375,
+    "below12px": 0
+  }
+}

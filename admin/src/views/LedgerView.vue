@@ -426,7 +426,7 @@ async function submitSale() {
     <div class="d-topbar">
       <div>
         <div class="d-title">流水账</div>
-        <div class="d-sub">收购支出、卖货收入、赊账与还款一目了然（{{ dateNote }}）</div>
+        <div class="d-sub">收购、卖货与赊还往来明细</div>
       </div>
       <div class="head-right">
         <button class="d-btn d-btn-o export-btn" :disabled="exporting" @click="onExport">
@@ -485,7 +485,7 @@ async function submitSale() {
               <div class="sum-num sum-num-pine">{{ ledgerNum(ledger.month_cash_net) }}</div>
             </div>
           </div>
-          <p class="sum-caliber">口径：本月现金净结余 = 本月卖货收入 − 收购已付（现金+微信）+ 已收还款；不含赊账挂账（挂账时未付现金）。</p>
+          <p class="sum-caliber">现金净结余 = 卖货收入 − 已付收购 + 已收还款</p>
         </section>
       </div>
 

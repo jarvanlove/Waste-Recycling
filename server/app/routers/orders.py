@@ -42,7 +42,9 @@ def _order_out(db: Session, order: Order) -> OrderOut:
         for item, cat in rows
     ]
     settlement = db.scalar(
-        select(Settlement).where(Settlement.order_id == order.id).order_by(Settlement.id.desc()).limit(1)
+        select(Settlement).where(
+            Settlement.order_id == order.id, Settlement.voided_at.is_(None)
+        ).order_by(Settlement.id.desc()).limit(1)
     )
     return OrderOut(
         id=order.id,
@@ -59,6 +61,8 @@ def _order_out(db: Session, order: Order) -> OrderOut:
         settled_at=settlement.created_at if settlement is not None else None,
         gross_amount=settlement.gross_amount if settlement is not None else None,
         discount_amount=(settlement.discount_amount or Decimal("0")) if settlement is not None else None,
+        estimate_pending=any(i.pricing_type == "weight" and i.weight is None for i in items),
+        settlement_id=settlement.id if settlement is not None else None,
         slot_date=order.slot_date,
         verify_code=order.verify_code,
         contact_name=order.contact_name or "",
@@ -110,6 +114,9 @@ def create_order(
         if price_item is None:
             raise HTTPException(status_code=422, detail=f"品类「{category.name}」暂未定价，暂不能下单")
         if category.pricing_type == "weight":
+            if payload.estimate_pending and item_in.weight is None and item_in.quantity is None:
+                prepared.append((category, None, None, price_item.unit_price, Decimal("0.00")))
+                continue
             if item_in.weight is None or item_in.quantity is not None:
                 raise HTTPException(status_code=422, detail=f"品类「{category.name}」按重计价，请填写估重")
             qty = item_in.weight

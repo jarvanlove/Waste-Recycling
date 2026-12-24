@@ -9,7 +9,7 @@
         <image class="ic-sm" src="{{mode === 'station' ? icons.scaleWhite : icons.scale}}" mode="aspectFit" /> 送到站
       </view>
     </view>
-    <view class="mode-hint">{{mode === 'station' ? '送到站：看清站点地址与营业时间，拉到站称重结算（也可先电话确认）' : '上门收：填好上门地址与时段，师傅按约上门称重、现场结算'}}</view>
+    <view class="mode-hint">{{mode === 'station' ? '拉到站称重 · 报核销码结算' : '师傅按约上门 · 现场称重结算'}}</view>
 
     <view class="pill-row">
       <text
@@ -64,13 +64,31 @@
       </block>
     </view>
 
-    <view class="step-hint">点数字可直接改重量，± 每次调 0.5kg</view>
+    <view wx:if="{{refCards.length}}" class="m-card ref-card">
+      <view class="ref-title"><image class="ic-sm" src="{{icons.scale}}" mode="aspectFit" /> 估重参考 · 点按填入</view>
+      <view
+        wx:for="{{refCards}}"
+        wx:key="key"
+        class="ref-row {{item.on ? 'ref-row-on' : ''}}"
+        data-id="{{item.category_id}}"
+        data-qty="{{item.qty}}"
+        bindtap="onRefTap"
+        aria-role="button"
+      >
+        <text class="ref-k">{{item.label}}</text>
+        <view class="ref-r">
+          <text class="ref-v">{{item.qtyLabel}}</text>
+          <text class="ref-add">{{item.on ? '已填入' : '+ 填入'}}</text>
+        </view>
+      </view>
+    </view>
 
-    <view class="m-card ref-card">
-      <view class="ref-title"><image class="ic-sm" src="{{icons.scale}}" mode="aspectFit" /> 估重小参考　帮您心里有个数</view>
-      <view class="ref-row"><text class="ref-k">报纸箱一捆（约鞋盒高 2 捆）</text><text class="ref-v">10-15 kg</text></view>
-      <view class="ref-row"><text class="ref-k">编织袋装满矿泉水瓶</text><text class="ref-v">5-8 kg</text></view>
-      <view class="ref-row"><text class="ref-k">1-1.5 匹旧空调挂机（含外机另算）</text><text class="ref-v">25-32 kg</text></view>
+    <view class="m-card pending-card" bindtap="onToggleEstimatePending" aria-role="switch" aria-checked="{{estimatePending}}">
+      <view class="pending-info">
+        <text class="pending-title">{{mode === 'home' ? '师傅上门看货' : '到站现场称重'}}</text>
+        <text class="pending-sub">不填估重也可提交</text>
+      </view>
+      <view class="pending-switch {{estimatePending ? 'sw-on' : ''}}"><view class="sw-dot"></view></view>
     </view>
   </view>
 
@@ -97,7 +115,7 @@
           <view class="btn btn-o st-action-btn" bindtap="onNavSite">导航 / 复制地址</view>
         </view>
         <view wx:if="{{hint}}" class="hint-line">{{hint}}</view>
-        <view class="st-tip">到站后向站长报 6 位核销码或手机尾号即可称重结算</view>
+        <view class="st-tip">报 6 位核销码或手机尾号，按当日价称重结算</view>
       </view>
 
       <view class="m-card form-card">
@@ -111,10 +129,6 @@
         <textarea class="remark-input" maxlength="200" placeholder="如：有几台旧风扇一起带过去" value="{{remark}}" bindinput="onRemarkInput" />
       </view>
 
-      <view class="shield-note">
-        <image class="ic-sm" src="{{icons.shield}}" mode="aspectFit" />
-        <text>已选 {{pickedCount}} 项品类，到站后按实际称重与当日价结算</text>
-      </view>
     </block>
 
     <!-- 上门收方式：地址 + 时段 -->
@@ -218,10 +232,6 @@
         />
       </view>
 
-      <view class="shield-note">
-        <image class="ic-sm" src="{{icons.shield}}" mode="aspectFit" />
-        <text>提交后生成 6 位核销码，上门核对或送到站报码均可</text>
-      </view>
     </block>
   </view>
 
@@ -243,15 +253,15 @@
     </view>
     <view wx:if="{{step === 1}}" class="foot-row">
       <view class="foot-info">
-        <view class="foot-sum">已选 {{pickedCount}} 项　<text class="muted">{{total === "0.00" ? "填估重算价" : "预估"}}</text></view>
-        <view class="serif foot-total">¥{{total}}</view>
+        <view class="foot-sum">已选 {{pickedCount}} 项　<text class="muted">{{estimatePending ? "现场定价" : (total === "0.00" ? "填估重算价" : "预估")}}</text></view>
+        <view class="serif foot-total {{estimatePending && total === '0.00' ? 'foot-total-text' : ''}}">{{totalDisplay}}</view>
       </view>
       <view class="btn btn-p next-btn {{!canSubmit ? 'btn-dim' : ''}}" bindtap="onNext">{{mode === 'station' ? '下一步：到站信息 ›' : '下一步：预约上门 ›'}}</view>
     </view>
     <view wx:else class="foot-row">
       <view class="foot-info">
-        <view class="foot-sum muted">{{mode === 'station' ? '预估（到站实称）' : '预估合计'}}</view>
-        <view class="serif foot-total">¥{{total}}</view>
+        <view class="foot-sum muted">{{estimatePending ? '现场实称定价' : (mode === 'station' ? '预估（到站实称）' : '预估合计')}}</view>
+        <view class="serif foot-total {{estimatePending && total === '0.00' ? 'foot-total-text' : ''}}">{{totalDisplay}}</view>
       </view>
       <view class="btn btn-p next-btn {{submitting ? 'btn-dim' : ''}}" bindtap="onSubmit">{{submitting ? "提交中…" : (mode === 'home' ? '提交预约' : '提交到站单')}}</view>
     </view>

@@ -19,6 +19,7 @@ export interface SettlementPayload {
 }
 
 export interface SettlementResult {
+  id?: number;
   order_id: number;
   order_no: string;
   amount: string;
@@ -34,6 +35,19 @@ export interface TodaySummary {
 
 export async function createSettlement(payload: SettlementPayload): Promise<SettlementResult> {
   const resp = await http.post<SettlementResult>("/settlements", payload);
+  return resp.data;
+}
+
+export interface SettlementVoidResult {
+  settlement_id: number;
+  voided_at: string;
+  order_id: number;
+  order_status: string;
+  amount: string;
+}
+
+export async function voidSettlement(id: number, reason: string): Promise<SettlementVoidResult> {
+  const resp = await http.post<SettlementVoidResult>(`/settlements/${id}/void`, { reason });
   return resp.data;
 }
 

@@ -77,7 +77,7 @@ describe("LedgerView 原型结构", () => {
     expect(text).toContain("今日卖货收入");
     expect(text).toContain("本月现金净结余");
     expect(text).toContain("2,370.20");
-    expect(text).toContain("口径");
+    expect(text).toContain("现金净结余 = 卖货收入");
     expect(text).not.toContain("本月净额");
     // 表头五列
     for (const h of ["时间", "类型", "摘要", "金额", "结算方式"]) expect(text).toContain(h);

@@ -27,7 +27,10 @@ vi.mock("../../api/prices", () => ({
 
 vi.mock("../../api/settlements", () => ({
   createSettlement: vi.fn().mockResolvedValue({
-    order_id: 99, order_no: "R20261203-0099", amount: "4.44", method: "wechat_transfer",
+    id: 555, order_id: 99, order_no: "R20261203-0099", amount: "4.44", method: "wechat_transfer",
+  }),
+  voidSettlement: vi.fn().mockResolvedValue({
+    settlement_id: 555, voided_at: "2026-12-24T15:00:00", order_id: 99, order_status: "cancelled", amount: "4.44",
   }),
   fetchTodaySummary: vi.fn().mockResolvedValue({ count: 3, total: "261.00" }),
 }));
@@ -59,7 +62,7 @@ vi.mock("vue-router", async () => {
 });
 
 import { fetchAdminOrder } from "../../api/orders";
-import { createSettlement, fetchTodaySummary } from "../../api/settlements";
+import { createSettlement, fetchTodaySummary, voidSettlement } from "../../api/settlements";
 import DeskView from "../DeskView.vue";
 
 function mountView() {
@@ -71,7 +74,10 @@ describe("DeskView 原型结构", () => {
     vi.clearAllMocks();
     routeState.obj.query = {};
     (createSettlement as ReturnType<typeof vi.fn>).mockResolvedValue({
-      order_id: 99, order_no: "R20261203-0099", amount: "4.44", method: "wechat_transfer",
+      id: 555, order_id: 99, order_no: "R20261203-0099", amount: "4.44", method: "wechat_transfer",
+    });
+    (voidSettlement as ReturnType<typeof vi.fn>).mockResolvedValue({
+      settlement_id: 555, voided_at: "2026-12-24T15:00:00", order_id: 99, order_status: "cancelled", amount: "4.44",
     });
     (fetchTodaySummary as ReturnType<typeof vi.fn>).mockResolvedValue({ count: 3, total: "261.00" });
     (fetchAdminOrder as ReturnType<typeof vi.fn>).mockResolvedValue(PRELOAD_ORDER);
@@ -220,13 +226,17 @@ describe("DeskView 原型结构", () => {
     expect(wrapper.text()).toContain("R20261203-0012");
   });
 
-  it("replaces an existing line of the same category instead of duplicating it", async () => {
+  it("同品类重复加入弹出累加/覆盖选择，选「覆盖改重」后替换原行", async () => {
     const wrapper = mountView();
     await flushPromises();
     await wrapper.find(".big-input").setValue("5.55");
     await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
     await wrapper.find(".big-input").setValue("2");
     await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
+    expect(wrapper.find(".dup-bar").exists()).toBe(true); // 先给选择，不直接静默覆盖
+    expect(wrapper.find(".bill-row").text()).toContain("5.55");
+    await wrapper.find(".dup-overwrite-btn").trigger("click");
+    expect(wrapper.find(".dup-bar").exists()).toBe(false);
     expect(wrapper.findAll(".bill-row").length).toBe(1);
     expect(wrapper.text()).toContain("1.60"); // 0.80×2 覆盖旧行
 
@@ -473,6 +483,7 @@ describe("DeskView 原型结构", () => {
     // 入行后 priceEdit 被清空，再次直接改重量入行仍须携带快照单价
     await wrapper.find(".big-input").setValue("5");
     await wrapper.find(".big-input").trigger("keydown.enter");
+    await wrapper.find(".dup-overwrite-btn").trigger("click");
     await wrapper.findAll("button").find((b) => b.text() === "确认付款")!.trigger("click");
     await flushPromises();
     expect(createSettlement).toHaveBeenCalledWith(
@@ -648,9 +659,9 @@ describe("DeskView 原型结构", () => {
     expect(wrapper.text()).toContain("已付 ¥");
 
     await wrapper.findAll(".mode-btn").find((b) => b.text() === "混装一口价")!.trigger("click");
-    expect(wrapper.text()).toContain("整包估重谈一口价，入账后可在「库存 → 混装批次」拆包分拣");
+    expect(wrapper.text()).toContain("整包一口价收购 · 库存页拆包");
     expect(wrapper.text()).not.toContain("今日价 ·");
-    expect(wrapper.text()).toContain("确认付款入账");
+    expect(wrapper.text()).toContain("确认付款");
     // 未输入时右栏不渲染假明细行与假参考均价
     expect(wrapper.text()).toContain("输入总重与一口价后自动计算明细与参考均价");
     expect(wrapper.text()).not.toContain("混装统货（待分拣）");
@@ -691,5 +702,94 @@ describe("DeskView 原型结构", () => {
     } finally {
       window.matchMedia = origMatchMedia;
     }
+  });
+});
+
+
+describe("DeskView 0.27.0 防呆与红冲", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    routeState.obj.query = {};
+    (createSettlement as ReturnType<typeof vi.fn>).mockResolvedValue({
+      id: 555, order_id: 99, order_no: "R20261203-0099", amount: "4.44", method: "wechat_transfer",
+    });
+    (voidSettlement as ReturnType<typeof vi.fn>).mockResolvedValue({
+      settlement_id: 555, voided_at: "2026-12-24T15:00:00", order_id: 99, order_status: "cancelled", amount: "4.44",
+    });
+    (fetchAdminOrder as ReturnType<typeof vi.fn>).mockResolvedValue(PRELOAD_ORDER);
+  });
+
+  it("同品类支持累加、取消提示，以及明细回填编辑直接更新不弹提示", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const addBtn = () => wrapper.findAll("button").find((b) => b.text() === "加入明细")!;
+    await wrapper.find(".big-input").setValue("5.55");
+    await addBtn().trigger("click");
+    await wrapper.find(".big-input").setValue("2");
+    await addBtn().trigger("click");
+    expect(wrapper.find(".dup-bar").exists()).toBe(true);
+    expect(wrapper.find(".dup-sum-btn").text()).toContain("7.55");
+
+    await wrapper.find(".dup-sum-btn").trigger("click");
+    expect(wrapper.findAll(".bill-row").length).toBe(1);
+    expect(wrapper.find(".bill-row").text()).toContain("7.55kg");
+    expect(wrapper.find(".bill-row").text()).toContain("6.04");
+
+    await wrapper.find(".big-input").setValue("1");
+    await addBtn().trigger("click");
+    expect(wrapper.find(".dup-bar").exists()).toBe(true);
+    await wrapper.find(".dup-cancel").trigger("click");
+    expect(wrapper.find(".dup-bar").exists()).toBe(false);
+    expect(wrapper.find(".bill-row").text()).toContain("7.55kg");
+
+    await wrapper.find(".bill-edit").trigger("click");
+    await wrapper.find(".big-input").setValue("8");
+    await addBtn().trigger("click");
+    expect(wrapper.find(".dup-bar").exists()).toBe(false);
+    expect(wrapper.findAll(".bill-row").length).toBe(1);
+    expect(wrapper.find(".bill-row").text()).toContain("8kg");
+    expect(wrapper.find(".bill-row").text()).toContain("6.40");
+  });
+
+  it("收款回执可原地红冲作废（原因校验 + 调接口 + 重置称重台）", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find(".big-input").setValue("5.55");
+    await wrapper.findAll("button").find((b) => b.text() === "加入明细")!.trigger("click");
+    await wrapper.findAll("button").find((b) => b.text() === "确认付款")!.trigger("click");
+    await flushPromises();
+    expect(wrapper.find(".paid-box").exists()).toBe(true);
+
+    await wrapper.find(".void-open-btn").trigger("click");
+    expect(wrapper.find(".void-panel").exists()).toBe(true);
+    await wrapper.find(".void-confirm-btn").trigger("click");
+    expect(voidSettlement).not.toHaveBeenCalled();
+    expect(wrapper.find(".void-panel").text()).toContain("请填写红冲原因");
+
+    await wrapper.find(".void-chip").trigger("click");
+    await wrapper.find(".void-confirm-btn").trigger("click");
+    await flushPromises();
+    expect(voidSettlement).toHaveBeenCalledWith(555, "称错重");
+    expect(wrapper.find(".paid-box").exists()).toBe(false);
+    expect(wrapper.text()).toContain("还没有明细");
+    expect(wrapper.find(".void-done-tip").text()).toContain("已红冲");
+  });
+
+  it("免估重看货单预载：未填重量的按重项不进明细，提示待实称", async () => {
+    routeState.obj.query = { order: "12" };
+    (fetchAdminOrder as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ...PRELOAD_ORDER,
+      estimate_pending: true,
+      items: [
+        { category_id: 1, category_name: "纸板", pricing_type: "weight", weight: null, quantity: null, unit_price: "0.80", amount: "0.00", unit: "kg" },
+        PRELOAD_ORDER.items[0],
+      ],
+    });
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.findAll(".bill-row").length).toBe(1);
+    expect(wrapper.find(".bill-row").text()).toContain("旧空调");
+    expect(wrapper.text()).toContain("待实称");
+    expect(wrapper.text()).toContain("纸板");
   });
 });

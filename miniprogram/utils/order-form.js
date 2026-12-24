@@ -24,19 +24,41 @@ function parseQty(value) {
 }
 
 // picked(id->qty字符串) + priceMap(id->{category_id,category_name,price,unit,pricing_type}) → API items
-function buildItems(picked, priceMap) {
+function buildItems(picked, priceMap, estimatePending) {
   const items = [];
   for (const id of Object.keys(picked)) {
     const qty = parseQty(picked[id]);
     const meta = priceMap[id];
-    if (qty === null || !meta) continue;
+    if (!meta) continue;
     if (meta.pricing_type === "unit") {
-      items.push({ category_id: meta.category_id, quantity: Math.floor(qty) });
-    } else {
+      if (qty !== null) items.push({ category_id: meta.category_id, quantity: Math.floor(qty) });
+    } else if (qty !== null) {
       items.push({ category_id: meta.category_id, weight: String(qty) });
+    } else if (estimatePending) {
+      items.push({ category_id: meta.category_id });
     }
   }
   return items;
+}
+
+const REF_DEFS = [
+  { key: "paper", match: "纸板", label: "报纸箱一捆", qty: "12", qtyLabel: "约 12kg" },
+  { key: "bottle", match: "塑料瓶", label: "塑料瓶一袋", qty: "6", qtyLabel: "约 6kg" },
+  { key: "ac", match: "空调", label: "旧空调挂机", qty: "1", qtyLabel: "约 1 台" },
+];
+
+function buildRefCards(priceMap, picked) {
+  const entries = Object.keys(priceMap || {}).map((k) => priceMap[k]).filter(Boolean);
+  const out = [];
+  for (const def of REF_DEFS) {
+    const hit = entries.find((m) => (m.category_name || "").indexOf(def.match) >= 0);
+    if (!hit) continue;
+    out.push(Object.assign({}, def, {
+      category_id: hit.category_id,
+      on: String((picked || {})[hit.category_id] || "") === def.qty,
+    }));
+  }
+  return out;
 }
 
 // 与服务端一致：单价(分)×数量(百分位)整数运算，行级 half-up 到分，再求和
@@ -63,14 +85,17 @@ function estimatedTotal(picked, priceMap) {
 }
 
 // 提交前本地闸门：返回错误文案，空串为通过（服务端 422 之前先拦下明显无效输入）
-function validateForSubmit(picked, priceMap) {
+function validateForSubmit(picked, priceMap, estimatePending) {
   for (const id of Object.keys(picked)) {
     const meta = priceMap[id];
     if (!meta) continue;
     const name = meta.category_name;
     const isUnit = meta.pricing_type === "unit";
     const qty = parseQty(picked[id]);
-    if (qty === null) return `请填写「${name}」的${isUnit ? "数量" : "估重"}`;
+    if (qty === null) {
+      if (!isUnit && estimatePending) continue;
+      return `请填写「${name}」的${isUnit ? "数量" : "估重"}`;
+    }
     if (isUnit && !Number.isInteger(qty)) return `「${name}」按件计价，数量需为整数`;
     if (!isUnit && !/^\d+(\.\d{1,2})?$/.test(String(picked[id]).trim())) return `「${name}」估重最多两位小数`;
   }
@@ -295,5 +320,5 @@ function formatPhoneDisplay(phone) {
   return /^1\d{10}$/.test(p) ? `${p.slice(0, 3)} ${p.slice(3, 7)} ${p.slice(7)}` : p;
 }
 
-module.exports = { togglePick, setQty, buildItems, estimatedTotal, topMovers, lineAmountText, validateForSubmit, resolveSubmitAddress, reconcileAddrSel, applyPrefill, MANUAL_ADDRESS, SLOT_DEFS, stepQty, buildDateOptions, buildSlotsForDate, defaultBookingSelection, parsePastedAddress, addressFieldsFromBook, validateBookingForm, formatPhoneDisplay };
+module.exports = { togglePick, setQty, buildItems, buildRefCards, estimatedTotal, topMovers, lineAmountText, validateForSubmit, resolveSubmitAddress, reconcileAddrSel, applyPrefill, MANUAL_ADDRESS, SLOT_DEFS, stepQty, buildDateOptions, buildSlotsForDate, defaultBookingSelection, parsePastedAddress, addressFieldsFromBook, validateBookingForm, formatPhoneDisplay };
 

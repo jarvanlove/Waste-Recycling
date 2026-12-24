@@ -147,7 +147,9 @@ def test_model_columns_and_indexes_match_migrated_db():
         "orders": {"contact_name", "contact_phone", "remark", "slot_date", "verify_code",
                    "accepted_at", "done_at", "cancelled_at"},
         "categories": {"unit"},
-        "settlements": {"gross_amount", "discount_amount", "remark"},
+        "settlements": {"gross_amount", "discount_amount", "remark", "voided_at", "void_reason"},
+        "site_settings": {"admin_password_hash", "admin_pwd_ver"},
+        "credit_records": {"voided_at"},
         "inventory_flows": {"mixed_batch_id"},
     }.items():
         db_cols = {c["name"] for c in inspector.get_columns(table)}
@@ -166,6 +168,11 @@ def test_foundation_migration_downgrade_one_then_upgrade_head():
         owner_oid = int(os.environ["TEMP_DB_OWNER_OID"])
         eng = create_engine(db_url, connect_args={"connect_timeout": 10})
         alembic = [sys.executable, "-m", "alembic", "-c", str(SERVER_ROOT / "alembic.ini")]
+        _run(alembic + ["downgrade", "-1"], db_url)
+        with eng.connect() as conn:
+            assert "voided_at" not in {c["name"] for c in inspect(conn).get_columns("settlements")}
+            assert "admin_pwd_ver" not in {c["name"] for c in inspect(conn).get_columns("site_settings")}
+            assert "mixed_batch_sorts" in inspect(conn).get_table_names()
         _run(alembic + ["downgrade", "-1"], db_url)
         with eng.connect() as conn:
             assert "mixed_batch_sorts" not in inspect(conn).get_table_names()

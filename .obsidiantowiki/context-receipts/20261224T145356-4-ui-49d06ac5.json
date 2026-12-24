@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "query": "实现三项功能包（称重台同品类累加防呆与结算红冲、小程序免估重看货单与可点估重参照、欠款账龄催款复制与管理端自助改密码）并按用户4条UI原则清理多余辅助文字",
+  "task_id": "20261224T145356-4-ui-49d06ac5",
+  "contract": {
+    "task_id": "20261224T145356-4-ui-49d06ac5",
+    "required_kinds": [
+      "current_control",
+      "active_decision",
+      "open_risk"
+    ],
+    "max_age_days": {
+      "active_decision": 180,
+      "open_risk": 30
+    },
+    "max_cards": 6,
+    "token_budget": 6000,
+    "missing_policy": "block_for_p1_p0"
+  },
+  "l0": {
+    "git_head": "df31a29bc1ae4ffc28c34a727f16484de4750c3b"
+  },
+  "l1_files": [
+    {
+      "path": "PRODUCT_SPEC.md",
+      "hash": "325fed41a46f6db856888c298eed55f3008a0adf2b8c830b5a23aaf92e4cca95",
+      "authority": "L1"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "hash": "42248b7c5a2764f032189f2632ae8adf67b779bf18cff79aef6a1f23a66c432e",
+      "authority": "L1"
+    },
+    {
+      "path": "TASKS.md",
+      "hash": "c3fcccb73c7766b243c3a2d4574a2663d02a0b3a8f240128e785ed62f6444414",
+      "authority": "L1"
+    }
+  ],
+  "project_memory": {
+    "path": "20_projects/active/waste-recycling/project.memory.md",
+    "hash": "dbd3e6fd2f20677ee42a791be77bb26364a7efbb694935a511f14568808da35a",
+    "trust_state": "trusted"
+  },
+  "cards": [],
+  "missing": [
+    "active_decision",
+    "open_risk"
+  ],
+  "conflicts": [],
+  "status": "missing",
+  "context": "# OTW Context Pack\n- query: 实现三项功能包（称重台同品类累加防呆与结算红冲、小程序免估重看货单与可点估重参照、欠款账龄催款复制与管理端自助改密码）并按用户4条UI原则清理多余辅助文字\n- status: missing\n- token_budget: 6000\n- L1 controls: PRODUCT_SPEC.md@325fed41a46f, ARCHITECTURE.md@42248b7c5a27, TASKS.md@c3fcccb73c77\n- project_memory: 20_projects/active/waste-recycling/project.memory.md@dbd3e6fd2f20 [trusted]\n- PRODUCT_SPEC.md: - 欠款管理（0.25.0）：独立菜单 `/credits`（带当前欠款客户数角标），欠款客户按余额排序与搜索、往来明细账本、记还款（微信/现金，超额 422 拦截）、CSV 导出；小程序「我的」显示「我的欠款」余额与展开明细（仅核对展示，线下结清）\n- ARCHITECTURE.md: - TODO: document project runtime and framework shape.\n- TASKS.md: - （无）高保真设计稿已于 2026-12-23 获用户批准（「设计稿通过，开始刀 3」），刀 3 已完成，刀 4/刀 5 按批准稿推进。\n- project_memory excerpt: - 0.26.0 双端 UX 全量修复与开发库假数据清理已完成收口，等待用户本机浏览器（http://127.0.0.1:5173）与微信开发者工具实机验收。\n",
+  "budget": {
+    "limit": 6000,
+    "used": 352,
+    "max_cards": 6
+  },
+  "excluded": [],
+  "dropped": [],
+  "degradation": "missing",
+  "generated_at": "2026-12-24T06:53:59.188488+00:00",
+  "content_hash": "393c60741390c424534e8f8a4c06f9d2309e270485c6f5b6e754ab56bf250002"
+}

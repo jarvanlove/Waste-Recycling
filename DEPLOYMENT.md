@@ -85,6 +85,8 @@ cd ..\admin; npm run build                                   # 前端无内置�
 | `SESSION_SECRET` | 生产是 | 空（登录/Bearer 端点 503） | 会话凭证 HMAC 签名密钥（0.14.0，V2 加固）；**轮换 = 改值 + 重启 uvicorn，全量用户与管理端会话立即作废**（泄露应急吊销手段）；0.22.0 起管理端密码登录同样强制要求它非空，否则 503；生产用 `python -c "import secrets;print(secrets.token_hex(32))"` 生成 |
 | `SESSION_TTL_SECONDS` | 否 | `604800`（7 天） | 会话凭证有效期；过期 401，客户端自动重登 |
 
+> **0.27.0 升级说明**：上线前执行 `alembic upgrade head`（head `d7f1a2b3c4d5`）。站长在「设置 → 账号安全」修改登录密码后，数据库 `site_settings.admin_password_hash` 优先生效（`.env` 的 `ADMIN_PASSWORD` 不再生效，无需重启），改密立即使所有已签发的密码会话 token 失效并跳回登录页；静态 `ADMIN_TOKEN` 不受影响，继续供服务器侧脚本使用。应急重置为 env 口令：将 `admin_password_hash` 置 `''`、`admin_pwd_ver` 置 0（可用 SQL `UPDATE site_settings SET admin_password_hash='', admin_pwd_ver=0 WHERE id=1;`）后重启 uvicorn。
+
 > **0.25.0 升级说明**：上线前执行 `alembic upgrade head`（head 为 `c9e1f2a3b4c5`，新增 `mixed_batch_sorts` 表；迁移自带「混装暂存」系统品类与种子保护）。如本地 `.env` 尚未单独设置 `ADMIN_PASSWORD`，管理端登录密码默认回退为 `ADMIN_TOKEN`，建议显式配置强口令。
 >
 > **0.13.0 升级迁移**：`OPENAI_*` 旧变量已移除。原按部署文档只配 `OPENAI_*` 的站点，升级后问答会静默退回规则引擎——迁移：原 DeepSeek 单家配置改填 `DEEPSEEK_API_KEY`/`DEEPSEEK_BASE_URL`；模型名不再写死在配置，站长在管理端「设置 → 问一问引擎」从官方接口选（留空 = 各家默认最新）。

@@ -36,7 +36,7 @@ const BOARD = vi.hoisted(() => ({
       time_slot: null, slot_date: null, address: null,
       created_at: "2026-12-03T07:30:00", settled_at: "2026-12-03T13:12:00",
       summary: "杂塑 5.5kg", total_estimated: "12.40", settled_amount: "12.08",
-      settle_method: "wechat_transfer", discount_amount: "0.32",
+      settle_method: "wechat_transfer", discount_amount: "0.32", settlement_id: 77,
       verify_code: null, contact_name: "", contact_phone: "13800138890", remark: "",
       items: [{ category_id: 3, category_name: "杂塑", pricing_type: "weight", weight: "5.50", quantity: null, unit_price: "2.25", amount: "12.40", unit: "kg" }],
     },
@@ -74,6 +74,12 @@ vi.mock("../../api/orders", () => ({
   updateSlot: vi.fn().mockResolvedValue({}),
   fetchAdminOrders: vi.fn().mockResolvedValue(HISTORY),
   exportOrdersCsv: vi.fn().mockResolvedValue(new Blob(["csv"], { type: "text/csv" })),
+}));
+
+vi.mock("../../api/settlements", () => ({
+  voidSettlement: vi.fn().mockResolvedValue({
+    settlement_id: 77, voided_at: "2026-12-24T15:00:00", order_id: 13, order_status: "cancelled", amount: "12.08",
+  }),
 }));
 
 const pushSpy = vi.hoisted(() => vi.fn());
@@ -283,5 +289,24 @@ describe("OrdersView polish-v1 Golden 落地", () => {
     const reOn = quick().filter((q) => q.classes().includes("on"));
     expect(reOn).toHaveLength(1);
     expect(reOn[0]!.text()).toContain("明天");
+  });
+});
+
+
+describe("OrdersView 0.27.0 已完成单红冲入口", () => {
+  it("今日已完成卡点击红冲弹窗确认后调接口并刷新看板", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find(".void-done-link").trigger("click");
+    expect(wrapper.find(".void-modal").exists()).toBe(true);
+    await wrapper.find(".void-modal .void-confirm-btn").trigger("click");
+    expect(wrapper.find(".void-modal").text()).toContain("请填写红冲原因");
+    await wrapper.find(".void-modal .void-chip").trigger("click");
+    await wrapper.find(".void-modal .void-confirm-btn").trigger("click");
+    await flushPromises();
+    const { voidSettlement } = await import("../../api/settlements");
+    expect(voidSettlement).toHaveBeenCalledWith(77, "称错重");
+    expect(wrapper.find(".void-modal").exists()).toBe(false);
+    expect(wrapper.find('[role="status"]').text()).toContain("已红冲");
   });
 });

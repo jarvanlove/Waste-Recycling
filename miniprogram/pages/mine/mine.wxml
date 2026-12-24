@@ -45,7 +45,7 @@
         </view>
       </view>
       <view wx:if="{{creditOpen}}" class="credit-detail">
-        <view class="credit-note">赊账与还款由站长记账，本页仅作核对展示，不支持线上付款。</view>
+        <view class="credit-note">线下结算，不支持线上付款</view>
         <view wx:if="{{creditFailed}}" class="credit-empty">欠款明细暂未拉取成功，请稍后重进本页</view>
         <view wx:elif="{{credit.records.length === 0}}" class="credit-empty">暂无往来流水</view>
         <view wx:for="{{credit.records}}" wx:key="id" class="credit-rec">
@@ -142,7 +142,6 @@
     <view class="m-card rec-card">
       <view class="addr-head">
         <text class="st-title">结算记录</text>
-        <text class="rec-note">线下结算 · 系统记账</text>
       </view>
       <view wx:if="{{recFailed}}" class="empty-addr">结算记录加载失败，稍后重试</view>
       <view wx:elif="{{records.length === 0}}" class="empty-addr">还没有结算记录</view>
@@ -156,6 +155,5 @@
     </view>
 
     <view class="btn btn-o logout-btn" bindtap="onLogout">退出登录</view>
-    <view class="footnote">结算金额以实际称重日价目为准，站长付款后记账。</view>
   </view>
 </view>

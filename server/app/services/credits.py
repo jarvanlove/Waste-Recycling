@@ -17,7 +17,7 @@ def signed_amount_case():
 
 def customer_balance(db: Session, customer_key: str) -> Decimal:
     val = db.scalar(select(func.coalesce(func.sum(signed_amount_case()), 0)).where(
-        CreditRecord.customer_key == customer_key
+        CreditRecord.customer_key == customer_key, CreditRecord.voided_at.is_(None)
     ))
     return Decimal(val).quantize(Decimal("0.01"))
 

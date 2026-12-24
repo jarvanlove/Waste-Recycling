@@ -25,6 +25,8 @@ def _summary(items) -> str:
         if it.pricing_type == "unit":
             unit = it.unit or "台"
             parts.append(f"{it.category_name} ×{it.quantity}{unit if unit != '台' else ''}")
+        elif it.weight is None:
+            parts.append(f"{it.category_name} 待称")
         else:
             weight = f"{it.weight:f}".rstrip("0").rstrip(".")
             parts.append(f"{it.category_name} {weight}kg")
@@ -56,6 +58,8 @@ def _board_order(db: Session, order: Order) -> BoardOrderOut:
         done_at=out.done_at,
         cancelled_at=out.cancelled_at,
         discount_amount=out.discount_amount,
+        estimate_pending=out.estimate_pending,
+        settlement_id=out.settlement_id,
     )
 
 
@@ -65,7 +69,7 @@ def board(db: Session = Depends(get_db)) -> BoardOut:
     settled = db.execute(
         select(Order, Settlement.amount)
         .join(Settlement, Settlement.order_id == Order.id)
-        .where(Settlement.created_at >= today_start)
+        .where(Settlement.created_at >= today_start, Settlement.voided_at.is_(None))
         .order_by(Settlement.created_at.desc(), Settlement.id.desc())
     ).all()
     done_today: list[BoardOrderOut] = []

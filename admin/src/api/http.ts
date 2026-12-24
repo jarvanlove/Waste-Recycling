@@ -25,7 +25,7 @@ http.interceptors.response.use(
   (err: AxiosError) => {
     const status = err.response?.status;
     const url = (err.config?.url as string | undefined) ?? "";
-    if (status === 401 && !url.startsWith("/admin/auth/login")) {
+    if (status === 401 && !url.startsWith("/admin/auth/login") && !url.startsWith("/admin/auth/change-password")) {
       clearSession();
       if (typeof window !== "undefined" && onUnauthorized) {
         onUnauthorized(window.location.pathname + window.location.search);

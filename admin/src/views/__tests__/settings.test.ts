@@ -32,6 +32,10 @@ vi.mock("../../api/llm", () => ({
   fetchLlmModels: vi.fn().mockResolvedValue([]),
 }));
 
+vi.mock("../../api/auth", () => ({
+  changeAdminPassword: vi.fn(),
+}));
+
 vi.mock("../../api/categories", () => ({
   fetchCategoryList: vi.fn().mockResolvedValue(LIST),
   createCategory: vi.fn(),
@@ -46,6 +50,7 @@ import {
   updateCategory,
 } from "../../api/categories";
 import { saveSite } from "../../api/settings";
+import { changeAdminPassword } from "../../api/auth";
 import SettingsView from "../SettingsView.vue";
 
 function mountView() {
@@ -202,7 +207,7 @@ describe("SettingsView", () => {
     await flushPromises();
     expect(wrapper.find(".settings-notice.is-warn").text()).toContain("站点名称不能为空");
     expect(wrapper.findAll('input[placeholder="默认（自动选择）"]').length).toBe(2);
-    expect(wrapper.text()).toContain("填后小程序端可一键拨打");
+    expect(wrapper.text()).toContain("保存后小程序可一键拨打");
   });
 
   it("系统内置品类「混装暂存」只展示不开放编辑/删除", async () => {
@@ -222,6 +227,7 @@ describe("SettingsView", () => {
     expect(disp("#sec-site")).not.toBe("none");
     expect(disp("#sec-cat")).toBe("none");
     expect(disp("#sec-llm")).toBe("none");
+    expect(disp("#sec-acct")).toBe("none");
     expect(wrapper.find("[data-test='tab-site']").attributes("aria-selected")).toBe("true");
 
     // 切到品类管理：只显示品类面板
@@ -236,6 +242,14 @@ describe("SettingsView", () => {
     expect(disp("#sec-site")).toBe("none");
     expect(disp("#sec-cat")).toBe("none");
     expect(disp("#sec-llm")).not.toBe("none");
+    expect(disp("#sec-acct")).toBe("none");
+
+    // 切到账号安全：只显示改密码面板
+    await wrapper.find("[data-test='tab-acct']").trigger("click");
+    expect(disp("#sec-site")).toBe("none");
+    expect(disp("#sec-cat")).toBe("none");
+    expect(disp("#sec-llm")).toBe("none");
+    expect(disp("#sec-acct")).not.toBe("none");
   });
 
   it("页面内状态条可手动关闭", async () => {
@@ -247,5 +261,46 @@ describe("SettingsView", () => {
     expect(wrapper.find("[data-test='settings-notice']").exists()).toBe(true);
     await wrapper.find(".notice-close").trigger("click");
     expect(wrapper.find("[data-test='settings-notice']").exists()).toBe(false);
+  });
+});
+
+
+describe("SettingsView 0.27.0 自助改密码", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+    (changeAdminPassword as ReturnType<typeof vi.fn>).mockReset();
+  });
+
+  it("两次新密码不一致不调用接口；原密码错误内联报错且不踢下线；成功后清会话", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find("[data-test='tab-acct']").trigger("click");
+    const inputs = wrapper.findAll("#sec-acct input[type='password']");
+    expect(inputs.length).toBe(3);
+
+    await inputs[0].setValue("OldPass!234");
+    await inputs[1].setValue("NewPass!567");
+    await inputs[2].setValue("Mismatch!1");
+    await wrapper.find(".pwd-submit").trigger("click");
+    expect(changeAdminPassword).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("两次新密码不一致");
+
+    sessionStorage.setItem("admin_session", "tok-current");
+    sessionStorage.setItem("admin_session_expires_at", String(Date.now() + 3600000));
+    (changeAdminPassword as ReturnType<typeof vi.fn>).mockRejectedValueOnce({
+      response: { status: 401, data: { detail: "原密码不正确" } },
+    });
+    await inputs[2].setValue("NewPass!567");
+    await wrapper.find(".pwd-submit").trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("原密码不正确");
+    expect(sessionStorage.getItem("admin_session")).toBe("tok-current");
+
+    (changeAdminPassword as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ ok: true });
+    await wrapper.find(".pwd-submit").trigger("click");
+    await flushPromises();
+    expect(changeAdminPassword).toHaveBeenLastCalledWith({ old_password: "OldPass!234", new_password: "NewPass!567" });
+    expect(sessionStorage.getItem("admin_session")).toBeNull();
   });
 });

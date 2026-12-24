@@ -11,7 +11,9 @@ import {
   type BoardOrder,
   type HistoryResult,
 } from "../api/orders";
+import { voidSettlement } from "../api/settlements";
 import ReslotModal from "../components/ReslotModal.vue";
+import VoidPanel from "../components/VoidPanel.vue";
 import UiIcon from "../components/UiIcon.vue";
 import { fmt2, fmtPhone, methodLabel, orderTypeLabel } from "../utils/format";
 import { isValidIsoDate, overdueInfo, slotLabel } from "../utils/order-time";
@@ -128,6 +130,34 @@ const cols = computed(() => {
 
 async function reload() {
   board.value = await fetchBoard();
+}
+
+const voidTarget = ref<BoardOrder | null>(null);
+const voiding = ref(false);
+const voidError = ref("");
+
+function openVoid(o: BoardOrder) {
+  voidTarget.value = o;
+  voidError.value = "";
+}
+
+async function onVoidSubmit(reason: string) {
+  const target = voidTarget.value;
+  if (!target?.settlement_id || voiding.value) return;
+  voiding.value = true;
+  voidError.value = "";
+  try {
+    const res = await voidSettlement(target.settlement_id, reason);
+    voidTarget.value = null;
+    showNotice(res.order_status === "accepted" ? "已红冲回账，订单已退回待称重" : "已红冲，库存与台账已回冲");
+    await reload();
+    if (viewMode.value === "history") await loadHistory(false);
+  } catch (err: unknown) {
+    const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
+    voidError.value = typeof detail === "string" ? detail : "红冲失败，请稍后重试";
+  } finally {
+    voiding.value = false;
+  }
 }
 
 onMounted(() => {
@@ -330,7 +360,6 @@ async function onExportCsv() {
       <div class="top-left">
         <div>
           <div class="d-title">订单看板</div>
-          <div class="d-sub">接单排期、改期与历史订单查询</div>
         </div>
         <div class="u-seg" role="tablist" aria-label="订单视图切换">
           <button
@@ -417,6 +446,9 @@ async function onExportCsv() {
               <div v-if="o.contact_name || o.contact_phone" class="k-phone-plain">
                 {{ o.contact_name }} {{ fmtPhone(o.contact_phone) }}
               </div>
+              <div v-if="o.settlement_id" class="k-done-foot">
+                <button type="button" class="link-btn void-done-link" @click="openVoid(o)">红冲</button>
+              </div>
             </div>
 
             <!-- 待接/已接卡片 -->
@@ -443,8 +475,11 @@ async function onExportCsv() {
                   >{{ o.order_no }}</button>
                 </div>
                 <div class="k-est">
-                  <span class="k-est-l">预估 </span>
-                  <span class="serif k-amt">¥{{ fmt2(o.total_estimated) }}</span>
+                  <span v-if="o.estimate_pending && Number(o.total_estimated) === 0" class="k-est-l">待实称定价</span>
+                  <template v-else>
+                    <span class="k-est-l">预估 </span>
+                    <span class="serif k-amt">¥{{ fmt2(o.total_estimated) }}</span>
+                  </template>
                 </div>
               </div>
 
@@ -597,12 +632,18 @@ async function onExportCsv() {
                         class="link-btn muted-link"
                         @click="openReslot(o)"
                       >改期</button>
+                      <button
+                        v-if="o.status === 'done' && o.settlement_id"
+                        type="button"
+                        class="link-btn muted-link hist-void-btn"
+                        @click="openVoid(o)"
+                      >红冲</button>
                     </td>
                   </tr>
                   <tr v-if="expandedId === o.id" class="detail-tr">
                     <td colspan="8">
                       <div class="detail-grid">
-                        <div><b>明细：</b>{{ o.items.map((it) => `${it.category_name} ${it.pricing_type === "unit" ? `×${it.quantity}${it.unit}` : `${it.weight}kg`}（¥${fmt2(it.amount)}）`).join("、") }}</div>
+                        <div><b>明细：</b>{{ o.items.map((it) => `${it.category_name} ${it.pricing_type === "unit" ? `×${it.quantity}${it.unit}` : (it.weight == null ? "待称" : `${it.weight}kg`)}（¥${fmt2(it.amount)}）`).join("、") }}</div>
                         <div><b>地址：</b>{{ o.address || "—" }}</div>
                         <div><b>备注：</b>{{ o.remark || "—" }}</div>
                         <div><b>核销码：</b><span class="num">{{ o.verify_code || "—" }}</span>　<b>预估合计：</b>¥{{ fmt2(o.total_estimated) }}</div>
@@ -652,9 +693,10 @@ async function onExportCsv() {
             <div class="k-actions">
               <button type="button" class="d-btn d-btn-o hm-btn" @click="toggleExpand(o.id)">{{ expandedId === o.id ? "收起详情" : "查看详情" }}</button>
               <button v-if="o.status === 'pending' || o.status === 'accepted'" type="button" class="d-btn d-btn-p hm-btn" @click="openReslot(o)">改期</button>
+              <button v-if="o.status === 'done' && o.settlement_id" type="button" class="d-btn d-btn-o hm-btn hist-void-btn" @click="openVoid(o)">红冲</button>
             </div>
             <div v-if="expandedId === o.id" class="detail-grid m-detail">
-              <div><b>明细：</b>{{ o.items.map((it) => `${it.category_name} ${it.pricing_type === "unit" ? `×${it.quantity}${it.unit}` : `${it.weight}kg`}`).join("、") }}</div>
+              <div><b>明细：</b>{{ o.items.map((it) => `${it.category_name} ${it.pricing_type === "unit" ? `×${it.quantity}${it.unit}` : (it.weight == null ? "待称" : `${it.weight}kg`)}`).join("、") }}</div>
               <div><b>地址：</b>{{ o.address || "—" }}</div>
               <div><b>备注：</b>{{ o.remark || "—" }}</div>
               <div><b>核销码：</b><span class="num">{{ o.verify_code || "—" }}</span></div>
@@ -669,6 +711,14 @@ async function onExportCsv() {
           </div>
         </div>
       </template>
+    </div>
+
+    <div v-if="voidTarget" class="u-overlay" @click.self="!voiding && (voidTarget = null)">
+      <div class="u-modal void-modal" role="dialog" aria-modal="true" aria-label="红冲结算单">
+        <div class="void-modal-title">红冲结算单</div>
+        <div class="void-modal-sub">单号 {{ voidTarget.order_no }} · 实付 ¥{{ fmt2(voidTarget.settled_amount || voidTarget.total_estimated) }}</div>
+        <VoidPanel :busy="voiding" :error="voidError" @submit="onVoidSubmit" @cancel="voidTarget = null" />
+      </div>
     </div>
 
     <!-- 改期自绘弹窗 -->
@@ -868,4 +918,8 @@ async function onExportCsv() {
   .query-btn { width: 100%; min-height: 44px; height: 44px; }
   .detail-grid { grid-template-columns: 1fr; }
 }
+.void-modal { max-width: 420px; }
+.void-modal-title { font-size: 16px; font-weight: 700; color: var(--ink); }
+.void-modal-sub { margin-top: 6px; font-size: 13px; color: var(--ink-2); }
+.k-done-foot { margin-top: 4px; display: flex; justify-content: flex-end; }
 </style>

@@ -106,6 +106,7 @@ class OrderCreateIn(BaseModel):
     contact_name: str | None = Field(default=None, max_length=32)
     contact_phone: str | None = Field(default=None, max_length=20)
     remark: str = Field(default="", max_length=200)
+    estimate_pending: bool = False  # 免估重看货单：允许按重品类缺省 weight，现场实称
     items: list[OrderItemIn]
 
     @field_validator("contact_phone")
@@ -181,6 +182,8 @@ class _OrderExtraOut(BaseModel):
     done_at: datetime | None = None
     cancelled_at: datetime | None = None
     discount_amount: Decimal | None = None
+    estimate_pending: bool = False  # 明细含未填估重的按重品类
+    settlement_id: int | None = None  # 当前有效（未红冲）结算单 id
 
     @field_serializer("accepted_at", "done_at", "cancelled_at")
     def _serialize_ts(self, value: datetime | None) -> str | None:
@@ -352,6 +355,7 @@ class SettlementCreateIn(BaseModel):
 
 
 class SettlementOut(BaseModel):
+    id: int
     order_id: int
     order_no: str
     amount: Decimal
@@ -362,6 +366,36 @@ class SettlementOut(BaseModel):
     @field_serializer("amount", "gross_amount", "discount_amount")
     def _serialize_amount(self, value: Decimal | None) -> str | None:
         return str(value) if value is not None else None
+
+
+class SettlementVoidIn(BaseModel):
+    reason: str = Field(min_length=2, max_length=120)
+
+    @field_validator("reason", mode="before")
+    @classmethod
+    def _reason_strip(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+            if "\x00" in value:
+                raise ValueError("原因含非法字符")
+            return value
+        return value
+
+
+class SettlementVoidOut(BaseModel):
+    settlement_id: int
+    voided_at: datetime
+    order_id: int
+    order_status: str
+    amount: Decimal
+
+    @field_serializer("voided_at")
+    def _void_ts(self, value: datetime) -> str:
+        return value.isoformat()
+
+    @field_serializer("amount")
+    def _void_amt(self, value: Decimal) -> str:
+        return str(value)
 
 
 class LedgerRow(BaseModel):
