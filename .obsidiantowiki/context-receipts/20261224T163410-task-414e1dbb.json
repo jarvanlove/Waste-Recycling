@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "query": "重构称重台桌面布局为左品类通栏与右侧称重客户并排加明细结算通栏",
+  "task_id": "20261224T163410-task-414e1dbb",
+  "contract": {
+    "task_id": "20261224T163410-task-414e1dbb",
+    "required_kinds": [
+      "current_control",
+      "active_decision",
+      "open_risk"
+    ],
+    "max_age_days": {
+      "active_decision": 180,
+      "open_risk": 30
+    },
+    "max_cards": 6,
+    "token_budget": 6000,
+    "missing_policy": "block_for_p1_p0"
+  },
+  "l0": {
+    "git_head": "c84fe356152c624db5bb53ef655eeb2547365911"
+  },
+  "l1_files": [
+    {
+      "path": "PRODUCT_SPEC.md",
+      "hash": "bb1a8b4af410c64e2009f0a8784bdee4d49c6b604c29e3a95dc6d27ac3cc9008",
+      "authority": "L1"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "hash": "aa343147034086b471a2fef6736746dc4eea7a1e20520db7083329a0cd7060df",
+      "authority": "L1"
+    },
+    {
+      "path": "TASKS.md",
+      "hash": "c56e7a2693a8e47b5e3b74a8a12e50eec323722e498c1af1581ff20aa868c59c",
+      "authority": "L1"
+    }
+  ],
+  "project_memory": {
+    "path": "20_projects/active/waste-recycling/project.memory.md",
+    "hash": "1686e3203fb63b3836bee4d47ed722263b20ae01c9f74022ac9925cca64cb87b",
+    "trust_state": "trusted"
+  },
+  "cards": [],
+  "missing": [
+    "active_decision",
+    "open_risk"
+  ],
+  "conflicts": [],
+  "status": "missing",
+  "context": "# OTW Context Pack\n- query: 重构称重台桌面布局为左品类通栏与右侧称重客户并排加明细结算通栏\n- status: missing\n- token_budget: 6000\n- L1 controls: PRODUCT_SPEC.md@bb1a8b4af410, ARCHITECTURE.md@aa3431470340, TASKS.md@c56e7a2693a8\n- project_memory: 20_projects/active/waste-recycling/project.memory.md@1686e3203fb6 [trusted]\n- PRODUCT_SPEC.md: - Name: Waste-Recycling（仓笑 · 废品回收站数字化系统）\n- ARCHITECTURE.md: - TODO: document project runtime and framework shape.\n- TASKS.md: - 0.28.1 称重台桌面三栏失衡与小程序图标原生尺寸撑破修复已完成收口（见下方 Done）。下一步：用户浏览器 Ctrl+F5 验收称重结算台（三栏等高、左右底边对齐、确认付款首屏可见），在微信开发者工具重新编译验收上门收/送到站胶囊与订单详情图标。\n- project_memory excerpt: - 0.26.0 双端 UX 全量修复与开发库假数据清理已完成收口，等待用户本机浏览器（http://127.0.0.1:5173）与微信开发者工具实机验收。\n",
+  "budget": {
+    "limit": 6000,
+    "used": 300,
+    "max_cards": 6
+  },
+  "excluded": [],
+  "dropped": [],
+  "degradation": "missing",
+  "generated_at": "2026-12-24T08:34:10.862536+00:00",
+  "content_hash": "6dd05f3315f7a62bd4e1ab32f6638e14652f759a682830848d4b596cb3b3a800"
+}

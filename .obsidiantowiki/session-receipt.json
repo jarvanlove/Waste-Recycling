@@ -1,18 +1,18 @@
 {
   "schema_version": 2,
   "status": "resolved",
-  "created_at": "2026-12-24T16:28:39+08:00",
-  "task_id": "20261224T161832-task-803483c0",
-  "task": "修复称重台桌面三栏失衡与小程序图片图标原生默认尺寸撑破布局",
+  "created_at": "2026-12-24T16:49:06+08:00",
+  "task_id": "20261224T163410-task-414e1dbb",
+  "task": "重构称重台桌面布局为左品类通栏与右侧称重客户并排加明细结算通栏",
   "repo_root": "C:\\Work\\note\\CursorWorkSpace\\Waste-Recycling",
-  "verification": "unit_test: passed (cd server && ./.venv/Scripts/python.exe -m pytest -q); unit_test: passed (cd admin && node node_modules/vitest/vitest.mjs run); build: passed (cd admin && node node_modules/vite/bin/vite.js build); unit_test: passed (PYTHONIOENCODING=utf-8 python .reviews/run_mp_mjs.py); e2e: passed (python .reviews/qa_desk_layout_check.py); e2e: passed (python .reviews/qa_mp_icon_check.py); ui_gate: passed (otw.py ui check --phase close (admin-desk-u1, mp-order-flow-u1))",
+  "verification": "unit_test: passed (cd server && ./.venv/Scripts/python.exe -m pytest -q); unit_test: passed (cd admin && node node_modules/vitest/vitest.mjs run); build: passed (cd admin && node node_modules/vite/bin/vite.js build); e2e: passed (python .reviews/qa_desk_layout_check.py docs/design/qa/0.28.2-desk-layout); ui_gate: passed (otw.py ui check --task-id admin-desk-u1 --phase close)",
   "evidence": [
     {
       "kind": "unit_test",
       "command": "cd server && ./.venv/Scripts/python.exe -m pytest -q",
       "exit_code": 0,
       "result": "passed",
-      "recorded_at": "2026-12-24T16:28:39+08:00",
+      "recorded_at": "2026-12-24T16:49:04+08:00",
       "source": "deterministic"
     },
     {
@@ -20,7 +20,7 @@
       "command": "cd admin && node node_modules/vitest/vitest.mjs run",
       "exit_code": 0,
       "result": "passed",
-      "recorded_at": "2026-12-24T16:28:39+08:00",
+      "recorded_at": "2026-12-24T16:49:04+08:00",
       "source": "deterministic"
     },
     {
@@ -28,39 +28,23 @@
       "command": "cd admin && node node_modules/vite/bin/vite.js build",
       "exit_code": 0,
       "result": "passed",
-      "recorded_at": "2026-12-24T16:28:39+08:00",
-      "source": "deterministic"
-    },
-    {
-      "kind": "unit_test",
-      "command": "PYTHONIOENCODING=utf-8 python .reviews/run_mp_mjs.py",
-      "exit_code": 0,
-      "result": "passed",
-      "recorded_at": "2026-12-24T16:28:39+08:00",
+      "recorded_at": "2026-12-24T16:49:04+08:00",
       "source": "deterministic"
     },
     {
       "kind": "e2e",
-      "command": "python .reviews/qa_desk_layout_check.py",
+      "command": "python .reviews/qa_desk_layout_check.py docs/design/qa/0.28.2-desk-layout",
       "exit_code": 0,
       "result": "passed",
-      "recorded_at": "2026-12-24T16:28:39+08:00",
-      "source": "deterministic"
-    },
-    {
-      "kind": "e2e",
-      "command": "python .reviews/qa_mp_icon_check.py",
-      "exit_code": 0,
-      "result": "passed",
-      "recorded_at": "2026-12-24T16:28:39+08:00",
+      "recorded_at": "2026-12-24T16:49:04+08:00",
       "source": "deterministic"
     },
     {
       "kind": "ui_gate",
-      "command": "otw.py ui check --phase close (admin-desk-u1, mp-order-flow-u1)",
+      "command": "otw.py ui check --task-id admin-desk-u1 --phase close",
       "exit_code": 0,
       "result": "passed",
-      "recorded_at": "2026-12-24T16:28:39+08:00",
+      "recorded_at": "2026-12-24T16:49:04+08:00",
       "source": "deterministic"
     }
   ],
@@ -78,32 +62,28 @@
     }
   },
   "explanation_package": {
-    "what_changed": "Changed project paths: .obsidiantowiki/context-receipts/20261224T161832-task-803483c0.json, .obsidiantowiki/task-state.json, CHANGELOG.md, PRODUCT_SPEC.md, TASKS.md, admin/src/views/DeskView.vue, admin/src/views/__tests__/desk.test.ts, docs/design/qa/0.28.1-layout-icon-fix/, docs/design/ui-tasks/admin-desk-u1.yaml, docs/design/ui-tasks/mp-order-flow-u1.yaml, miniprogram/app.wxss, miniprogram/config.js, miniprogram/scripts/test-image-size-rules.mjs, qa/mp-harness/build_runtime.py",
-    "why_changed": "Task: 修复称重台桌面三栏失衡与小程序图片图标原生默认尺寸撑破布局",
+    "what_changed": "Changed project paths: .obsidiantowiki/context-receipts/20261224T163410-task-414e1dbb.json, .obsidiantowiki/task-state.json, CHANGELOG.md, PRODUCT_SPEC.md, TASKS.md, admin/src/views/DeskView.vue, admin/src/views/__tests__/desk.test.ts, docs/design/qa/0.28.2-desk-layout/, docs/design/ui-tasks/admin-desk-u1.yaml, miniprogram/config.js",
+    "why_changed": "Task: 重构称重台桌面布局为左品类通栏与右侧称重客户并排加明细结算通栏",
     "data_or_call_chain_changes": "unknown",
-    "affected_files_and_boundaries": "Files: .obsidiantowiki/context-receipts/20261224T161832-task-803483c0.json, .obsidiantowiki/task-state.json, CHANGELOG.md, PRODUCT_SPEC.md, TASKS.md, admin/src/views/DeskView.vue, admin/src/views/__tests__/desk.test.ts, docs/design/qa/0.28.1-layout-icon-fix/, docs/design/ui-tasks/admin-desk-u1.yaml, docs/design/ui-tasks/mp-order-flow-u1.yaml, miniprogram/app.wxss, miniprogram/config.js, miniprogram/scripts/test-image-size-rules.mjs, qa/mp-harness/build_runtime.py; risk boundaries: unknown",
-    "verification": "unit_test: passed (exit=0, source=deterministic); unit_test: passed (exit=0, source=deterministic); build: passed (exit=0, source=deterministic); unit_test: passed (exit=0, source=deterministic); e2e: passed (exit=0, source=deterministic); e2e: passed (exit=0, source=deterministic); ui_gate: passed (exit=0, source=deterministic)",
+    "affected_files_and_boundaries": "Files: .obsidiantowiki/context-receipts/20261224T163410-task-414e1dbb.json, .obsidiantowiki/task-state.json, CHANGELOG.md, PRODUCT_SPEC.md, TASKS.md, admin/src/views/DeskView.vue, admin/src/views/__tests__/desk.test.ts, docs/design/qa/0.28.2-desk-layout/, docs/design/ui-tasks/admin-desk-u1.yaml, miniprogram/config.js; risk boundaries: unknown",
+    "verification": "unit_test: passed (exit=0, source=deterministic); unit_test: passed (exit=0, source=deterministic); build: passed (exit=0, source=deterministic); e2e: passed (exit=0, source=deterministic); ui_gate: passed (exit=0, source=deterministic)",
     "remaining_risks": "Risk P2; boundaries: unknown; residual risk details: unknown",
-    "rollback": "Restore only the listed task paths to Git baseline 9aa12193c562 and rerun verification."
+    "rollback": "Restore only the listed task paths to Git baseline c84fe356152c and rerun verification."
   },
   "risk": {
     "level": "P2"
   },
   "changed_files": [
-    ".obsidiantowiki/context-receipts/20261224T161832-task-803483c0.json",
+    ".obsidiantowiki/context-receipts/20261224T163410-task-414e1dbb.json",
     ".obsidiantowiki/task-state.json",
     "CHANGELOG.md",
     "PRODUCT_SPEC.md",
     "TASKS.md",
     "admin/src/views/DeskView.vue",
     "admin/src/views/__tests__/desk.test.ts",
-    "docs/design/qa/0.28.1-layout-icon-fix/",
+    "docs/design/qa/0.28.2-desk-layout/",
     "docs/design/ui-tasks/admin-desk-u1.yaml",
-    "docs/design/ui-tasks/mp-order-flow-u1.yaml",
-    "miniprogram/app.wxss",
-    "miniprogram/config.js",
-    "miniprogram/scripts/test-image-size-rules.mjs",
-    "qa/mp-harness/build_runtime.py"
+    "miniprogram/config.js"
   ],
   "knowledge_candidates": [
     {
@@ -111,7 +91,7 @@
       "stable_key": "initial-project-snapshot",
       "summary": "Initial project snapshot: 8 governed control files are present.",
       "evidence_refs": [
-        "git:9aa12193c5620b0c5d5cc451c939ddd365837e08",
+        "git:c84fe356152c624db5bb53ef655eeb2547365911",
         "control:PRODUCT_SPEC.md",
         "control:ARCHITECTURE.md",
         "control:TASKS.md",
@@ -125,11 +105,11 @@
     },
     {
       "kind": "milestone",
-      "stable_key": "20261224T161832-task-803483c0",
-      "summary": "Completed: 修复称重台桌面三栏失衡与小程序图片图标原生默认尺寸撑破布局",
+      "stable_key": "20261224T163410-task-414e1dbb",
+      "summary": "Completed: 重构称重台桌面布局为左品类通栏与右侧称重客户并排加明细结算通栏",
       "evidence_refs": [
-        "receipt:20261224T161832-task-803483c0",
-        "git:9aa12193c5620b0c5d5cc451c939ddd365837e08"
+        "receipt:20261224T163410-task-414e1dbb",
+        "git:c84fe356152c624db5bb53ef655eeb2547365911"
       ],
       "destination": "project"
     }
@@ -154,21 +134,21 @@
       "category": "control_file",
       "target": "TESTING.md",
       "recommendation": "TESTING.md: check whether verification commands or required checks changed.",
-      "status": "not_applicable"
+      "status": "applied"
     },
     {
       "id": "control:docs/design/UI_CONTRACT.md",
       "category": "control_file",
       "target": "docs/design/UI_CONTRACT.md",
       "recommendation": "docs/design/UI_CONTRACT.md: check UI task evidence, approved design sources, and design-system impact.",
-      "status": "not_applicable"
+      "status": "applied"
     },
     {
       "id": "control:OPERATIONS.md",
       "category": "control_file",
       "target": "OPERATIONS.md",
       "recommendation": "OPERATIONS.md: check whether diagnostics or incident handling changed.",
-      "status": "not_applicable"
+      "status": "applied"
     },
     {
       "id": "control:CHANGELOG.md",
@@ -189,7 +169,7 @@
       "category": "wiki_file_back",
       "target": "Project risks",
       "recommendation": "Project risks: security, deployment, data, cost, or operational risks.",
-      "status": "not_applicable"
+      "status": "applied"
     },
     {
       "id": "wiki:project_timeline",
@@ -203,17 +183,17 @@
       "category": "wiki_file_back",
       "target": "30_shared",
       "recommendation": "30_shared: cross-project workflow or reusable implementation pattern.",
-      "status": "not_applicable"
+      "status": "applied"
     },
     {
       "id": "wiki:personal",
       "category": "wiki_file_back",
       "target": "10_personal",
       "recommendation": "10_personal: personal preference, habit, or recurring working method.",
-      "status": "not_applicable"
+      "status": "applied"
     }
   ],
-  "resolved_at": "2026-12-24T16:28:40+08:00",
+  "resolved_at": "2026-12-24T16:49:06+08:00",
   "pending_candidates": [],
   "receipt_path": "C:\\Work\\note\\CursorWorkSpace\\Waste-Recycling\\.obsidiantowiki\\session-receipt.json",
   "memory_status": "pending_memory_repair",

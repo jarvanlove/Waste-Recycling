@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "task_id": "20261224T161832-task-803483c0",
-  "task": "修复称重台桌面三栏失衡与小程序图片图标原生默认尺寸撑破布局",
+  "task_id": "20261224T163410-task-414e1dbb",
+  "task": "重构称重台桌面布局为左品类通栏与右侧称重客户并排加明细结算通栏",
   "intent": "code_change",
   "status": "investigating",
   "risk": {
@@ -12,17 +12,17 @@
   "baseline": {
     "is_git_repository": true,
     "branch": "main",
-    "head": "9aa12193c5620b0c5d5cc451c939ddd365837e08",
+    "head": "c84fe356152c624db5bb53ef655eeb2547365911",
     "tracked_modified": [
       ".obsidiantowiki/task-state.json",
       "miniprogram/config.js"
     ],
     "untracked": [],
     "path_hashes": {
-      ".obsidiantowiki/task-state.json": "0f2d53540e49968aef62c8bc8f54e4db239dec7f8ee5d8b2d4f802cc61cd8677",
+      ".obsidiantowiki/task-state.json": "ad8e6c336ca1dee3bd2192dd46a7e811878e46fb6ce7483b3473af7da865fb46",
       "miniprogram/config.js": "c3e8380e5d3aef49aac39a7a13c6df6efc6b53955e1e8a643d8255599e73efbc"
     },
-    "captured_at": "2026-12-24T16:18:32+08:00"
+    "captured_at": "2026-12-24T16:34:10+08:00"
   },
   "acceptance": [],
   "scope": {
@@ -44,7 +44,7 @@
       "stable_key": "initial-project-snapshot",
       "summary": "Initial project snapshot: 8 governed control files are present.",
       "evidence_refs": [
-        "git:9aa12193c5620b0c5d5cc451c939ddd365837e08",
+        "git:c84fe356152c624db5bb53ef655eeb2547365911",
         "control:PRODUCT_SPEC.md",
         "control:ARCHITECTURE.md",
         "control:TASKS.md",
@@ -58,17 +58,17 @@
     }
   ],
   "timestamps": {
-    "created_at": "2026-12-24T16:18:32+08:00",
-    "updated_at": "2026-12-24T16:18:32+08:00",
-    "status_changed_at": "2026-12-24T16:18:32+08:00"
+    "created_at": "2026-12-24T16:34:10+08:00",
+    "updated_at": "2026-12-24T16:34:10+08:00",
+    "status_changed_at": "2026-12-24T16:34:10+08:00"
   },
   "history": [
     {
       "from": "detected",
       "to": "investigating",
       "reason": "task detected",
-      "at": "2026-12-24T16:18:32+08:00"
+      "at": "2026-12-24T16:34:10+08:00"
     }
   ],
-  "context_receipt": "C:\\Work\\note\\CursorWorkSpace\\Waste-Recycling\\.obsidiantowiki\\context-receipts\\20261224T161832-task-803483c0.json"
+  "context_receipt": "C:\\Work\\note\\CursorWorkSpace\\Waste-Recycling\\.obsidiantowiki\\context-receipts\\20261224T163410-task-414e1dbb.json"
 }
